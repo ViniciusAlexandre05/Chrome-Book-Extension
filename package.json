@@ -7,20 +7,23 @@
     "node": ">=26"
   },
   "scripts": {
-    "dev": "node -e \"console.log('No apps yet (added in T1.0.2).')\"",
+    "dev": "pnpm --filter @reader/web-harness dev",
+    "dev:ext": "pnpm --filter @reader/chrome-ext dev",
     "build": "pnpm -r --if-present build",
     "test": "vitest run",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json && pnpm -r --if-present typecheck",
     "format": "prettier --write .",
     "bench": "node -e \"console.log('No bench scenarios yet (added in T1.0.6).')\"",
-    "e2e": "node -e \"console.log('No e2e tests yet (added in T1.0.2).')\""
+    "e2e": "pnpm --filter @reader/chrome-ext build && playwright test -c e2e/playwright.config.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.6",
     "eslint": "^10.15.0",
     "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.14.0",
     "prettier": "^3.10.1",
     "typescript": "~6.0.3",

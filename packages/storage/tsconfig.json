@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.base.json",
+  // DOM lib only for IndexedDB types; storage never touches the page.
+  "compilerOptions": { "lib": ["ES2023", "DOM"], "types": [] },
+  "include": ["src"]
+}

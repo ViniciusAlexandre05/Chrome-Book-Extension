@@ -33,7 +33,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - Use the latest stable versions at setup time; the lockfile pins them exactly.
   - Acceptance: `pnpm install && pnpm lint && pnpm typecheck && pnpm test` all succeed on an empty project.
 
-- [ ] **T1.0.2 Package skeletons + import boundaries**
+- [x] **T1.0.2 Package skeletons + import boundaries**
   - Deliverables:
     - `packages/core`, `packages/storage`, `packages/reader-ui`
     - `apps/chrome-ext` (CRXJS + Vite, MV3)

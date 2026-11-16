@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.base.json",
+  // No DOM lib and no ambient types: core must stay platform-free (CLAUDE.md boundaries).
+  "compilerOptions": { "lib": ["ES2023"], "types": [] },
+  "include": ["src"]
+}
