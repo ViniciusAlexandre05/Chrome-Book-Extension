@@ -19,7 +19,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
 
 ## Phase 1.0 — Setup
 
-- [ ] **T1.0.1 Repository & tooling**
+- [x] **T1.0.1 Repository & tooling**
   - Deliverables:
     - `git init`
     - `pnpm-workspace.yaml`

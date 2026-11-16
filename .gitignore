@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.vite/
+fixtures/private/
+bench/results/
+test-results/
+playwright-report/
+.DS_Store
+Thumbs.db
+# Screenshots of copyrighted textbook pages (reference only, never committed)
+/Screenshot*.png
