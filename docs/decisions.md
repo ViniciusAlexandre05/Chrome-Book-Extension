@@ -18,3 +18,12 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **Toolbar action** opens `viewer.html` in a new tab. It needs no extra permission; PDF interception comes in T1.1.8.
 - **E2E**: Playwright projects `web-harness` (Vite dev server) and `extension` (persistent Chromium context with `--load-extension`). `pnpm e2e` builds the extension first.
 - **Dev dependency `eslint-plugin-react-hooks`** (lint only, not shipped): enforces hook rules in reader-ui and the apps.
+
+## 2026-11-16 · T1.0.3 · Platform adapter
+- **New package `packages/platform-web`** (not in the original layout): the standard-web `Platform` implementation (File System Access, `<input type=file>` fallback, ranged `fetch`, Web Share, Wake Lock), shared by both browser apps so it isn't duplicated. It may import `@reader/core` only and never uses `chrome.*`. `apps/*/src/platform.ts` stay thin wrappers, and extension-only behavior is added there. reader-ui must **not** import it (lint-enforced). CLAUDE.md's layout section was updated.
+- **`Platform` additions beyond the task text**, needed by T1.1.8: `openUrl` (web PDFs, `?file=`), `adoptFile` (drag-and-drop), `closeFile`, `forgetHandle`, plus `kind`. Byte ranges are `[start, end)` like `Blob.slice`; invalid ranges throw `PlatformError('range')`.
+- **URL ranges**: `openUrl` sends `Range: bytes=0-0` to learn the size. If the server ignores ranges (`200`), that body is kept and reused, so it's downloaded once; this also covers `file://` fetches in the extension.
+- **Persisted handles live in their own IndexedDB database (`reader-platform`)**, not in the Dexie schema: a file handle is per-device platform state that can't be synced. `Book` will store only the handle key. The store is injected (`HandleStorage`) so tests run in Node, where fake file handles can't be structured-cloned.
+- **Device class** is `tablet` only when the *primary* pointer is coarse and touch exists, so touchscreen laptops stay `desktop`.
+- **Wake lock** failures (page hidden, battery saver) are expected, not errors: `active` reports `false` and the lock is retried on the next `visibilitychange`.
+- **Lint**: reader-ui may not call `showOpenFilePicker`/`showSaveFilePicker`/`showDirectoryPicker`, `navigator.wakeLock`, `navigator.share` or `navigator.canShare` directly. Non-null assertions are allowed in `*.test.ts` only.

@@ -38,6 +38,7 @@ packages/core        pure TS, NO DOM, NO browser APIs: equations, layout math, n
                      ink codec/model, settings resolution, bundle format, Platform interface
 packages/storage     Dexie schema + repositories; imports core only
 packages/reader-ui   React app; imports core + storage; talks to the outside ONLY via Platform
+packages/platform-web standard-web Platform impl shared by the browser apps; imports core only
 apps/chrome-ext      MV3 extension; Platform impl for Chrome
 apps/web-harness     plain web host for reader-ui (bench, e2e, tablet check)
 apps/android         (v2) Capacitor; Platform impl for Android + native plugins

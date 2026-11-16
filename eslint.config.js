@@ -10,7 +10,7 @@ import globals from 'globals';
  * Each package may only import the packages below it; relative paths that
  * climb into a sibling package are blocked too, so the rule can't be bypassed.
  */
-const PKG_DIRS = 'core|storage|reader-ui|chrome-ext|web-harness|android';
+const PKG_DIRS = 'core|storage|reader-ui|platform-web|chrome-ext|web-harness|android';
 const siblingRelative = (allowed) => ({
   regex: `^(\\.\\./)+(packages/|apps/)?(${PKG_DIRS})(/|$)`,
   message: `Import other packages by name (${allowed || 'none allowed'}), never by relative path.`,
@@ -59,9 +59,20 @@ export default tseslint.config(
     },
   },
 
+  {
+    // Tests assert shapes right after checking them; `!` keeps them readable.
+    files: ['**/*.test.{ts,tsx}'],
+    rules: { '@typescript-eslint/no-non-null-assertion': 'off' },
+  },
+
   // ---- Browser code ----
   {
-    files: ['packages/reader-ui/**', 'packages/storage/**', 'apps/**/src/**'],
+    files: [
+      'packages/reader-ui/**',
+      'packages/storage/**',
+      'packages/platform-web/**',
+      'apps/**/src/**',
+    ],
     languageOptions: { globals: { ...globals.browser } },
   },
   {
@@ -133,6 +144,48 @@ export default tseslint.config(
             ),
             platformApis,
             siblingRelative('@reader/core, @reader/storage'),
+          ],
+        },
+      ],
+      // Host capabilities go through Platform (T1.0.3), never straight to the browser.
+      'no-restricted-globals': [
+        'error',
+        ...noChromeGlobal,
+        ...['showOpenFilePicker', 'showSaveFilePicker', 'showDirectoryPicker'].map((name) => ({
+          name,
+          message: 'Use usePlatform().openFile / saveFile instead.',
+        })),
+      ],
+      'no-restricted-properties': [
+        'error',
+        ...['showOpenFilePicker', 'showSaveFilePicker', 'showDirectoryPicker'].map((property) => ({
+          object: 'window',
+          property,
+          message: 'Use usePlatform().openFile / saveFile instead.',
+        })),
+        ...['wakeLock', 'share', 'canShare'].map((property) => ({
+          object: 'navigator',
+          property,
+          message: 'Use usePlatform().keepAwake / shareFile instead.',
+        })),
+      ],
+    },
+  },
+  {
+    // Shared standard-web Platform implementation used by both browser apps.
+    files: ['packages/platform-web/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            forbidPkgs(
+              ['@reader/*', '!@reader/core'],
+              'platform-web may import @reader/core only.',
+            ),
+            forbidPkgs(['react', 'react-*'], 'platform-web has no UI.'),
+            platformApis,
+            siblingRelative('@reader/core'),
           ],
         },
       ],

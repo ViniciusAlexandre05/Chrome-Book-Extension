@@ -49,7 +49,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
     - `web-harness` shows the same.
     - A forbidden import fails lint.
 
-- [ ] **T1.0.3 Platform adapter interface** 🧪
+- [x] **T1.0.3 Platform adapter interface** 🧪
   - Spec: §2.
   - `core/platform.ts` defines `Platform`: open a file, read a byte range, persist and restore file handles, save or share a file, keep the screen awake, get the device class (`desktop`/`tablet`).
   - Implementations: `apps/chrome-ext/src/platform.ts` and `apps/web-harness/src/platform.ts`.

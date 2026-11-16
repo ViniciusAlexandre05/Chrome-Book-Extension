@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@reader/core": "workspace:*",
+    "@reader/platform-web": "workspace:*",
     "@reader/reader-ui": "workspace:*",
     "@reader/storage": "workspace:*",
     "react": "^19.3.1",

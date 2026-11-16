@@ -1,0 +1,152 @@
+/**
+ * The Platform interface (PLAN.md §2): the only way reader-ui reaches files, the screen and the
+ * host. Each host implements it — the Chrome extension and the web harness now, Android in v2.
+ *
+ * Pure types and helpers only: no DOM types, so nothing here depends on a browser.
+ */
+
+export type PlatformKind = 'chrome-ext' | 'web' | 'android';
+export type DeviceClass = 'desktop' | 'tablet';
+
+/** Where an opened file came from. Local files have no URL we could reopen. */
+export type FileOrigin =
+  { readonly kind: 'local' } | { readonly kind: 'url'; readonly url: string };
+
+/** A file the platform has opened. Bytes are read through `Platform.readRange`. */
+export interface OpenedFile {
+  /** Opaque per-session id; meaningless after `closeFile` or a reload. */
+  readonly id: string;
+  readonly name: string;
+  readonly size: number;
+  readonly mimeType: string;
+  readonly origin: FileOrigin;
+  readonly lastModified?: number;
+}
+
+/** Structural subset of a DOM `File`, so a dropped file can be passed in without DOM types. */
+export interface FileLike {
+  readonly name: string;
+  readonly size: number;
+  readonly type: string;
+  readonly lastModified?: number;
+  slice(start?: number, end?: number): { arrayBuffer(): Promise<ArrayBuffer> };
+}
+
+/** A file from drag-and-drop. `handle` is a platform file handle when the host provides one. */
+export interface DroppedFile {
+  readonly file: FileLike;
+  readonly handle?: unknown;
+}
+
+export interface OpenFileOptions {
+  readonly description?: string;
+  readonly mimeTypes?: readonly string[];
+  readonly extensions?: readonly string[];
+}
+
+export const PDF_FILE_OPTIONS: OpenFileOptions = {
+  description: 'PDF documents',
+  mimeTypes: ['application/pdf'],
+  extensions: ['.pdf'],
+};
+
+export type RestoreResult =
+  | { readonly status: 'ok'; readonly file: OpenedFile }
+  /** The handle exists but read permission must be granted by a user gesture. */
+  | { readonly status: 'needs-permission' }
+  /** The handle is unknown, or its file was moved or deleted. */
+  | { readonly status: 'missing' };
+
+export interface SaveFileRequest {
+  readonly suggestedName: string;
+  readonly mimeType: string;
+  readonly data: Uint8Array<ArrayBuffer>;
+}
+
+export type SaveResult = 'saved' | 'cancelled';
+/** `saved` means sharing wasn't available and the file was saved instead. */
+export type ShareResult = 'shared' | 'saved' | 'cancelled';
+
+export interface WakeLockHandle {
+  /** False when the platform can't keep the screen on, or the lock was lost and not regained. */
+  readonly active: boolean;
+  release(): Promise<void>;
+}
+
+export interface Platform {
+  readonly kind: PlatformKind;
+
+  getDeviceClass(): DeviceClass;
+
+  /** Show the host's file picker. Resolves `null` if the user cancels. */
+  openFile(options?: OpenFileOptions): Promise<OpenedFile | null>;
+  /** Open a remote (or `file://`) URL; bytes are fetched lazily by range where supported. */
+  openUrl(url: string): Promise<OpenedFile>;
+  /** Adopt a file the UI received by drag-and-drop. */
+  adoptFile(dropped: DroppedFile): Promise<OpenedFile>;
+  /** Read bytes `[start, end)`. Never loads the whole file unless the source can't do ranges. */
+  readRange(file: OpenedFile, start: number, end: number): Promise<Uint8Array>;
+  /** Release the platform's reference to an opened file. */
+  closeFile(file: OpenedFile): void;
+
+  /** Store a reopenable handle. Returns its key, or `null` if this file can't be reopened later. */
+  persistHandle(file: OpenedFile): Promise<string | null>;
+  /**
+   * Reopen a persisted handle. With `requestPermission: true` the host may prompt the user,
+   * so call it only from a user gesture.
+   */
+  restoreHandle(key: string, options: { requestPermission: boolean }): Promise<RestoreResult>;
+  forgetHandle(key: string): Promise<void>;
+
+  saveFile(request: SaveFileRequest): Promise<SaveResult>;
+  shareFile(request: SaveFileRequest): Promise<ShareResult>;
+
+  /** Keep the screen on until released. The host re-acquires it when the page becomes visible. */
+  keepAwake(): Promise<WakeLockHandle>;
+}
+
+export type PlatformErrorCode = 'range' | 'closed' | 'io' | 'permission-denied' | 'unsupported';
+
+export class PlatformError extends Error {
+  override readonly name = 'PlatformError';
+  readonly code: PlatformErrorCode;
+
+  constructor(code: PlatformErrorCode, message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.code = code;
+  }
+}
+
+/** Validate a byte range `[start, end)` against a file size. Throws `PlatformError('range')`. */
+export function checkRange(start: number, end: number, size: number): void {
+  const ok =
+    Number.isSafeInteger(start) &&
+    Number.isSafeInteger(end) &&
+    start >= 0 &&
+    start <= end &&
+    end <= size;
+  if (!ok) {
+    throw new PlatformError('range', `Invalid byte range [${start}, ${end}) for size ${size}`);
+  }
+}
+
+export interface DeviceSignals {
+  /** `matchMedia('(pointer: coarse)')` — the *primary* pointer. */
+  readonly primaryPointerCoarse: boolean;
+  readonly maxTouchPoints: number;
+  readonly screenShortSideCssPx: number;
+}
+
+/**
+ * A touch laptop has a fine primary pointer (mouse/trackpad) and stays `desktop`; a tablet's
+ * primary pointer is the finger. Screen size isn't decisive yet but is kept for later tuning.
+ */
+export function classifyDevice(signals: DeviceSignals): DeviceClass {
+  return signals.primaryPointerCoarse && signals.maxTouchPoints > 0 ? 'tablet' : 'desktop';
+}
+
+export function guessMimeType(name: string, reported: string): string {
+  if (reported) return reported;
+  if (/\.pdf$/i.test(name)) return 'application/pdf';
+  return 'application/octet-stream';
+}

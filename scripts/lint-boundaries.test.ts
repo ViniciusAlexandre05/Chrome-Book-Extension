@@ -46,7 +46,55 @@ const cases: { file: string; code: string; allowed: boolean }[] = [
     code: 'export const id = chrome.runtime.id;',
     allowed: false,
   },
+  // reader-ui reaches host capabilities only through Platform
+  {
+    file: 'packages/reader-ui/src/x.ts',
+    code: 'export const p = showOpenFilePicker();',
+    allowed: false,
+  },
+  {
+    file: 'packages/reader-ui/src/x.ts',
+    code: 'export const p = window.showSaveFilePicker();',
+    allowed: false,
+  },
+  {
+    file: 'packages/reader-ui/src/x.ts',
+    code: "export const p = navigator.wakeLock.request('screen');",
+    allowed: false,
+  },
+  {
+    file: 'packages/reader-ui/src/x.ts',
+    code: 'export const p = navigator.share({});',
+    allowed: false,
+  },
+  {
+    file: 'packages/reader-ui/src/x.ts',
+    code: "export * from '@reader/platform-web';",
+    allowed: false,
+  },
+  // platform-web: core only, no chrome.*
+  { file: 'packages/platform-web/src/x.ts', code: "export * from '@reader/core';", allowed: true },
+  {
+    file: 'packages/platform-web/src/x.ts',
+    code: "export * from '@reader/storage';",
+    allowed: false,
+  },
+  {
+    file: 'packages/platform-web/src/x.ts',
+    code: 'export const id = chrome.runtime.id;',
+    allowed: false,
+  },
+  {
+    file: 'packages/platform-web/src/x.ts',
+    code: 'export const w = navigator.wakeLock;',
+    allowed: true,
+  },
   // apps: everything
+  {
+    file: 'apps/web-harness/src/x.ts',
+    code: "export * from '@reader/platform-web';",
+    allowed: true,
+  },
   { file: 'apps/chrome-ext/src/x.ts', code: "export * from '@reader/reader-ui';", allowed: true },
   { file: 'apps/chrome-ext/src/x.ts', code: 'export const id = chrome.runtime.id;', allowed: true },
 ];
@@ -54,9 +102,7 @@ const cases: { file: string; code: string; allowed: boolean }[] = [
 describe('import boundaries', () => {
   it.each(cases)('$file: $code → allowed=$allowed', async ({ file, code, allowed }) => {
     const ids = await ruleIds(file, code);
-    const boundary = ids.filter(
-      (id) => id === 'no-restricted-imports' || id === 'no-restricted-globals',
-    );
+    const boundary = ids.filter((id) => typeof id === 'string' && id.startsWith('no-restricted-'));
     if (allowed) expect(boundary).toEqual([]);
     else expect(boundary.length).toBeGreaterThan(0);
   });
