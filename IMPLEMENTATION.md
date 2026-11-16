@@ -1,0 +1,361 @@
+# Implementation Plan — Task Breakdown
+
+This file is the **work queue**. `PLAN.md` is the product/design spec: it says *what* and *why*. This file says *in what order* and *when a task counts as done*. Agents: read `CLAUDE.md` first.
+
+## How to use this file
+- Work on tasks **in order**, unless a task lists no dependencies on unfinished work.
+- Each task has an **ID**, a **Spec** reference (sections in `PLAN.md`), **Deliverables**, and **Acceptance** criteria. A task is done only when every acceptance item is true *and* the Definition of Done in `CLAUDE.md` holds.
+- When a task is finished:
+  1. Tick its box: `- [x]`.
+  2. Add a one-line note under it: date, commit hash, and anything surprising.
+- If a task turns out to be too big, split it into `Tx.y.za`, `Tx.y.zb` here before starting.
+- If a decision changes the spec, record it in `docs/decisions.md` and update `PLAN.md`.
+
+Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budgets · 👤 = needs input from the user
+
+---
+
+# v1 — Chrome extension
+
+## Phase 1.0 — Setup
+
+- [ ] **T1.0.1 Repository & tooling**
+  - Deliverables:
+    - `git init`
+    - `pnpm-workspace.yaml`
+    - `.nvmrc` (current Node LTS)
+    - `tsconfig.base.json` (strict, `noUncheckedIndexedAccess`)
+    - ESLint flat config + Prettier
+    - Vitest workspace
+    - `.gitignore` (`node_modules`, `dist`, `fixtures/private/`, `bench/results/`)
+    - root scripts: `dev`, `build`, `test`, `lint`, `typecheck`, `bench`, `e2e`
+  - Use the latest stable versions at setup time; the lockfile pins them exactly.
+  - Acceptance: `pnpm install && pnpm lint && pnpm typecheck && pnpm test` all succeed on an empty project.
+
+- [ ] **T1.0.2 Package skeletons + import boundaries**
+  - Deliverables:
+    - `packages/core`, `packages/storage`, `packages/reader-ui`
+    - `apps/chrome-ext` (CRXJS + Vite, MV3)
+    - `apps/web-harness`: a plain Vite page hosting `reader-ui` with a web `Platform` adapter. It's used for bench, the tablet check and e2e.
+  - Import rules, enforced by ESLint `no-restricted-imports`:
+    - `core` has no DOM and no other packages.
+    - `storage` may import `core`.
+    - `reader-ui` may import `core` and `storage`, and never `chrome.*`.
+    - apps may import everything.
+  - Acceptance:
+    - The unpacked extension loads in Chrome and its viewer page shows "Reader".
+    - `web-harness` shows the same.
+    - A forbidden import fails lint.
+
+- [ ] **T1.0.3 Platform adapter interface** 🧪
+  - Spec: §2.
+  - `core/platform.ts` defines `Platform`: open a file, read a byte range, persist and restore file handles, save or share a file, keep the screen awake, get the device class (`desktop`/`tablet`).
+  - Implementations: `apps/chrome-ext/src/platform.ts` and `apps/web-harness/src/platform.ts`.
+  - Acceptance: `reader-ui` uses only `Platform`, never browser or extension APIs directly for these things.
+
+- [ ] **T1.0.4 Synthetic fixtures generator** 🧪
+  - `scripts/make-fixtures.ts` uses `pdf-lib` to generate PDFs into `fixtures/synthetic/`, each with a matching `*.expected.json` (ground truth is known because we generate it).
+  - Generated cases:
+    - right-labeled equations, single- and multi-line
+    - left-labeled variant
+    - inline references, ranges (`(3.6)–(3.8)`) and `Eq.`/`Equation` forms
+    - distractors (`Fig. 3.6`, `Section 3.6`, `(1998)`, `(a)`)
+    - duplicate labels in an exercises section
+    - a **1,000-page** "long book" for benchmarks
+  - Acceptance: `pnpm fixtures` regenerates the files deterministically (same bytes every run).
+
+- [ ] **T1.0.5 Private fixtures from the user's book** 👤
+  - Ask the user for 2–3 chapters as PDF (e.g. Craig, *Introduction to Robotics*) and store them in `fixtures/private/` (gitignored, never committed).
+  - Hand-write `*.expected.json` for at least 40 equations (label, page, approximate bbox).
+  - Tests that need private fixtures are **skipped** when the folder is missing, so CI stays green.
+
+- [ ] **T1.0.6 Benchmark harness** 🧪
+  - Spec: §4, §5.4, §10.2.
+  - `bench/` uses Playwright on `web-harness`. Each scenario is a script; the metrics collected are:
+    - frame-time percentiles (rAF deltas)
+    - long tasks (PerformanceObserver)
+    - JS heap (CDP)
+    - custom marks, e.g. `performance.mark('eq-popup-visible')`
+  - `bench/budgets.json` encodes the §10.2 table. `pnpm bench` exits non-zero on a budget miss and writes `bench/results/<date>.json`.
+  - Acceptance: a placeholder scenario runs and is compared against a dummy budget.
+
+- [ ] **T1.0.7 Design tokens & settings model** 🧪
+  - Spec: §10.1, §10.3.
+  - `core/settings/`: `Settings` types, defaults, and `resolveSettings(global, folder?, book?)` (deep merge where the more specific level wins).
+  - `core/theme/presets.ts`: Paper, Sepia, Dusk and Night as data.
+  - `reader-ui/styles/tokens.css`: all colors, spacing, radii, font sizes and durations as CSS variables. Themes switch by setting variables on `:root`.
+  - Acceptance: `resolveSettings` is covered by tests, and lint forbids hard-coded hex colors in `reader-ui` outside `tokens.css` (stylelint or a simple grep in CI).
+
+## Phase 1.1 — Viewer
+
+- [ ] **T1.1.1 Storage layer v1** 🧪
+  - Spec: §7.
+  - Dexie schema version 1 with all v1 tables: `books`, `equationIndex`, `equationOverrides`, `equationNotes`, `pageInk`, `markers`, `returnPoints`, `workspaces`, `settings`.
+  - `Book.folderIds` exists from the start.
+  - Record helpers: `newRecord()` (UUID + timestamps), `touch()`, `softDelete()`.
+  - Typed repositories, one per table. Tests use `fake-indexeddb`.
+  - Acceptance:
+    - repository CRUD and tombstone tests pass
+    - a schema migration test pattern exists, for later versions
+
+- [ ] **T1.1.2 Book open pipeline** 🧪
+  - Spec: §3.1, §4 "Lazy file loading".
+  - PDF.js loads through a custom `PDFDataRangeTransport` backed by `Platform.readRange` (`File.slice`), so the file is never read whole into memory.
+  - Book identity:
+    - immediate: `fingerprints[0]`
+    - in the background: full SHA-256 in a worker using incremental hashing (`hash-wasm`)
+    - if they differ from a stored record, they're reconciled
+  - Page sizes are read once and stored in `Book.pageSizes`.
+  - Acceptance: opening the 1,000-page synthetic book reaches the first rendered page in < 1 s on PC (⚡ scenario `open-cold`, `open-warm`).
+
+- [ ] **T1.1.3 Virtualized layout** 🧪
+  - Spec: §4.
+  - Pure functions in `core/layout/`:
+    - page offsets from sizes, zoom, gap and layout mode
+    - `visibleRange(scrollTop, viewportHeight)`
+    - scroll-anchor math for zoom changes
+  - In `reader-ui`: an imperative scroller that keeps page placeholders only for visible ±1 pages. It must not cause React renders per scroll frame.
+  - Acceptance: unit tests for layout math; scrolling the 1,000-page book keeps fewer than 10 page DOM nodes alive.
+
+- [ ] **T1.1.4 Render scheduler & cache** 🧪⚡
+  - Spec: §4.
+  - **Priority queue**, highest first:
+    1. visible pages
+    2. pages in the scroll direction
+    3. marker and Return pages
+    4. equation crops
+  - **Cancellation:** pending renders are cancelled when their page leaves the needed set.
+  - **Two-stage rendering:** low-res (0.5×) while scrolling fast, full quality after 120 ms idle.
+  - **Limits:** `devicePixelRatio` capped at 2; canvases ≤ 16 MP; **tiles** at high zoom.
+  - **Cache:** an LRU of `ImageBitmap` with a pixel budget taken from settings (PC 150 MB, tablet 60 MB). Freed pages call `page.cleanup()`.
+  - Acceptance: ⚡ `scroll-1000` at p95 frame time ≤ 16.7 ms on PC; heap stays under budget after scrolling end to end.
+
+- [ ] **T1.1.5 Navigation & zoom** 🧪
+  - Fit width / fit page / custom zoom; Ctrl+wheel and pinch zoom anchored at the pointer.
+  - Page number input; PDF outline sidebar; keyboard navigation (PgUp/PgDn, Home/End, arrows, `g` = go to page).
+  - Last position restored per book.
+  - Acceptance: e2e test — open a book, go to p. 300, reload, and it lands on p. 300.
+
+- [ ] **T1.1.6 Reading themes** 🧪⚡
+  - Spec: §10.1.
+  - Theme presets apply to UI tokens and to pages via PDF.js `pageColors`.
+  - Per-book "Original colors" switch.
+  - Warm filter: an overlay with `mix-blend-mode: multiply`, intensity 0–50%, optional schedule.
+  - Extra dim overlay.
+  - When the theme changes, the cache is invalidated progressively: visible pages re-render first.
+  - Acceptance: ⚡ `theme-switch` ≤ 200 ms to visible pages re-colored; `scroll-1000` budgets hold in the Night theme.
+
+- [ ] **T1.1.7 Trim margins** 🧪
+  - For each page, compute the content bounding box from its low-res render (scan for non-background pixels in a worker). Cache it in `Book`.
+  - Apply it as a crop in layout.
+  - Settings: off / auto / manual (drag the crop edges once for the whole book).
+  - Acceptance: the synthetic book with wide margins is shown cropped; unit tests cover the bbox scan.
+
+- [ ] **T1.1.8 Extension integration**
+  - Spec: §13.1.
+  - **Manifest:**
+    - permissions: `storage`, `unlimitedStorage`, `declarativeNetRequest`
+    - host permissions
+    - `content_security_policy.extension_pages` must allow `'wasm-unsafe-eval'` (PDF.js decoders, hash-wasm)
+    - `viewer.html` listed in `web_accessible_resources`
+  - **Redirecting PDFs:**
+    - a DNR rule redirects top-level `*.pdf` navigations to `viewer.html?file=<url>`
+    - also match `Content-Type: application/pdf` via DNR `responseHeaders` conditions where Chrome supports them; otherwise a toolbar action "Open in Reader"
+    - per-site opt-out
+  - **PDF.js worker:** `GlobalWorkerOptions.workerSrc` points to the bundled worker via `chrome.runtime.getURL`.
+  - **Local files:**
+    - detect `file://` access with `chrome.extension.isAllowedFileSchemeAccess()` and show a one-time help card if it's off
+    - "Open file…" and drag-and-drop work in the viewer
+  - **Library page:** recent books with thumbnails. File System Access handles are stored in IndexedDB; on reopen, permission is re-requested with one click.
+  - Acceptance (manual + e2e): a web PDF link, a local `file://` PDF and a dragged-in file all open in the viewer; the Library reopens a book after a browser restart.
+
+## Phase 1.2 — Equation engine
+
+- [ ] **T1.2.1 Line builder** 🧪
+  - Spec: §3.2 step 1. `core/equations/lines.ts` merges PDF.js text items into lines (baseline tolerance 0.3 × font height) and joins split runs.
+  - Acceptance: unit tests with recorded text-item JSON from synthetic and private fixtures.
+
+- [ ] **T1.2.2 Label detector + style learner** 🧪
+  - Spec: §3.2 steps 2–3. Includes the regex, the margin/gap rules, and dominant-style learning after about 20 pages.
+  - Acceptance: synthetic golden tests reach 100% recall with no false positives on distractors.
+
+- [ ] **T1.2.3 Equation bbox expansion** 🧪
+  - Spec: §3.2 step 4. Prose-line detection, gap rule, multi-line equations.
+  - Acceptance: synthetic bboxes are within 4 pt of the expected boxes.
+
+- [ ] **T1.2.4 Reference parser** 🧪
+  - Spec: §3.3. All reference forms, ranges, exclusion words; returns link spans with page-space rects.
+  - Acceptance: tests cover every form and exclusion listed in the spec.
+
+- [ ] **T1.2.5 Progressive indexer worker** 🧪⚡
+  - Spec: §3.5.
+  - A dedicated worker indexes from the current page outward and writes to `equationIndex` in batches. It reprioritizes when the user jumps, is cancelled when the book closes, and stores `indexVersion`.
+  - Acceptance:
+    - ⚡ `index-nearby`: links for the current chapter are available in ≤ 1 s
+    - no main-thread long task over 50 ms while indexing runs
+    - the private golden tests meet ≥95% label recall and ≥90% bbox accuracy (IoU ≥ 0.8) 👤
+
+- [ ] **T1.2.6 Link hotspots, Equations sidebar, Ctrl+E**
+  - Spec: §3.3, §13.2.
+  - Hotspot `<a>` overlays on visible pages only, built from the index (no full text layer).
+  - Equations sidebar: virtualized list with search.
+  - `Ctrl+E` palette: type `3.6`; `Enter` jumps, `Shift+Enter` opens the window.
+  - Acceptance: e2e test — Ctrl+E, type `4.43`, Enter, and the view is on the right page.
+
+## Phase 1.3 — Equation windows & notes
+
+- [ ] **T1.3.1 Equation crop renderer** 🧪⚡
+  - Spec: §3.5.
+  - Renders a crop at 2–3× scale in the current theme's colors, cached per label and theme.
+  - Prefetches crops for references on visible pages (priority 4 in the scheduler).
+  - Acceptance: ⚡ `eq-popup` ≤ 100 ms from hover-delay end to visible.
+
+- [ ] **T1.3.2 Window manager**
+  - Hover preview (configurable delay, default 300 ms); click pins it.
+  - Pinned windows can be dragged and resized, are clamped to the viewport, and have a z-order. `Esc` closes the topmost one.
+  - There's a maximum number of pinned windows; when it's exceeded, the oldest closes.
+  - Positions are saved in `Workspace`.
+  - Acceptance: e2e test — pin 3 windows, reload, and all 3 are restored.
+
+- [ ] **T1.3.3 Crop adjust, overrides, manual add** 🧪
+  - Edge handles on the crop write to `equationOverrides`.
+  - "Add equation manually": draw a box and type the label.
+  - Overrides take precedence over the index.
+  - Acceptance: an adjusted crop persists and survives re-indexing.
+
+- [ ] **T1.3.4 Text notes**
+  - A plain textarea per equation, autosaved (debounced 500 ms; also flushed on blur and when the window closes).
+  - Notes sidebar tab: all notes for the book, sortable by label or by date.
+  - Acceptance: e2e test — type a note, close the window, reopen it, and the text is there.
+
+## Phase 1.4 — Split view & markers
+
+- [ ] **T1.4.1 Pane manager**
+  - Spec: §2 "Built in v1", §13.2.
+  - A generic `DocumentView` interface; `PdfView` is the v1 implementation.
+  - Layouts: `1`, `2h`, `2v`, `4`, with draggable dividers.
+  - The focused pane is highlighted; all panes share one `PDFDocumentProxy` and the render cache.
+  - Acceptance: ⚡ `scroll-split-2`: two panes scrolling stay within budgets; total cache memory stays within budget.
+
+- [ ] **T1.4.2 Jump history & Return** 🧪
+  - Spec: §6.
+  - A pure state machine in `core/navigation/history.ts`, one per pane:
+    - `jump(from, to)`, `return()`, `forward()`
+    - the rules for what counts as a jump
+    - Return toggles between the two positions
+  - Acceptance: unit tests cover all transitions; `Alt+Backspace` and `Alt+←/→` are wired up.
+
+- [ ] **T1.4.3 Markers** 🧪⚡
+  - `Alt+M` creates a marker (auto name, color); the marker bar shows chips; `Alt+1…9` jumps.
+  - Markers sidebar: rename, recolor, reorder (drag), delete.
+  - Marker pages and the Return point are pre-rendered at low res.
+  - Acceptance: ⚡ `marker-jump` ≤ 100 ms to a usable view and ≤ 300 ms sharp. E2E test: marker → jump away → Return lands at the exact scroll position.
+
+- [ ] **T1.4.4 Workspace restore**
+  - Save the layout, each pane's position and the open equation windows; restore on open.
+  - Acceptance: e2e test — set up 2 panes and 2 windows, reload, and everything is identical.
+
+## Phase 1.5 — Page ink
+
+- [ ] **T1.5.1 Ink codec** 🧪
+  - Spec: §5.1.
+  - Coordinates quantized to 1/10 pt in page space, delta-encoded into `Int16Array` (with an escape code for large deltas), pressure as `Uint8`.
+  - Ramer–Douglas–Peucker simplification at 0.3 pt.
+  - Acceptance:
+    - property tests (fast-check): decode(encode(x)) stays within the quantization error
+    - simplified strokes stay within the tolerance
+    - average ≤ 6 bytes per point
+
+- [ ] **T1.5.2 Stroke model & editing** 🧪
+  - Stroke = {palette slot, tool, width, bbox, points}.
+  - A per-page uniform grid spatial index; stroke-eraser hit test; undo/redo stack per page.
+  - Acceptance: unit tests; erasing on a page with 10k strokes is ≤ 2 ms per pointer move (micro-bench).
+
+- [ ] **T1.5.3 Input layer**
+  - Spec: §5.3.
+  - Pointer Events with `getCoalescedEvents()` and `getPredictedEvents()`.
+  - Input modes:
+    - PC: the `D` toggle switches the mouse to drawing; a Windows pen draws automatically
+    - tablet: pen draws, touch scrolls
+  - The pen's barrel button and eraser end erase.
+  - `touch-action` is managed so the browser's own gestures don't interfere.
+  - Acceptance: manual test with a mouse and (if available) a pen; unit tests for mode resolution.
+
+- [ ] **T1.5.4 Ink rendering** ⚡
+  - Spec: §5.2.
+  - Dry canvas per visible page; one `desynchronized` wet canvas; `perfect-freehand` outlines.
+  - Palette slots are resolved through the theme. Highlighter blend: `multiply` on light themes, `screen` on dark ones.
+  - Ink is baked into cached page bitmaps.
+  - Acceptance: ⚡ `ink-latency` (synthetic pointer events) shows no frame over budget; ⚡ `scroll-1000-inked` (200 inked pages) holds the scroll budgets.
+
+- [ ] **T1.5.5 Ink persistence** 🧪
+  - Spec: §5.1.
+  - One `PageInk` record per page.
+  - Ink is loaded when a page becomes visible and unloaded when it leaves.
+  - Writes are debounced 1 s and flushed when the page leaves the view or the tab is hidden (`visibilitychange`).
+  - Acceptance: e2e test — draw, reload immediately, and the stroke is there. Storage for the synthetic stress book is ≤ 20 MB.
+
+- [ ] **T1.5.6 Ink toolbar & presets**
+  - Pen, highlighter, eraser, 4 palette slots, 2 widths, undo/redo.
+  - Toolbar side follows the handedness setting.
+
+## Phase 1.6 — Tablet browser check 👤
+
+- [ ] **T1.6.1** Serve `web-harness` over the LAN (`vite --host`). The user opens it in Chrome on the Galaxy Tab S6 Lite.
+  - Run the bench scenarios manually (an on-screen "Run bench" button that posts results to the dev server).
+  - Test S Pen latency against Samsung Notes subjectively.
+  - Record results in `docs/tablet-check.md`.
+  - Any budget miss gets a new task here, or a note to use the native-renderer fallback in v2.
+
+## Phase 1.7 — Customization, export & release
+
+- [ ] **T1.7.1 Settings screen** — Spec: §10.3. Every option is listed, previews live, and has "this book / global" scope toggles.
+- [ ] **T1.7.2 Page layout modes** 🧪 — Horizontal page-turn, single page, two-page spread with a cover offset. Layout math lives in `core/layout`.
+- [ ] **T1.7.3 Comfort features** — Focus mode (auto-hide toolbars), reduce motion, UI scale 90–150%, density, optional 20-20-20 reminder.
+- [ ] **T1.7.4 Shortcut registry** 🧪 — One registry for all shortcuts, with remapping UI, conflict detection, and a `?` help overlay.
+- [ ] **T1.7.5 Bundle export/import** 🧪
+  - Spec: §8.
+  - `.bookdata` format: gzip-compressed JSON with `formatVersion`; PDFs optional. Merge is last-write-wins per record, with tombstones.
+  - Acceptance: round-trip tests produce identical data. Merging two diverged copies gives the expected result (table-driven tests). Bundles that have v2 folder and notebook records are kept as-is, not dropped.
+- [ ] **T1.7.6 Release** — Icons, store listing, `CHANGELOG.md`, version `1.0.0`, unlisted Web Store upload 👤.
+
+### 🚦 v1 stable gate
+Spec: §11 "v1 stable gate". **Do not start v2 tasks until the user confirms the gate is passed.**
+
+---
+
+# v2 — Android app (Galaxy Tab S6 Lite)
+
+v2 tasks are coarser on purpose. Refine each phase into `T2.x.y` tasks (same format as above) when it starts, based on what was learned in v1 and in `docs/tablet-check.md`.
+
+- [ ] **2.1 Capacitor shell**
+  - Add `apps/android` and implement the Android `Platform` adapter.
+  - Opening books:
+    - intent filter for `application/pdf`
+    - SAF file picker
+    - copy the file into app storage, deduplicated by hash
+  - Allow `'wasm-unsafe-eval'` in the WebView CSP.
+- [ ] **2.2 Tablet UX**
+  - Bottom-sheet equation windows, floating marker bar with a large ↩ Return, pinch zoom.
+  - Keep screen on, rotation lock, extra dim, gestures.
+  - Re-run all budgets on the device.
+- [ ] **2.3 S Pen**
+  - Pen-only drawing, side-button eraser, hover cursor.
+  - S Pen ink in equation notes.
+  - WebView full-rate stylus input. Compare latency with Samsung Notes.
+- [ ] **2.4 Study folders**
+  - Spec: §9.1–9.2.
+  - Dexie schema version 2 adds `folders`, `folderItems`, `notebooks`, `notebookPages`, `storedFiles`, with a migration test.
+  - Folder home, items, multi-import, "Share → Add to folder", Annotations view.
+- [ ] **2.5 Notebooks + split screen**
+  - Spec: §9.3–9.4.
+  - `NotebookView` implements `DocumentView` and reuses the ink engine.
+  - Equation drag-in, snip tool, per-folder layout restore.
+- [ ] **2.6 Transfer**
+  - Spec: §8.
+  - Bundle via the share sheet.
+  - Web Bluetooth check from the extension page.
+  - BLE GATT server plugin in Kotlin; chunked protocol with checksum and pairing code.
+  - Mock-transport tests.
+- [ ] **2.7 Release** — Play Store internal-testing build.
+- [ ] **2.x** Folders, notebooks and split screen in the Chrome extension (§9.5).
