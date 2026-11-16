@@ -20,6 +20,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
 ## Phase 1.0 — Setup
 
 - [x] **T1.0.1 Repository & tooling**
+  - _Done 2026-11-16 · 821d96d · TypeScript pinned to ~6.0 (typescript-eslint doesn't support TS 7 yet); Node 26 has no corepack, pnpm installed via npm._
   - Deliverables:
     - `git init`
     - `pnpm-workspace.yaml`
