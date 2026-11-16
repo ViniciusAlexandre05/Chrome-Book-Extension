@@ -34,6 +34,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - Acceptance: `pnpm install && pnpm lint && pnpm typecheck && pnpm test` all succeed on an empty project.
 
 - [x] **T1.0.2 Package skeletons + import boundaries**
+  - _Done 2026-11-16 · 5b95dae · Boundaries enforced twice: core's tsconfig has no DOM lib, plus ESLint rules proven by scripts/lint-boundaries.test.ts. E2E covers the unpacked extension._
   - Deliverables:
     - `packages/core`, `packages/storage`, `packages/reader-ui`
     - `apps/chrome-ext` (CRXJS + Vite, MV3)
