@@ -50,6 +50,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
     - A forbidden import fails lint.
 
 - [x] **T1.0.3 Platform adapter interface** 🧪
+  - _Done 2026-11-16 · ca5dda6 · Shared impl in new packages/platform-web (see decisions). Playwright can't drive showOpenFilePicker, so e2e covers the <input> fallback._
   - Spec: §2.
   - `core/platform.ts` defines `Platform`: open a file, read a byte range, persist and restore file handles, save or share a file, keep the screen awake, get the device class (`desktop`/`tablet`).
   - Implementations: `apps/chrome-ext/src/platform.ts` and `apps/web-harness/src/platform.ts`.
