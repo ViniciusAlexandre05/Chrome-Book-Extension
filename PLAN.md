@@ -1,7 +1,7 @@
 # Equation-Aware PDF Book Reader — Implementation Plan
 
 Targets: **Chrome extension first (v1)**, then an **Android app (v2)** for the Samsung Galaxy Tab S6 Lite. Both share one codebase.
-Scope: **digital PDFs only** (selectable text). Scanned books are out of scope.
+Scope: **digital PDFs, and scanned PDFs that already carry an OCR text layer**. We never run OCR ourselves; a scan without a text layer opens and renders, but gets no equation links. On scans, equation detection must tolerate OCR noise (§3.2 step 6).
 
 ## 1. What we're building
 
@@ -59,6 +59,7 @@ Runs in a Web Worker and is cached in IndexedDB, keyed by `bookId`.
 3. **Learn the book's style automatically:** after about 20 pages, find which side labels sit on and what pattern they follow, and use that to drop false positives.
 4. **Equation area:** expand up and down from the label line until hitting a prose line (one that starts at the left margin and spans more than ~70% of the width) or a large gap. This handles multi-line equations like (4.45) and (4.47).
 5. Store `{label, page, bbox, confidence}`.
+6. **OCR tolerance (scans):** an OCR layer garbles some labels (`(2.43)` → `243`, `(2.44)` → `44` + `2.` out of order) and drops others. In the learned label column, accept digit runs that fit the learned pattern once the parentheses and dot are restored *and* fit the label sequence between their clean neighbours; give them lower confidence. Labels missing from the text layer are not found from text.
 
 ### 3.3 Find equation references
 Match these forms:

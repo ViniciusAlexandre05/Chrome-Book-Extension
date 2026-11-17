@@ -11,7 +11,7 @@ You are building a PDF reader for studying textbooks: a **Chrome extension (v1)*
 If these documents conflict: the user's latest instruction > `docs/decisions.md` > `PLAN.md` > `IMPLEMENTATION.md` > this file. Point out the conflict instead of silently picking one.
 
 ## Product in one paragraph
-The reader opens digital PDFs (no scans).
+The reader opens digital PDFs, and scans that already have an OCR text layer (we never run OCR).
 - **Equations:** it detects equation labels like `(4.43)` and makes references like `(3.6)` clickable. They open a floating window with the cropped equation and a note.
 - **Split view and markers:** 2–4 panes of the same book; per-book quicksave **markers** with a **↩ Return** button.
 - **Ink:** pen and highlighter writing directly on pages.
@@ -78,7 +78,7 @@ fixtures/synthetic   generated, committed      fixtures/private   user's book pa
 - The export bundle has a `formatVersion`. Import must accept older versions and **keep unknown record types** (from newer versions) as-is.
 
 ### Scope
-- Digital PDFs only; no OCR.
+- Digital PDFs, plus scans with an existing text layer. We never run OCR. Equation detection must tolerate OCR noise (garbled or missing labels).
 - Don't add features, dependencies or settings not in `PLAN.md` without recording a decision. Ask the user if it changes what they get.
 - Don't start v2 work before the user confirms the **v1 stable gate**.
 
@@ -118,6 +118,7 @@ fixtures/synthetic   generated, committed      fixtures/private   user's book pa
 - **Chrome's built-in PDF viewer can't be scripted.** We redirect to our own `viewer.html` via `declarativeNetRequest`.
 - **Local files:** `file://` access needs the user to enable "Allow access to file URLs". Detect it with `chrome.extension.isAllowedFileSchemeAccess()` and guide them.
 - **PDF.js text items** are often split mid-token, and math glyphs extract as junk. Rely on positions and labels, never on the equation text.
+- **Scanned PDFs** are often JBIG2 (or JPX) images, which PDF.js decodes with WASM modules from `pdfjs-dist/wasm/`. Set `wasmUrl` and bundle those files, or scanned pages render blank.
 - **`desynchronized` canvases** may have no effect on some GPUs; don't depend on them for correctness.
 - **Web Bluetooth** must be called from a visible page after a user click (not the service worker), and only works as a BLE *central*.
 - **IndexedDB in the extension** is per extension ID. Use a fixed `key` in the manifest during development so the ID (and data) stays stable across reloads.
