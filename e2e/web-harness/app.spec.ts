@@ -9,7 +9,8 @@ test('"Open file…" goes through the Platform and reports the file', async ({ p
   // Playwright can't drive the native File System Access picker, so exercise the
   // <input type=file> fallback, which it can.
   await page.addInitScript(() => {
-    delete (window as { showOpenFilePicker?: unknown }).showOpenFilePicker;
+    // globalThis, not window: this file is typechecked without the DOM lib.
+    delete (globalThis as { showOpenFilePicker?: unknown }).showOpenFilePicker;
   });
   await page.goto('/');
   const chooser = page.waitForEvent('filechooser');
