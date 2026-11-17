@@ -1,0 +1,274 @@
+{
+  "fixture": "references",
+  "generatorVersion": 1,
+  "coordinateSystem": "pdf-points-top-left",
+  "pageCount": 2,
+  "pageSize": {
+    "width": 504,
+    "height": 720
+  },
+  "textBlock": [72, 72, 432, 648],
+  "equations": [
+    {
+      "label": "3.1",
+      "page": 0,
+      "side": "right",
+      "labelBox": [411.88, 180.58, 432, 190.03],
+      "bbox": [192.06, 157.07, 432, 191.88],
+      "lineCount": 2,
+      "labelLine": 1,
+      "splitLabel": true,
+      "chapter": "3",
+      "section": "body"
+    },
+    {
+      "label": "3.2",
+      "page": 0,
+      "side": "right",
+      "labelBox": [411.88, 245.58, 432, 255.03],
+      "bbox": [204.33, 239.07, 432, 256.88],
+      "lineCount": 1,
+      "labelLine": 0,
+      "splitLabel": true,
+      "chapter": "3",
+      "section": "body"
+    },
+    {
+      "label": "3.3",
+      "page": 0,
+      "side": "right",
+      "labelBox": [411.88, 327.58, 432, 337.03],
+      "bbox": [190.08, 304.07, 432, 338.88],
+      "lineCount": 2,
+      "labelLine": 1,
+      "splitLabel": true,
+      "chapter": "3",
+      "section": "body"
+    },
+    {
+      "label": "3.4",
+      "page": 0,
+      "side": "right",
+      "labelBox": [411.88, 392.58, 432, 402.03],
+      "bbox": [194.23, 386.07, 432, 403.88],
+      "lineCount": 1,
+      "labelLine": 0,
+      "splitLabel": true,
+      "chapter": "3",
+      "section": "body"
+    },
+    {
+      "label": "3.5",
+      "page": 0,
+      "side": "right",
+      "labelBox": [411.88, 474.58, 432, 484.03],
+      "bbox": [210.16, 451.07, 432, 485.88],
+      "lineCount": 2,
+      "labelLine": 1,
+      "splitLabel": true,
+      "chapter": "3",
+      "section": "body"
+    },
+    {
+      "label": "3.6",
+      "page": 0,
+      "side": "right",
+      "labelBox": [411.88, 612.58, 432, 622.03],
+      "bbox": [178.44, 589.07, 432, 623.88],
+      "lineCount": 2,
+      "labelLine": 1,
+      "splitLabel": true,
+      "chapter": "3",
+      "section": "body"
+    },
+    {
+      "label": "3.7",
+      "page": 1,
+      "side": "right",
+      "labelBox": [411.88, 86.58, 432, 96.03],
+      "bbox": [217.52, 80.07, 432, 97.88],
+      "lineCount": 1,
+      "labelLine": 0,
+      "splitLabel": true,
+      "chapter": "3",
+      "section": "body"
+    },
+    {
+      "label": "3.8",
+      "page": 1,
+      "side": "right",
+      "labelBox": [411.88, 138.58, 432, 148.03],
+      "bbox": [180.4, 115.07, 432, 166.88],
+      "lineCount": 3,
+      "labelLine": 1,
+      "splitLabel": true,
+      "chapter": "3",
+      "section": "body"
+    }
+  ],
+  "references": [
+    {
+      "page": 0,
+      "text": "(3.6)",
+      "form": "paren",
+      "labels": [
+        "3.6"
+      ],
+      "inIndex": true,
+      "box": [274.56, 120.23, 294.67, 129.68]
+    },
+    {
+      "page": 0,
+      "text": "(3.2)",
+      "form": "paren",
+      "labels": [
+        "3.2"
+      ],
+      "inIndex": true,
+      "box": [125.4, 526.23, 145.51, 535.68]
+    },
+    {
+      "page": 0,
+      "text": "(3.4)",
+      "form": "paren",
+      "labels": [
+        "3.4"
+      ],
+      "inIndex": true,
+      "box": [167.1, 526.23, 187.21, 535.68]
+    },
+    {
+      "page": 0,
+      "text": "Eq. 3.1",
+      "form": "eq",
+      "labels": [
+        "3.1"
+      ],
+      "inIndex": true,
+      "box": [72, 552.23, 102.04, 561.68]
+    },
+    {
+      "page": 0,
+      "text": "Eq. (3.3)",
+      "form": "eq",
+      "labels": [
+        "3.3"
+      ],
+      "inIndex": true,
+      "box": [380.83, 552.23, 417.86, 561.68]
+    },
+    {
+      "page": 1,
+      "text": "(3.6)–(3.8)",
+      "form": "range",
+      "labels": [
+        "3.6",
+        "3.8"
+      ],
+      "inIndex": true,
+      "box": [372.67, 177.23, 418.15, 186.68]
+    },
+    {
+      "page": 1,
+      "text": "(3.6) and (3.7)",
+      "form": "and",
+      "labels": [
+        "3.6",
+        "3.7"
+      ],
+      "inIndex": true,
+      "box": [112.83, 203.23, 173.47, 212.68]
+    },
+    {
+      "page": 1,
+      "text": "Eqs. (3.4)",
+      "form": "eqs",
+      "labels": [
+        "3.4"
+      ],
+      "inIndex": true,
+      "box": [72, 216.23, 113.12, 225.68]
+    },
+    {
+      "page": 1,
+      "text": "Equation (3.5)",
+      "form": "equation",
+      "labels": [
+        "3.5"
+      ],
+      "inIndex": true,
+      "box": [133.54, 216.23, 194.19, 225.68]
+    },
+    {
+      "page": 1,
+      "text": "(3.42)",
+      "form": "paren",
+      "labels": [
+        "3.42"
+      ],
+      "inIndex": false,
+      "box": [310.52, 259.23, 335.89, 268.68]
+    },
+    {
+      "page": 1,
+      "text": "Eq. 7.12",
+      "form": "eq",
+      "labels": [
+        "7.12"
+      ],
+      "inIndex": false,
+      "box": [356.31, 259.23, 391.6, 268.68]
+    },
+    {
+      "page": 1,
+      "text": "Eqs. (3.7)–(3.8)",
+      "form": "eqs",
+      "labels": [
+        "3.7",
+        "3.8"
+      ],
+      "inIndex": true,
+      "box": [331.85, 272.23, 398.33, 281.68]
+    },
+    {
+      "page": 1,
+      "text": "(3.1)",
+      "form": "paren",
+      "labels": [
+        "3.1"
+      ],
+      "inIndex": true,
+      "box": [160.94, 397.23, 181.06, 406.68]
+    },
+    {
+      "page": 1,
+      "text": "(3.8)",
+      "form": "paren",
+      "labels": [
+        "3.8"
+      ],
+      "inIndex": true,
+      "box": [356.98, 410.23, 377.1, 419.68]
+    }
+  ],
+  "distractors": [
+    {
+      "page": 0,
+      "text": "1",
+      "type": "page-number",
+      "box": [249.75, 677.85, 254.25, 685.95]
+    },
+    {
+      "page": 0,
+      "text": "3.4",
+      "type": "heading-number",
+      "box": [72, 84.44, 89.5, 97.04]
+    },
+    {
+      "page": 1,
+      "text": "2",
+      "type": "page-number",
+      "box": [249.75, 677.85, 254.25, 685.95]
+    }
+  ]
+}

@@ -1,0 +1,171 @@
+{
+  "fixture": "distractors",
+  "generatorVersion": 1,
+  "coordinateSystem": "pdf-points-top-left",
+  "pageCount": 1,
+  "pageSize": {
+    "width": 504,
+    "height": 720
+  },
+  "textBlock": [72, 72, 432, 648],
+  "equations": [
+    {
+      "label": "3.6",
+      "page": 0,
+      "side": "right",
+      "labelBox": [411.88, 176.58, 432, 186.03],
+      "bbox": [193.88, 170.07, 432, 187.88],
+      "lineCount": 1,
+      "labelLine": 0,
+      "splitLabel": true,
+      "chapter": "3",
+      "section": "body"
+    },
+    {
+      "label": "3.7",
+      "page": 0,
+      "side": "right",
+      "labelBox": [411.88, 564.58, 432, 574.03],
+      "bbox": [187.31, 541.07, 432, 575.88],
+      "lineCount": 2,
+      "labelLine": 1,
+      "splitLabel": true,
+      "chapter": "3",
+      "section": "body"
+    }
+  ],
+  "references": [
+    {
+      "page": 0,
+      "text": "(3.6)",
+      "form": "paren",
+      "labels": [
+        "3.6"
+      ],
+      "inIndex": true,
+      "box": [259.36, 323.23, 279.47, 332.68]
+    }
+  ],
+  "distractors": [
+    {
+      "page": 0,
+      "text": "1",
+      "type": "page-number",
+      "box": [249.75, 677.85, 254.25, 685.95]
+    },
+    {
+      "page": 0,
+      "text": "3.6",
+      "type": "heading-number",
+      "box": [72, 84.44, 89.5, 97.04]
+    },
+    {
+      "page": 0,
+      "text": "Fig. 3.6",
+      "type": "figure",
+      "box": [355.99, 198.23, 388.37, 207.68]
+    },
+    {
+      "page": 0,
+      "text": "Figure 3.6",
+      "type": "figure",
+      "box": [190.16, 211.23, 233.32, 220.68]
+    },
+    {
+      "page": 0,
+      "text": "Section 3.6",
+      "type": "section",
+      "box": [253.74, 211.23, 300.99, 220.68]
+    },
+    {
+      "page": 0,
+      "text": "Table 3.6",
+      "type": "table",
+      "box": [233.56, 224.23, 272.37, 233.68]
+    },
+    {
+      "page": 0,
+      "text": "Chapter 3",
+      "type": "chapter",
+      "box": [72, 237.23, 113.12, 246.68]
+    },
+    {
+      "page": 0,
+      "text": "Example 3.6",
+      "type": "example",
+      "box": [318.7, 237.23, 371.77, 246.68]
+    },
+    {
+      "page": 0,
+      "text": "Exercise 3.6",
+      "type": "exercise",
+      "box": [72, 250.23, 123.74, 259.68]
+    },
+    {
+      "page": 0,
+      "text": "page 36",
+      "type": "page",
+      "box": [139.5, 250.23, 172.44, 259.68]
+    },
+    {
+      "page": 0,
+      "text": "Fig. (3.6)",
+      "type": "figure",
+      "box": [226.4, 267.23, 265.77, 276.68]
+    },
+    {
+      "page": 0,
+      "text": "Section (3.6)",
+      "type": "section",
+      "box": [349.47, 267.23, 403.71, 276.68]
+    },
+    {
+      "page": 0,
+      "text": "Exercise (3.6)",
+      "type": "exercise",
+      "box": [150.78, 280.23, 209.51, 289.68]
+    },
+    {
+      "page": 0,
+      "text": "(1998)",
+      "type": "year",
+      "box": [115.46, 293.23, 143.45, 302.68]
+    },
+    {
+      "page": 0,
+      "text": "(a)",
+      "type": "item",
+      "box": [307.95, 293.23, 319.6, 302.68]
+    },
+    {
+      "page": 0,
+      "text": "(b)",
+      "type": "item",
+      "box": [333.6, 293.23, 345.84, 302.68]
+    },
+    {
+      "page": 0,
+      "text": "(a)",
+      "type": "item",
+      "box": [420.35, 409.23, 432, 418.68]
+    },
+    {
+      "page": 0,
+      "text": "(b)",
+      "type": "item",
+      "box": [419.76, 422.23, 432, 431.68]
+    },
+    {
+      "page": 0,
+      "text": "(1981)",
+      "type": "year",
+      "box": [404.01, 465.23, 432, 474.68]
+    },
+    {
+      "page": 0,
+      "text": "(1968)",
+      "type": "year",
+      "box": [404.01, 478.23, 432, 487.68]
+    }
+  ]
+}

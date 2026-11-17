@@ -1,0 +1,193 @@
+{
+  "fixture": "exercises-duplicates",
+  "generatorVersion": 1,
+  "coordinateSystem": "pdf-points-top-left",
+  "pageCount": 3,
+  "pageSize": {
+    "width": 504,
+    "height": 720
+  },
+  "textBlock": [72, 72, 432, 648],
+  "equations": [
+    {
+      "label": "3.1",
+      "page": 0,
+      "side": "right",
+      "labelBox": [411.88, 180.58, 432, 190.03],
+      "bbox": [183.06, 157.07, 432, 191.88],
+      "lineCount": 2,
+      "labelLine": 1,
+      "splitLabel": true,
+      "chapter": "3",
+      "section": "body"
+    },
+    {
+      "label": "3.2",
+      "page": 0,
+      "side": "right",
+      "labelBox": [411.88, 245.58, 432, 255.03],
+      "bbox": [177.29, 239.07, 432, 256.88],
+      "lineCount": 1,
+      "labelLine": 0,
+      "splitLabel": true,
+      "chapter": "3",
+      "section": "body"
+    },
+    {
+      "label": "3.3",
+      "page": 0,
+      "side": "right",
+      "labelBox": [411.88, 327.58, 432, 337.03],
+      "bbox": [203.09, 304.07, 432, 338.88],
+      "lineCount": 2,
+      "labelLine": 1,
+      "splitLabel": true,
+      "chapter": "3",
+      "section": "body"
+    },
+    {
+      "label": "3.4",
+      "page": 0,
+      "side": "right",
+      "labelBox": [411.88, 392.58, 432, 402.03],
+      "bbox": [214.55, 386.07, 432, 403.88],
+      "lineCount": 1,
+      "labelLine": 0,
+      "splitLabel": true,
+      "chapter": "3",
+      "section": "body"
+    },
+    {
+      "label": "3.1",
+      "page": 1,
+      "side": "right",
+      "labelBox": [411.88, 137.58, 432, 147.03],
+      "bbox": [221.79, 131.07, 432, 148.88],
+      "lineCount": 1,
+      "labelLine": 0,
+      "splitLabel": true,
+      "chapter": "3",
+      "section": "exercises"
+    },
+    {
+      "label": "3.2",
+      "page": 1,
+      "side": "right",
+      "labelBox": [411.88, 236.58, 432, 246.03],
+      "bbox": [168.83, 213.07, 432, 247.88],
+      "lineCount": 2,
+      "labelLine": 1,
+      "splitLabel": true,
+      "chapter": "3",
+      "section": "exercises"
+    },
+    {
+      "label": "4.1",
+      "page": 2,
+      "side": "right",
+      "labelBox": [411.88, 163.58, 432, 173.03],
+      "bbox": [227.74, 157.07, 432, 174.88],
+      "lineCount": 1,
+      "labelLine": 0,
+      "splitLabel": true,
+      "chapter": "4",
+      "section": "body"
+    }
+  ],
+  "references": [
+    {
+      "page": 0,
+      "text": "(3.2)",
+      "form": "paren",
+      "labels": [
+        "3.2"
+      ],
+      "inIndex": true,
+      "box": [397.9, 444.23, 418.01, 453.68]
+    },
+    {
+      "page": 1,
+      "text": "(3.1)",
+      "form": "paren",
+      "labels": [
+        "3.1"
+      ],
+      "inIndex": true,
+      "box": [342.87, 159.23, 362.98, 168.68]
+    },
+    {
+      "page": 1,
+      "text": "(3.2)",
+      "form": "paren",
+      "labels": [
+        "3.2"
+      ],
+      "inIndex": true,
+      "box": [253.97, 258.23, 274.08, 267.68]
+    },
+    {
+      "page": 1,
+      "text": "(3.4)",
+      "form": "paren",
+      "labels": [
+        "3.4"
+      ],
+      "inIndex": true,
+      "box": [294.5, 258.23, 314.61, 267.68]
+    },
+    {
+      "page": 2,
+      "text": "(3.1)",
+      "form": "paren",
+      "labels": [
+        "3.1"
+      ],
+      "inIndex": true,
+      "box": [363.75, 185.23, 383.86, 194.68]
+    }
+  ],
+  "distractors": [
+    {
+      "page": 0,
+      "text": "1",
+      "type": "page-number",
+      "box": [249.75, 677.85, 254.25, 685.95]
+    },
+    {
+      "page": 0,
+      "text": "3.1",
+      "type": "heading-number",
+      "box": [72, 84.44, 89.5, 97.04]
+    },
+    {
+      "page": 1,
+      "text": "2",
+      "type": "page-number",
+      "box": [249.75, 677.85, 254.25, 685.95]
+    },
+    {
+      "page": 1,
+      "text": "3.1",
+      "type": "exercise",
+      "box": [72, 107.23, 85.13, 116.68]
+    },
+    {
+      "page": 1,
+      "text": "3.2",
+      "type": "exercise",
+      "box": [72, 189.23, 85.13, 198.68]
+    },
+    {
+      "page": 2,
+      "text": "3",
+      "type": "page-number",
+      "box": [249.75, 677.85, 254.25, 685.95]
+    },
+    {
+      "page": 2,
+      "text": "4.1",
+      "type": "heading-number",
+      "box": [72, 84.44, 89.5, 97.04]
+    }
+  ]
+}

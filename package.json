@@ -15,7 +15,8 @@
     "typecheck": "tsc -p tsconfig.json && pnpm -r --if-present typecheck",
     "format": "prettier --write .",
     "bench": "node -e \"console.log('No bench scenarios yet (added in T1.0.6).')\"",
-    "e2e": "pnpm --filter @reader/chrome-ext build && playwright test -c e2e/playwright.config.ts"
+    "e2e": "pnpm --filter @reader/chrome-ext build && playwright test -c e2e/playwright.config.ts",
+    "fixtures": "node scripts/make-fixtures.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -25,6 +26,8 @@
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.14.0",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
     "prettier": "^3.10.1",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.72.2",

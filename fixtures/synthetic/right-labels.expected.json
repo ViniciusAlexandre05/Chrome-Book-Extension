@@ -1,0 +1,340 @@
+{
+  "fixture": "right-labels",
+  "generatorVersion": 1,
+  "coordinateSystem": "pdf-points-top-left",
+  "pageCount": 5,
+  "pageSize": {
+    "width": 504,
+    "height": 720
+  },
+  "textBlock": [72, 72, 432, 648],
+  "equations": [
+    {
+      "label": "4.41",
+      "page": 0,
+      "side": "right",
+      "labelBox": [406.63, 189.58, 432, 199.03],
+      "bbox": [219.63, 183.07, 432, 200.88],
+      "lineCount": 1,
+      "labelLine": 0,
+      "splitLabel": true,
+      "chapter": "4",
+      "section": "body"
+    },
+    {
+      "label": "4.42",
+      "page": 0,
+      "side": "right",
+      "labelBox": [406.63, 267.58, 432, 277.03],
+      "bbox": [226.94, 261.07, 432, 278.88],
+      "lineCount": 1,
+      "labelLine": 0,
+      "splitLabel": false,
+      "chapter": "4",
+      "section": "body"
+    },
+    {
+      "label": "4.43",
+      "page": 0,
+      "side": "right",
+      "labelBox": [406.63, 375.58, 432, 385.03],
+      "bbox": [195.62, 352.07, 432, 403.88],
+      "lineCount": 3,
+      "labelLine": 1,
+      "splitLabel": true,
+      "chapter": "4",
+      "section": "body"
+    },
+    {
+      "label": "4.44",
+      "page": 0,
+      "side": "right",
+      "labelBox": [406.63, 474.58, 432, 484.03],
+      "bbox": [204.22, 451.07, 432, 485.88],
+      "lineCount": 2,
+      "labelLine": 1,
+      "splitLabel": true,
+      "chapter": "4",
+      "section": "body"
+    },
+    {
+      "label": "4.45",
+      "page": 0,
+      "side": "right",
+      "labelBox": [406.63, 552.58, 432, 562.03],
+      "bbox": [179.17, 546.07, 432, 614.88],
+      "lineCount": 4,
+      "labelLine": 0,
+      "splitLabel": true,
+      "chapter": "4",
+      "section": "body"
+    },
+    {
+      "label": "4.46a",
+      "page": 1,
+      "side": "right",
+      "labelBox": [401.97, 129.58, 432, 139.03],
+      "bbox": [207.81, 123.07, 432, 140.88],
+      "lineCount": 1,
+      "labelLine": 0,
+      "splitLabel": true,
+      "chapter": "4",
+      "section": "body"
+    },
+    {
+      "label": "4.46b",
+      "page": 1,
+      "side": "right",
+      "labelBox": [401.38, 164.58, 432, 174.03],
+      "bbox": [215.27, 158.07, 432, 175.88],
+      "lineCount": 1,
+      "labelLine": 0,
+      "splitLabel": true,
+      "chapter": "4",
+      "section": "body"
+    },
+    {
+      "label": "4.47",
+      "page": 1,
+      "side": "right",
+      "labelBox": [406.63, 315.58, 432, 325.03],
+      "bbox": [177.94, 275.07, 432, 326.88],
+      "lineCount": 3,
+      "labelLine": 2,
+      "splitLabel": false,
+      "chapter": "4",
+      "section": "body"
+    },
+    {
+      "label": "4.48",
+      "page": 1,
+      "side": "right",
+      "labelBox": [406.63, 419.58, 432, 429.03],
+      "bbox": [217.95, 413.07, 432, 430.88],
+      "lineCount": 1,
+      "labelLine": 0,
+      "splitLabel": true,
+      "chapter": "4",
+      "section": "body"
+    },
+    {
+      "label": "4.49",
+      "page": 1,
+      "side": "right",
+      "labelBox": [406.63, 501.58, 432, 511.03],
+      "bbox": [168.17, 478.07, 432, 512.88],
+      "lineCount": 2,
+      "labelLine": 1,
+      "splitLabel": false,
+      "chapter": "4",
+      "section": "body"
+    },
+    {
+      "label": "4.50",
+      "page": 1,
+      "side": "right",
+      "labelBox": [406.63, 613.58, 432, 623.03],
+      "bbox": [183.48, 573.07, 432, 624.88],
+      "lineCount": 3,
+      "labelLine": 2,
+      "splitLabel": true,
+      "chapter": "4",
+      "section": "body"
+    },
+    {
+      "label": "4.51",
+      "page": 2,
+      "side": "right",
+      "labelBox": [406.63, 129.58, 432, 139.03],
+      "bbox": [212.84, 123.07, 432, 140.88],
+      "lineCount": 1,
+      "labelLine": 0,
+      "splitLabel": false,
+      "chapter": "4",
+      "section": "body"
+    },
+    {
+      "label": "4.52",
+      "page": 2,
+      "side": "right",
+      "labelBox": [406.63, 250.58, 432, 260.03],
+      "bbox": [175.02, 227.07, 432, 261.88],
+      "lineCount": 2,
+      "labelLine": 1,
+      "splitLabel": true,
+      "chapter": "4",
+      "section": "body"
+    },
+    {
+      "label": "4.53",
+      "page": 2,
+      "side": "right",
+      "labelBox": [406.63, 349.58, 432, 359.03],
+      "bbox": [200.07, 309.07, 432, 360.88],
+      "lineCount": 3,
+      "labelLine": 2,
+      "splitLabel": false,
+      "chapter": "4",
+      "section": "body"
+    },
+    {
+      "label": "4.54",
+      "page": 2,
+      "side": "right",
+      "labelBox": [406.63, 427.58, 432, 437.03],
+      "bbox": [186.79, 421.07, 432, 438.88],
+      "lineCount": 1,
+      "labelLine": 0,
+      "splitLabel": true,
+      "chapter": "4",
+      "section": "body"
+    },
+    {
+      "label": "4.55",
+      "page": 2,
+      "side": "right",
+      "labelBox": [406.63, 535.58, 432, 545.03],
+      "bbox": [216.04, 512.07, 432, 546.88],
+      "lineCount": 2,
+      "labelLine": 1,
+      "splitLabel": false,
+      "chapter": "4",
+      "section": "body"
+    },
+    {
+      "label": "4.56",
+      "page": 3,
+      "side": "right",
+      "labelBox": [406.63, 120.58, 432, 130.03],
+      "bbox": [187.62, 80.07, 432, 131.88],
+      "lineCount": 3,
+      "labelLine": 2,
+      "splitLabel": true,
+      "chapter": "4",
+      "section": "body"
+    },
+    {
+      "label": "4.57",
+      "page": 3,
+      "side": "right",
+      "labelBox": [406.63, 198.58, 432, 208.03],
+      "bbox": [209.57, 192.07, 432, 209.88],
+      "lineCount": 1,
+      "labelLine": 0,
+      "splitLabel": false,
+      "chapter": "4",
+      "section": "body"
+    },
+    {
+      "label": "4.58",
+      "page": 3,
+      "side": "right",
+      "labelBox": [406.63, 293.58, 432, 303.03],
+      "bbox": [182.35, 270.07, 432, 304.88],
+      "lineCount": 2,
+      "labelLine": 1,
+      "splitLabel": true,
+      "chapter": "4",
+      "section": "body"
+    },
+    {
+      "label": "4.59",
+      "page": 3,
+      "side": "right",
+      "labelBox": [406.63, 418.58, 432, 428.03],
+      "bbox": [180.45, 378.07, 432, 429.88],
+      "lineCount": 3,
+      "labelLine": 2,
+      "splitLabel": false,
+      "chapter": "4",
+      "section": "body"
+    },
+    {
+      "label": "4.60",
+      "page": 3,
+      "side": "right",
+      "labelBox": [406.63, 522.58, 432, 532.03],
+      "bbox": [208.44, 516.07, 432, 533.88],
+      "lineCount": 1,
+      "labelLine": 0,
+      "splitLabel": true,
+      "chapter": "4",
+      "section": "body"
+    },
+    {
+      "label": "A.1",
+      "page": 4,
+      "side": "right",
+      "labelBox": [409.55, 163.58, 432, 173.03],
+      "bbox": [196.02, 157.07, 432, 174.88],
+      "lineCount": 1,
+      "labelLine": 0,
+      "splitLabel": true,
+      "chapter": "A",
+      "section": "appendix"
+    },
+    {
+      "label": "A.2",
+      "page": 4,
+      "side": "right",
+      "labelBox": [409.55, 245.58, 432, 255.03],
+      "bbox": [204.43, 222.07, 432, 256.88],
+      "lineCount": 2,
+      "labelLine": 1,
+      "splitLabel": true,
+      "chapter": "A",
+      "section": "appendix"
+    },
+    {
+      "label": "A.10",
+      "page": 4,
+      "side": "right",
+      "labelBox": [404.3, 310.58, 432, 320.03],
+      "bbox": [192.98, 304.07, 432, 321.88],
+      "lineCount": 1,
+      "labelLine": 0,
+      "splitLabel": true,
+      "chapter": "A",
+      "section": "appendix"
+    }
+  ],
+  "references": [],
+  "distractors": [
+    {
+      "page": 0,
+      "text": "1",
+      "type": "page-number",
+      "box": [249.75, 677.85, 254.25, 685.95]
+    },
+    {
+      "page": 0,
+      "text": "4.5",
+      "type": "heading-number",
+      "box": [72, 84.44, 89.5, 97.04]
+    },
+    {
+      "page": 1,
+      "text": "2",
+      "type": "page-number",
+      "box": [249.75, 677.85, 254.25, 685.95]
+    },
+    {
+      "page": 2,
+      "text": "3",
+      "type": "page-number",
+      "box": [249.75, 677.85, 254.25, 685.95]
+    },
+    {
+      "page": 3,
+      "text": "4",
+      "type": "page-number",
+      "box": [249.75, 677.85, 254.25, 685.95]
+    },
+    {
+      "page": 4,
+      "text": "5",
+      "type": "page-number",
+      "box": [249.75, 677.85, 254.25, 685.95]
+    }
+  ]
+}

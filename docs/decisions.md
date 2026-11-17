@@ -27,3 +27,12 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **Device class** is `tablet` only when the *primary* pointer is coarse and touch exists, so touchscreen laptops stay `desktop`.
 - **Wake lock** failures (page hidden, battery saver) are expected, not errors: `active` reports `false` and the lock is retried on the next `visibilitychange`.
 - **Lint**: reader-ui may not call `showOpenFilePicker`/`showSaveFilePicker`/`showDirectoryPicker`, `navigator.wakeLock`, `navigator.share` or `navigator.canShare` directly. Non-null assertions are allowed in `*.test.ts` only.
+
+## 2026-11-17 · T1.0.4 · Synthetic fixtures
+- **Six fixtures** in `fixtures/synthetic/`: `right-labels`, `left-labels`, `references`, `distractors`, `exercises-duplicates`, `long-book` (exactly 1,000 pages, ~2,000 equations). Each has `<name>.expected.json`: geometry in PDF points with a **top-left origin** (the viewer's space), 0-based pages.
+- **Ground truth goes beyond `{label, page, bbox}`**: label box, side, line count, which line holds the label, split vs. single-run label, chapter and section (for duplicate resolution), references with their form and `inIndex`, and typed distractors (including page numbers and heading numbers). Later golden tests can pick what they need.
+- **Determinism**: seeded mulberry32 PRNG and `PDFDocument.create({ updateMetadata: false })` (no dates/producer). A test rebuilds every fixture and requires the committed bytes to match, so a stale fixture fails CI.
+- **Ground truth is verified against PDF.js** (`pdfjs-dist` legacy build in Node): every label box must contain exactly `(label)` as extracted, and every reference/distractor box must contain its text. That catches coordinate bugs in the generator before they poison golden tests.
+- **The long book is committed** (2.8 MB PDF + 1.1 MB JSON). It is deterministic, so it only changes when the generator does. If that churn becomes a problem, move it to generate-on-demand under a gitignored path.
+- **Symbol-font math runs use real Unicode** (θ, ω, Σ, −): pdf-lib maps the Symbol font from Unicode. PDF.js extracts them as Greek, which is fine because detection relies on positions and labels only.
+- **`pdfjs-dist` and `pdf-lib` are root dev dependencies** for the generator and its tests (both already on the known-dependency list). `pdfjs-dist` will also become a runtime dependency of the viewer later.
