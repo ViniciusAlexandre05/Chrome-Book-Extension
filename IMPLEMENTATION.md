@@ -56,7 +56,8 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - Implementations: `apps/chrome-ext/src/platform.ts` and `apps/web-harness/src/platform.ts`.
   - Acceptance: `reader-ui` uses only `Platform`, never browser or extension APIs directly for these things.
 
-- [ ] **T1.0.4 Synthetic fixtures generator** 🧪
+- [x] **T1.0.4 Synthetic fixtures generator** 🧪
+  - _Done 2026-11-17 · ec79db6 · Ground truth is checked against PDF.js extraction; committed fixtures must equal a fresh build. pdf-lib's Symbol font needs real Unicode (θ, ω). Long book: 2.8 MB, committed._
   - `scripts/make-fixtures.ts` uses `pdf-lib` to generate PDFs into `fixtures/synthetic/`, each with a matching `*.expected.json` (ground truth is known because we generate it).
   - Generated cases:
     - right-labeled equations, single- and multi-line
