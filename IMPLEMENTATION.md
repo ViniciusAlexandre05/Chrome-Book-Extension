@@ -68,7 +68,8 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
     - a **1,000-page** "long book" for benchmarks
   - Acceptance: `pnpm fixtures` regenerates the files deterministically (same bytes every run).
 
-- [ ] **T1.0.5 Private fixtures from the user's book** 👤
+- [x] **T1.0.5 Private fixtures from the user's book** 👤
+  - _Done 2026-11-17 · c40df97 · The book is a scan with an OCR layer (scope widened, see decisions). Chapter 2 (pages 27–61): 98 equations (84 clean, 8 garbled, 6 missing from OCR), drafted from pixels, every page reviewed, 5 boxes hand-fixed._
   - Ask the user for 2–3 chapters as PDF (e.g. Craig, *Introduction to Robotics*) and store them in `fixtures/private/` (gitignored, never committed).
   - Hand-write `*.expected.json` for at least 40 equations (label, page, approximate bbox).
   - Tests that need private fixtures are **skipped** when the folder is missing, so CI stays green.
@@ -180,8 +181,10 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - Acceptance: unit tests with recorded text-item JSON from synthetic and private fixtures.
 
 - [ ] **T1.2.2 Label detector + style learner** 🧪
-  - Spec: §3.2 steps 2–3. Includes the regex, the margin/gap rules, and dominant-style learning after about 20 pages.
-  - Acceptance: synthetic golden tests reach 100% recall with no false positives on distractors.
+  - Spec: §3.2 steps 2–3 and 6. Includes the regex, the margin/gap rules, dominant-style learning after about 20 pages, and OCR-garbled label recovery for scans.
+  - Acceptance:
+    - synthetic golden tests reach 100% recall with no false positives on distractors
+    - private golden (if present): every `clean` label found, `garbled` labels recovered, no false positives on `coveredPages`
 
 - [ ] **T1.2.3 Equation bbox expansion** 🧪
   - Spec: §3.2 step 4. Prose-line detection, gap rule, multi-line equations.
@@ -198,6 +201,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
     - ⚡ `index-nearby`: links for the current chapter are available in ≤ 1 s
     - no main-thread long task over 50 ms while indexing runs
     - the private golden tests meet ≥95% label recall and ≥90% bbox accuracy (IoU ≥ 0.8) 👤
+    - ⚠ Open question for the user: the private book is a scan where 6 of 98 labels are missing from the OCR layer, so text-only detection tops out at ~94%. Either measure recall over labels present in the text layer, or add image-based label detection.
 
 - [ ] **T1.2.6 Link hotspots, Equations sidebar, Ctrl+E**
   - Spec: §3.3, §13.2.
