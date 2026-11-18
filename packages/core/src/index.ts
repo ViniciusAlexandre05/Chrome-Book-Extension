@@ -4,3 +4,4 @@ export * from './platform';
 export * from './settings/index.ts';
 export * from './theme/index.ts';
 export * from './model/records.ts';
+export * from './equations/index.ts';

@@ -1,7 +1,10 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ReaderApp } from '@reader/reader-ui';
+import { installOcrSelfTest, ReaderApp } from '@reader/reader-ui';
 import { createPlatform } from './platform';
+
+// `?selftest`: lets e2e check that the bundled OCR runs in this host (CSP, worker, WASM paths).
+if (new URLSearchParams(location.search).has('selftest')) installOcrSelfTest();
 
 // `?theme=night` (or any preset): lets e2e and the bench check every theme. Validated by core.
 const theme = new URLSearchParams(location.search).get('theme');

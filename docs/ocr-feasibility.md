@@ -26,7 +26,10 @@ The tablet estimate uses single-core ratios: Exynos 9611 (Tab S6 Lite 2020) GB6 
 - **On Android (v2), ML Kit's on-device text recognizer** (native, via a Capacitor plugin) is an alternative to WASM, probably faster on the tablet. It would mean two OCR paths, so it's only worth it if T1.6.1 shows WASM is too slow.
 - **Fallback without any OCR:** pixel detection alone finds all 98 label positions; names can be inferred from the numbering sequence between clean neighbours (as the ground-truth draft tool does). That recovers the missing labels with lower confidence, at zero bundle cost.
 
-## Recommendation
+## Outcome (2026-11-18)
+The user approved label-crop OCR. Built in T1.2.0 with tesseract.js 7 and the `best_int` English model: on the private chapter, 84 labels come from the text layer, the other 14 (8 garbled, 6 missing) are read by OCR, none need guessing, and nothing else is named. Only the SIMD + LSTM engine build ships (~6 MB with the model).
+
+## Recommendation (as written before the decision)
 1. In T1.2.2, add **pixel-based label detection** for scanned books (pure ink-scan logic in `core`, fed by a bitmap from the render worker) plus **sequence-based naming**. No new dependency.
 2. Optionally (user's call): add **label-crop OCR** with tesseract.js, lazy-loaded for scans only, to confirm names instead of inferring them.
 3. Never run full-page OCR.

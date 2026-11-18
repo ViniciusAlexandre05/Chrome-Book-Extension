@@ -179,12 +179,20 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
 
 ## Phase 1.2 — Equation engine
 
+- [x] **T1.2.0 Label OCR for scanned books** 🧪 (added 2026-11-18, user-approved dependency)
+  - _Done 2026-11-18 · HASH · 98/98 labels of the private chapter found and named (84 from the text layer, 14 by OCR, 0 guessed). Synthetic goldens pass with half the text evidence hidden. OCR verified in both hosts under the MV3 CSP, no network._
+  - Spec: §3.2 step 6, `docs/ocr-feasibility.md`.
+  - `core/equations`: label-blob detection in a page bitmap, grayscale/crop/PGM helpers, label parsing and `nameLabels` (text layer → OCR → numbering sequence, with confidence), the `LabelOcr` contract.
+  - `reader-ui/ocr`: tesseract.js adapter (lazy, own worker, digits-only charset, single-line mode); assets bundled under `ocr/` by a Vite plugin in both apps (~6 MB, fetched for scanned books only).
+  - Acceptance: synthetic golden (`scripts/label-ocr-golden.test.ts`) and private golden (`scripts/private-fixtures/label-pipeline.test.ts`) name every label with no extras; e2e runs OCR in the web harness and the extension with no requests leaving the page's origin.
+
 - [ ] **T1.2.1 Line builder** 🧪
   - Spec: §3.2 step 1. `core/equations/lines.ts` merges PDF.js text items into lines (baseline tolerance 0.3 × font height) and joins split runs.
   - Acceptance: unit tests with recorded text-item JSON from synthetic and private fixtures.
 
 - [ ] **T1.2.2 Label detector + style learner** 🧪
   - Spec: §3.2 steps 2–3 and 6. Includes the regex, the margin/gap rules, dominant-style learning after about 20 pages, and OCR-garbled label recovery for scans.
+  - For scans, wire in T1.2.0: the learned label column gives `findLabelBlobs` its text edge; blobs without a clean text label go to `LabelOcr`; names come from `nameLabels`.
   - Acceptance:
     - synthetic golden tests reach 100% recall with no false positives on distractors
     - private golden (if present): every `clean` label found, `garbled` labels recovered, no false positives on `coveredPages`
@@ -205,7 +213,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
     - no main-thread long task over 50 ms while indexing runs
     - the private golden tests meet ≥95% label recall and ≥90% bbox accuracy (IoU ≥ 0.8) 👤
     - ⚠ Open question for the user: the private book is a scan where 6 of 98 labels are missing from the OCR layer, so text-only detection tops out at ~94%. Either measure recall over labels present in the text layer, or add image-based label detection.
-    - Measured 2026-11-18 (`docs/ocr-feasibility.md`): pixel label detection found 98/98 with 0 false positives; label-crop OCR (tesseract.js) named 98/98 correctly at ~7 ms/label on PC (~30–50 ms estimated on the tablet). Full-page OCR (~2 s/page on PC) is not viable on the tablet. Recommended: pixel detection + sequence naming; label-crop OCR only if the user approves the ~7–14 MB dependency.
+    - Measured 2026-11-18 (`docs/ocr-feasibility.md`): pixel label detection found 98/98 with 0 false positives; label-crop OCR (tesseract.js) named 98/98 correctly at ~7 ms/label on PC (~30–50 ms estimated on the tablet). Full-page OCR (~2 s/page on PC) is not viable on the tablet. The user approved label OCR (2026-11-18), built in T1.2.0: 98/98 on the private chapter, so the ≥95% target applies to all labels, including those missing from the text layer.
 
 - [ ] **T1.2.6 Link hotspots, Equations sidebar, Ctrl+E**
   - Spec: §3.3, §13.2.
