@@ -128,7 +128,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - Acceptance: unit tests for layout math; scrolling the 1,000-page book keeps fewer than 10 page DOM nodes alive.
 
 - [x] **T1.1.4 Render scheduler & cache** 🧪⚡
-  - _Done 2026-11-18 · HASH · scroll-1000: p95 16.7 ms, 0 dropped frames, 0 long tasks, ≤ 4 page nodes, heap 4.5 MB. Frame budgets set to 17.5 ms (vsync jitter, see decisions). Tiles moved to T1.1.5 (custom zoom is what needs them)._
+  - _Done 2026-11-18 · 269ce81 · scroll-1000: p95 16.7 ms, 0 dropped frames, 0 long tasks, ≤ 4 page nodes, heap 4.5 MB. Frame budgets set to 17.5 ms (vsync jitter, see decisions). Tiles moved to T1.1.5 (custom zoom is what needs them)._
   - Spec: §4.
   - **Priority queue**, highest first:
     1. visible pages
