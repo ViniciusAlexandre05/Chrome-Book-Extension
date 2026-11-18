@@ -117,7 +117,8 @@ fixtures/synthetic   generated, committed      fixtures/private   user's book pa
 - **PDF.js renders off the main thread only without `pageColors`** (its renderer worker, `GlobalWorkerOptions.rendererSrc`). Passing `pageColors` or a `canvasContext` silently falls back to painting on the main thread.
 - **PDF.js worker URL:** in the extension, set `GlobalWorkerOptions.workerSrc` via `chrome.runtime.getURL(...)`.
 - **Chrome's built-in PDF viewer can't be scripted.** We redirect to our own `viewer.html` via `declarativeNetRequest`.
-- **Local files:** `file://` access needs the user to enable "Allow access to file URLs". Detect it with `chrome.extension.isAllowedFileSchemeAccess()` and guide them.
+- **Local files:** `file://` access needs the user to enable "Allow access to file URLs" *and* `host_permissions: ["file:///*"]` in the manifest. Detect the toggle with `chrome.extension.isAllowedFileSchemeAccess()` and guide them. Chrome's `fetch()` rejects `file:` URLs even then: use `XMLHttpRequest`.
+- **Playwright e2e:** unpacked extensions it loads have file access on, and `route.fulfill` responses skip CORS checks; simulate a CORS block with `route.abort()`.
 - **PDF.js text items** are often split mid-token, and math glyphs extract as junk. Rely on positions and labels, never on the equation text.
 - **Scanned PDFs** are often JBIG2 (or JPX) images, which PDF.js decodes with WASM modules from `pdfjs-dist/wasm/`. Set `wasmUrl` and bundle those files, or scanned pages render blank.
 - **`desynchronized` canvases** may have no effect on some GPUs; don't depend on them for correctness.

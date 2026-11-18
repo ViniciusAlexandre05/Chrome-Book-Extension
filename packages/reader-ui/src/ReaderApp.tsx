@@ -7,12 +7,14 @@ import {
   warmFilterIntensity,
   type OpenedFile,
   type Platform,
+  type UrlAccess,
 } from '@reader/core';
 import { createRepositories, ReaderDB, type Repositories } from '@reader/storage';
 import { AppProviders, useRepos } from './app-context';
 import { BookView } from './book/BookView';
 import { openBook, type BookSession } from './book/open-book';
 import { PlatformProvider, usePlatform } from './platform-context';
+import { AccessCard } from './start/AccessCard';
 import { applyComfortOverlays, applyTheme, applyUiSettings } from './theme/apply-theme';
 import './styles/tokens.css';
 import './styles/shell.css';
@@ -71,8 +73,13 @@ export function ReaderApp({ platform, settings, initialUrl, repos }: ReaderAppPr
   );
 }
 
+type BlockedUrl = {
+  url: string;
+  access: Extract<UrlAccess, 'needs-file-access' | 'needs-site-permission'>;
+};
+
 type ShellState =
-  | { kind: 'start'; message: string }
+  | { kind: 'start'; message: string; blocked?: BlockedUrl }
   | { kind: 'opening'; name: string }
   | { kind: 'open'; session: BookSession };
 
@@ -104,7 +111,7 @@ function ReaderShell({
     [],
   );
 
-  async function open(getFile: () => Promise<OpenedFile | null>) {
+  async function open(getFile: () => Promise<OpenedFile | null>, url?: string) {
     let file: OpenedFile | null = null;
     try {
       file = await getFile();
@@ -120,6 +127,14 @@ function ReaderShell({
     } catch (e) {
       if (import.meta.env.DEV) console.error(e);
       if (file) platform.closeFile(file);
+      // A URL that couldn't even be fetched: the host may know why (file access, site rules).
+      if (url && !file) {
+        const access = await platform.urlAccess(url).catch(() => 'unknown' as const);
+        if (access === 'needs-file-access' || access === 'needs-site-permission') {
+          setState({ kind: 'start', message: '', blocked: { url, access } });
+          return;
+        }
+      }
       setState({
         kind: 'start',
         message: file
@@ -134,7 +149,7 @@ function ReaderShell({
   useEffect(() => {
     if (!initialUrl || openedInitial.current) return;
     openedInitial.current = true;
-    void open(() => platform.openUrl(initialUrl));
+    void open(() => platform.openUrl(initialUrl), initialUrl);
     // A one-shot start-up action: re-running it when open() changes identity would reopen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialUrl]);
@@ -152,6 +167,16 @@ function ReaderShell({
       >
         Open file…
       </button>
+      {state.kind === 'start' && state.blocked && (
+        <AccessCard
+          url={state.blocked.url}
+          access={state.blocked.access}
+          onRetry={() => {
+            const { url } = state.blocked ?? { url: '' };
+            void open(() => platform.openUrl(url), url);
+          }}
+        />
+      )}
       <p role="status" data-device-class={platform.getDeviceClass()}>
         {state.kind === 'opening' ? `Opening ${state.name}…` : state.message}
       </p>

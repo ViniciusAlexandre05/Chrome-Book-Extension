@@ -12,7 +12,14 @@ export default defineManifest({
   name: 'Equation-Aware Book Reader',
   version: pkg.version,
   key: DEV_KEY,
-  action: { default_title: 'Open Reader' },
+  action: { default_title: 'Open in Reader' },
+  // activeTab: clicking the button lets the reader read that tab's PDF (no install warning).
+  // Optional host access: asked per site, only if a site blocks reading its PDF.
+  permissions: ['activeTab'],
+  // Local PDFs (user-approved 2026-11-18): Chrome reads file:// only with this *and* the user's
+  // "Allow access to file URLs" toggle (off by default; the reader explains how to turn it on).
+  host_permissions: ['file:///*'],
+  optional_host_permissions: ['<all_urls>'],
   background: { service_worker: 'src/background.ts', type: 'module' },
   content_security_policy: {
     // PDF.js decoders and hash-wasm need wasm; no remote code is ever loaded.

@@ -73,6 +73,13 @@ export interface WakeLockHandle {
   release(): Promise<void>;
 }
 
+/**
+ * Whether the host may read a URL, and if not, what the user can do about it:
+ * - `needs-file-access`: a `file://` URL, and the user must allow file access (extension setting)
+ * - `needs-site-permission`: the site blocks cross-origin reads; `requestUrlAccess` can ask
+ */
+export type UrlAccess = 'ok' | 'needs-file-access' | 'needs-site-permission' | 'unknown';
+
 export interface Platform {
   readonly kind: PlatformKind;
 
@@ -82,6 +89,12 @@ export interface Platform {
   openFile(options?: OpenFileOptions): Promise<OpenedFile | null>;
   /** Open a remote (or `file://`) URL; bytes are fetched lazily by range where supported. */
   openUrl(url: string): Promise<OpenedFile>;
+  /** After `openUrl` failed: why, as far as the host can tell. */
+  urlAccess(url: string): Promise<UrlAccess>;
+  /** Ask (from a user gesture) for permission to read `url`'s site. True if granted. */
+  requestUrlAccess(url: string): Promise<boolean>;
+  /** Show the host's settings where the user can allow access to local files, if any. */
+  openFileAccessSettings(): Promise<void>;
   /** Adopt a file the UI received by drag-and-drop. */
   adoptFile(dropped: DroppedFile): Promise<OpenedFile>;
   /** Read bytes `[start, end)`. Never loads the whole file unless the source can't do ranges. */

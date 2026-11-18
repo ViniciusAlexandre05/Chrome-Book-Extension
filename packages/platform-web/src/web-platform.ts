@@ -217,6 +217,11 @@ export function createWebPlatform(env: WebPlatformEnv): Platform {
 
     openUrl,
 
+    // A plain web page can't grant itself cross-origin or file access.
+    urlAccess: async () => 'unknown',
+    requestUrlAccess: async () => false,
+    openFileAccessSettings: async () => {},
+
     async adoptFile(dropped: DroppedFile) {
       return isFsFileHandle(dropped.handle)
         ? registerBlob(dropped.file, dropped.handle)
