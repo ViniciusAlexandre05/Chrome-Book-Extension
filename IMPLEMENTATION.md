@@ -161,7 +161,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - Acceptance: the synthetic book with wide margins is shown cropped; unit tests cover the bbox scan.
 
 - [x] **T1.1.8a Open the current tab's PDF from the toolbar** (split out of T1.1.8 and done early: the user's first request)
-  - _Done 2026-11-18 · HASH · Opens web and local PDFs; explains blocked cases with one-click fixes. Chrome's fetch() rejects file://, so local files are read with XHR (whole)._
+  - _Done 2026-11-18 · 25ec64b · Opens web and local PDFs; explains blocked cases with one-click fixes. Chrome's fetch() rejects file://, so local files are read with XHR (whole)._
   - Toolbar click opens `viewer.html?file=<tab URL>` in a new tab next to the PDF (the PDF tab stays, keeping `activeTab`'s read grant for its site).
   - Manifest: `activeTab`, `host_permissions: ["file:///*"]` (user-approved), `optional_host_permissions: ["<all_urls>"]` (asked per site at runtime only).
   - When a URL can't be read, `Platform.urlAccess` says why: local file access off → card with "Open extension settings" + "Try again"; a site blocking cross-origin reads → "Allow access to <site>" (one-site permission request).
