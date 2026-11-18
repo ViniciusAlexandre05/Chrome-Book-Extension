@@ -107,7 +107,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
     - a schema migration test pattern exists, for later versions
 
 - [x] **T1.1.2 Book open pipeline** 🧪
-  - _Done 2026-11-18 · HASH · First page in ~420 ms cold / ~360 ms warm on the 1,000-page book, 0 long tasks. PDF.js 6 `pageColors` disables its worker renderer, so themes recolor via a GPU color-matrix filter instead (see decisions). Interim single-page view until T1.1.3._
+  - _Done 2026-11-18 · 84d879d · First page in ~420 ms cold / ~360 ms warm on the 1,000-page book, 0 long tasks. PDF.js 6 `pageColors` disables its worker renderer, so themes recolor via a GPU color-matrix filter instead (see decisions). Interim single-page view until T1.1.3._
   - Spec: §3.1, §4 "Lazy file loading".
   - PDF.js loads through a custom `PDFDataRangeTransport` backed by `Platform.readRange` (`File.slice`), so the file is never read whole into memory.
   - Book identity:
