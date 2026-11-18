@@ -29,6 +29,8 @@ export interface ScrollerOptions {
   onPosition?: (position: ViewPosition) => void;
   /** Called once when the first page bitmap is on screen. */
   onFirstPaint?: () => void;
+  /** Called when the page at the top of the view changes (0-based). Not per frame. */
+  onPageChange?: (page: number) => void;
 }
 
 interface Slot {
@@ -76,6 +78,7 @@ export class PageScroller {
   private speed = 0;
   private direction: -1 | 0 | 1 = 0;
   private fast = false;
+  private currentPage = -1;
 
   constructor(container: HTMLElement, options: ScrollerOptions) {
     this.container = container;
@@ -257,6 +260,15 @@ export class PageScroller {
     );
     for (const slot of this.slots.values()) this.refresh(slot);
     this.reportCanvasPixels();
+    // The page counted as "current": the one under a point a little below the top edge.
+    const page = positionAt(
+      this.layout,
+      this.container.scrollTop + this.container.clientHeight * 0.25,
+    ).page;
+    if (page !== this.currentPage) {
+      this.currentPage = page;
+      this.opts.onPageChange?.(page);
+    }
   }
 
   // ---- slots ----

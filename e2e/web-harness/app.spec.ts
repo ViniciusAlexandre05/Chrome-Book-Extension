@@ -32,7 +32,7 @@ test('"Open file…" opens a PDF and renders its first page', async ({ page }) =
 test('?file= opens a web PDF by ranges, without downloading it whole', async ({ page }) => {
   const ranges = await servePdf(page, 'long-book');
   await page.goto(`/?file=${encodeURIComponent(`${PDF_ORIGIN}/long-book.pdf`)}`);
-  await expect(page.getByText('1000 pages')).toBeVisible();
+  await expect(page.getByText('/ 1000')).toBeVisible();
   await expect.poll(() => firstPagePainted(page)).toBe(true);
   expect(ranges).not.toContain('all');
 });

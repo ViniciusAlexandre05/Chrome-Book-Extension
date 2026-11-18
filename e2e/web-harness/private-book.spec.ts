@@ -23,7 +23,7 @@ test('the private scanned book (JBIG2) opens and renders its first page', async 
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Open file…' }).click();
   await (await chooser).setFiles(pdfPath);
-  await expect(page.getByText(/\d+ pages/)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByLabel('Page number')).toBeVisible({ timeout: 15_000 });
   await expect.poll(() => firstPagePainted(page), { timeout: 15_000 }).toBe(true);
   expect(errors).toEqual([]);
 });

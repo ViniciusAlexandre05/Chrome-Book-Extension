@@ -74,7 +74,7 @@ fixtures/synthetic   generated, committed      fixtures/private   user's book pa
 - Every record has `id` (UUID), `createdAt`, `updatedAt` and `deleted`. **Delete = tombstone** (`deleted: true`). Hard deletes only in an explicit "purge" path.
 - **Schema changes = a new Dexie version with a migration and a migration test.** Never edit a released schema version.
 - **Never write to, or modify, the user's PDF files.** Annotations live in IndexedDB.
-- **Never lose input:** debounced saves must also flush on `visibilitychange`/`pagehide` and when a window or page is closed.
+- **Never lose input:** debounced saves must also flush on `visibilitychange`/`pagehide` and when a window or page is closed. An async IndexedDB write started in `pagehide` can be cut off by the unload: for small state, also write a synchronous journal (see `reader-ui/src/book/position-journal.ts`).
 - The export bundle has a `formatVersion`. Import must accept older versions and **keep unknown record types** (from newer versions) as-is.
 
 ### Scope

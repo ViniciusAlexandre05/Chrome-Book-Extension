@@ -141,7 +141,11 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - **Cache:** an LRU of `ImageBitmap` with a pixel budget taken from settings (PC 150 MB, tablet 60 MB). Freed pages call `page.cleanup()`.
   - Acceptance: ⚡ `scroll-1000` at p95 frame time ≤ 16.7 ms on PC; heap stays under budget after scrolling end to end.
 
-- [ ] **T1.1.5 Navigation & zoom** 🧪
+- [ ] **T1.1.5 Navigation & zoom** 🧪 (split 2026-11-18 into a/b/c)
+  - [x] **T1.1.5a** position restore, page-number box, keyboard navigation, `g` go to page (the acceptance e2e)
+    - _Done 2026-11-18 · HASH · Acceptance e2e passes (p. 300 → reload → p. 300), also on an immediate reload thanks to a synchronous localStorage journal (the async IndexedDB save on pagehide was cut off)._
+  - [ ] **T1.1.5b** zoom modes, Ctrl+wheel/pinch anchored at the pointer, tiles at high zoom
+  - [ ] **T1.1.5c** PDF outline sidebar
   - Fit width / fit page / custom zoom; Ctrl+wheel and pinch zoom anchored at the pointer.
   - From T1.1.4: **tiles at high zoom** — when a page's full-quality render would exceed the 16 MP cap, render tiles for the visible area instead of capping its resolution.
   - Page number input; PDF outline sidebar; keyboard navigation (PgUp/PgDn, Home/End, arrows, `g` = go to page).
