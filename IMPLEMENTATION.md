@@ -106,7 +106,8 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
     - repository CRUD and tombstone tests pass
     - a schema migration test pattern exists, for later versions
 
-- [ ] **T1.1.2 Book open pipeline** 🧪
+- [x] **T1.1.2 Book open pipeline** 🧪
+  - _Done 2026-11-18 · HASH · First page in ~420 ms cold / ~360 ms warm on the 1,000-page book, 0 long tasks. PDF.js 6 `pageColors` disables its worker renderer, so themes recolor via a GPU color-matrix filter instead (see decisions). Interim single-page view until T1.1.3._
   - Spec: §3.1, §4 "Lazy file loading".
   - PDF.js loads through a custom `PDFDataRangeTransport` backed by `Platform.readRange` (`File.slice`), so the file is never read whole into memory.
   - Book identity:
@@ -146,7 +147,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
 
 - [ ] **T1.1.6 Reading themes** 🧪⚡
   - Spec: §10.1.
-  - Theme presets apply to UI tokens and to pages via PDF.js `pageColors`.
+  - Theme presets apply to UI tokens and to pages via the page-recolor matrix, applied as a GPU filter when cached bitmaps are drawn (T1.1.2 decision; no re-render on theme change).
   - Per-book "Original colors" switch.
   - Warm filter: an overlay with `mix-blend-mode: multiply`, intensity 0–50%, optional schedule.
   - Extra dim overlay.

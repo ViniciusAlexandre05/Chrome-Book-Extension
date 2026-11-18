@@ -1,6 +1,6 @@
 /**
  * The OCR files every host serves next to its page, under `ocr/`. Bundled, never fetched from a
- * CDN (no network at runtime). Copied by `vite-ocr-assets.ts` from these packages.
+ * CDN (no network at runtime). Copied by `vite-reader-assets.ts` from these packages.
  * Only the SIMD + LSTM engine build ships: every Chrome since 91 (and Android WebView) has WASM
  * SIMD, so the non-SIMD and legacy-engine builds would be dead weight (~10 MB).
  */

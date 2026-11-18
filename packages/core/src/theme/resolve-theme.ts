@@ -70,17 +70,6 @@ export function warmFilterIntensity(s: ThemeSettings, minutesOfDay: number): num
   return inTimeWindow(schedule, minutesOfDay) ? intensity : 0;
 }
 
-/**
- * PDF.js `pageColors` for the page renderer, or null for the book's own colors. Recoloring happens
- * while PDF.js draws, so dark themes cost no extra pixel work (§10.1).
- */
-export function pdfPageColors(
-  theme: Theme,
-  originalColors: boolean,
-): { background: string; foreground: string } | null {
-  return originalColors ? null : { ...theme.page };
-}
-
 /** CSS custom properties for a theme; reader-ui sets them on `:root` (styles/tokens.css names). */
 export function themeCssVars(theme: Theme): Record<string, string> {
   const vars: Record<string, string> = {

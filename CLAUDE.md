@@ -67,7 +67,7 @@ fixtures/synthetic   generated, committed      fixtures/private   user's book pa
 ### Eye comfort & theming (§10.1)
 - **No hard-coded colors** in `reader-ui`; use the CSS variables from `styles/tokens.css`. Lint enforces this.
 - **Ink stores palette slots, not colors**; colors are resolved through the active theme.
-- **Recolor pages only with PDF.js `pageColors`**, never per-pixel post-processing on the main thread.
+- **Recolor pages only with the theme's color matrix** (`core/theme/page-recolor.ts`) applied as a GPU filter when a page bitmap is drawn. Never per-pixel CPU processing, and never PDF.js `pageColors`: in PDF.js 6 it is a whole-canvas filter that also turns off off-main-thread rendering.
 - **Test every new UI surface in all four presets** (Paper, Sepia, Dusk, Night).
 
 ### Data safety (§7)
@@ -114,6 +114,7 @@ fixtures/synthetic   generated, committed      fixtures/private   user's book pa
 
 ## Known gotchas
 - **MV3 CSP:** extension pages need `'wasm-unsafe-eval'` for PDF.js decoders and hash-wasm. Remote scripts are forbidden, so bundle everything.
+- **PDF.js renders off the main thread only without `pageColors`** (its renderer worker, `GlobalWorkerOptions.rendererSrc`). Passing `pageColors` or a `canvasContext` silently falls back to painting on the main thread.
 - **PDF.js worker URL:** in the extension, set `GlobalWorkerOptions.workerSrc` via `chrome.runtime.getURL(...)`.
 - **Chrome's built-in PDF viewer can't be scripted.** We redirect to our own `viewer.html` via `declarativeNetRequest`.
 - **Local files:** `file://` access needs the user to enable "Allow access to file URLs". Detect it with `chrome.extension.isAllowedFileSchemeAccess()` and guide them.

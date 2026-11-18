@@ -7,7 +7,6 @@ import {
   activeThemeId,
   customTheme,
   inTimeWindow,
-  pdfPageColors,
   resolveTheme,
   themeCssVars,
   warmFilterIntensity,
@@ -192,16 +191,6 @@ describe('warmFilterIntensity', () => {
     });
     expect(warmFilterIntensity(s, at(12))).toBe(0);
     expect(warmFilterIntensity(s, at(23))).toBe(0.4);
-  });
-});
-
-describe('pdfPageColors', () => {
-  it('passes page colors to PDF.js unless the book keeps its own colors', () => {
-    expect(pdfPageColors(THEME_PRESETS.night, false)).toEqual({
-      background: '#1a1a1a',
-      foreground: '#c8c4ba',
-    });
-    expect(pdfPageColors(THEME_PRESETS.night, true)).toBeNull();
   });
 });
 

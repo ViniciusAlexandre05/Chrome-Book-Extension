@@ -226,8 +226,8 @@ Three rules apply to every feature: **comfortable for long reading sessions**, *
 - No preset uses pure white on pure black. Maximum contrast causes glare and halos on LCD screens such as the Tab S6 Lite.
 
 **Recoloring PDF pages for free**
-- PDF.js's `pageColors: {background, foreground}` render option recolors text and lines *while drawing*. Photos and figures keep their original colors.
-- It costs no extra pixel processing, so dark mode doesn't slow scrolling.
+- Pages are rendered once in their own colors (by PDF.js, off the main thread) and recolored by the GPU when they are drawn: each pixel's lightness is mapped from the theme's text color (black) to its page color (white). Scans are recolored too; photos and figures become theme-tinted, so the per-book "Original colors" switch matters for color-heavy books.
+- It costs no CPU pixel processing, so dark mode doesn't slow scrolling, and a theme switch only redraws, never re-renders. (PDF.js 6's own `pageColors` is the same kind of whole-page filter but disables off-main-thread rendering; see `docs/decisions.md`, T1.1.2.)
 - A per-book "Original colors" switch covers books whose own colors don't recolor well.
 
 **Ink and highlights follow the theme**
@@ -308,7 +308,7 @@ Settings exist at three levels: **global → folder (v2) → book**. The more sp
 | Phase | Deliverable | Done when |
 |---|---|---|
 | **1.0 Setup** (½ wk) | Monorepo, lint, Vitest, fixtures from your robotics book, `bench/` harness with §10.2 budgets as CI checks; design tokens (colors, spacing, type) and the settings layers | `pnpm test` and `pnpm bench` run |
-| **1.1 Viewer** (2 wk) | MV3 extension, `.pdf` interception, Library page, virtualized viewer with the full performance design from §4; reading themes with `pageColors` recoloring, warm filter, trim margins | A 1,000-page book opens in < 2 s and scrolls at 60 fps in every theme |
+| **1.1 Viewer** (2 wk) | MV3 extension, `.pdf` interception, Library page, virtualized viewer with the full performance design from §4; reading themes with GPU page recoloring, warm filter, trim margins | A 1,000-page book opens in < 2 s and scrolls at 60 fps in every theme |
 | **1.2 Equation engine** (2 wk) | Progressive indexer, reference parser, Equations sidebar, Ctrl+E search | ≥95% of labels and ≥90% of crops correct on fixture chapters |
 | **1.3 Equation windows + text notes** (1–2 wk) | Hover/pinned windows, crop adjustment, text notes | Clicking `(3.6)` shows the correct equation and its note |
 | **1.4 Split view + markers** (1–2 wk) | Pane layouts, shared render cache, markers, Return, jump history, workspace restore | Marker → jump → Return lands at the exact spot; reopening restores the panes |

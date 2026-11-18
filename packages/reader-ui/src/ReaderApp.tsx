@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   APP_NAME,
   PDF_FILE_OPTIONS,
@@ -8,6 +8,10 @@ import {
   type OpenedFile,
   type Platform,
 } from '@reader/core';
+import { createRepositories, ReaderDB, type Repositories } from '@reader/storage';
+import { AppProviders, useRepos } from './app-context';
+import { BookView } from './book/BookView';
+import { openBook, type BookSession } from './book/open-book';
 import { PlatformProvider, usePlatform } from './platform-context';
 import { applyComfortOverlays, applyTheme, applyUiSettings } from './theme/apply-theme';
 import './styles/tokens.css';
@@ -16,37 +20,73 @@ import './styles/shell.css';
 export interface ReaderAppProps {
   platform: Platform;
   /**
-   * Global settings level, as stored (validated by resolveSettings). Until storage lands
-   * (T1.1.1) hosts pass it directly; the web harness reads `?theme=` for tests and the bench.
+   * Global settings level, as stored (validated by resolveSettings). Until the settings screen
+   * (T1.7.1) hosts pass it directly; the web harness reads `?theme=` for tests and the bench.
    */
   settings?: unknown;
+  /** Open this URL at start (`viewer.html?file=<url>`, §13.1). */
+  initialUrl?: string | null;
+  /** Storage; defaults to the app database. Tests pass their own. */
+  repos?: Repositories;
 }
 
-export function ReaderApp({ platform, settings }: ReaderAppProps) {
+function minutesNow(): number {
+  const now = new Date();
+  return now.getHours() * 60 + now.getMinutes();
+}
+
+export function ReaderApp({ platform, settings, initialUrl, repos }: ReaderAppProps) {
+  const resolved = useMemo(() => resolveSettings(settings), [settings]);
+  const theme = useMemo(
+    () =>
+      resolveTheme(resolved.theme, {
+        systemDark: window.matchMedia('(prefers-color-scheme: dark)').matches,
+        minutesOfDay: minutesNow(),
+      }),
+    [resolved],
+  );
+  const db = useMemo(() => repos ?? createRepositories(new ReaderDB()), [repos]);
+
   // Layout effect: the theme must be on :root before the first paint, or dark themes flash light.
   useLayoutEffect(() => {
-    const s = resolveSettings(settings);
-    const now = new Date();
-    const minutes = now.getHours() * 60 + now.getMinutes();
-    const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
     const root = document.documentElement;
-    applyTheme(root, resolveTheme(s.theme, { systemDark, minutesOfDay: minutes }));
-    applyUiSettings(root, s.ui);
-    applyComfortOverlays(root, warmFilterIntensity(s.theme, minutes), s.theme.extraDim);
-  }, [settings]);
+    applyTheme(root, theme);
+    applyUiSettings(root, resolved.ui);
+    applyComfortOverlays(
+      root,
+      warmFilterIntensity(resolved.theme, minutesNow()),
+      resolved.theme.extraDim,
+    );
+  }, [theme, resolved]);
 
   return (
     <PlatformProvider platform={platform}>
-      <ReaderShell />
+      <AppProviders repos={db} theme={theme}>
+        <ReaderShell
+          initialUrl={initialUrl ?? null}
+          originalColors={resolved.theme.originalColors}
+        />
+      </AppProviders>
     </PlatformProvider>
   );
 }
 
-// Temporary shell until the viewer lands (T1.1.x): proves the Platform wiring end to end.
-function ReaderShell() {
+type ShellState =
+  | { kind: 'start'; message: string }
+  | { kind: 'opening'; name: string }
+  | { kind: 'open'; session: BookSession };
+
+function ReaderShell({
+  initialUrl,
+  originalColors,
+}: {
+  initialUrl: string | null;
+  originalColors: boolean;
+}) {
   const platform = usePlatform();
-  const [file, setFile] = useState<OpenedFile | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const repos = useRepos();
+  const [state, setState] = useState<ShellState>({ kind: 'start', message: '' });
+  const sessionRef = useRef<BookSession | null>(null);
 
   // Startup budget (§10.2): bench/ reads this mark. Guarded because StrictMode runs effects twice.
   useEffect(() => {
@@ -55,25 +95,65 @@ function ReaderShell() {
     }
   }, []);
 
-  async function openFile() {
-    setError(null);
+  // Close the open book when the shell goes away.
+  useEffect(
+    () => () => {
+      void sessionRef.current?.close();
+      sessionRef.current = null;
+    },
+    [],
+  );
+
+  async function open(getFile: () => Promise<OpenedFile | null>) {
+    let file: OpenedFile | null = null;
     try {
-      const opened = await platform.openFile(PDF_FILE_OPTIONS);
-      if (opened) setFile(opened);
+      file = await getFile();
+      if (!file) return; // picker cancelled
+      setState({ kind: 'opening', name: file.name });
+      performance.clearMarks('first-page-rendered');
+      const session = await openBook(file, { platform, repos });
+      await sessionRef.current?.close();
+      sessionRef.current = session;
+      setState({ kind: 'open', session });
+      // Background work (page sizes, hash) done: the bench's warm-open scenario waits for this.
+      void session.settled.then(() => performance.mark('book-settled'));
     } catch (e) {
       if (import.meta.env.DEV) console.error(e);
-      setError("Couldn't open that file.");
+      if (file) platform.closeFile(file);
+      setState({
+        kind: 'start',
+        message: file
+          ? `Couldn't open ${file.name}. It may be damaged or not a PDF.`
+          : "Couldn't open that file.",
+      });
     }
   }
 
+  // `?file=` from the host: open once (StrictMode runs effects twice in dev).
+  const openedInitial = useRef(false);
+  useEffect(() => {
+    if (!initialUrl || openedInitial.current) return;
+    openedInitial.current = true;
+    void open(() => platform.openUrl(initialUrl));
+    // A one-shot start-up action: re-running it when open() changes identity would reopen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialUrl]);
+
+  if (state.kind === 'open') {
+    return <BookView session={state.session} originalColors={originalColors} />;
+  }
   return (
     <main className="reader-shell">
       <h1>{APP_NAME}</h1>
-      <button type="button" onClick={() => void openFile()}>
+      <button
+        type="button"
+        disabled={state.kind === 'opening'}
+        onClick={() => void open(() => platform.openFile(PDF_FILE_OPTIONS))}
+      >
         Open file…
       </button>
       <p role="status" data-device-class={platform.getDeviceClass()}>
-        {file ? `${file.name} · ${file.size.toLocaleString()} bytes` : (error ?? '')}
+        {state.kind === 'opening' ? `Opening ${state.name}…` : state.message}
       </p>
     </main>
   );

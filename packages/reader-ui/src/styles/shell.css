@@ -28,3 +28,43 @@
 .reader-shell [role='status'] {
   color: var(--color-text-muted);
 }
+
+/* Interim book view (T1.1.2); the virtualized viewer replaces the page list. */
+.book-view {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.book-view__bar {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: var(--border-width) solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.book-view__bar h1 {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+}
+
+.book-view__bar span {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.book-view__pages {
+  flex: 1;
+  overflow: auto;
+  padding: var(--space-5);
+}
+
+.book-view__page {
+  display: block;
+  margin: 0 auto;
+  background: var(--color-page-bg);
+  box-shadow: var(--shadow-window);
+}
