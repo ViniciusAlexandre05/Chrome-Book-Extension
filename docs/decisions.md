@@ -45,3 +45,8 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **How it was made:** `scripts/private-fixtures/draft-ground-truth.ts` finds labels as isolated ink in the right margin of the *rendered image* (so OCR-missing labels are found too), names them from OCR or the numbering sequence, and grows equation boxes from ink bands, with OCR prose lines as hard stops. Every page was then reviewed as an overlay and 5 boxes fixed by hand. Deriving boxes from pixels keeps the ground truth independent of the text-based detector it will grade.
 - **`scripts/private-fixtures/private-fixtures.test.ts`** checks the ground truth against the PDF: hash, consistency, gap-free numbering, and each label's OCR claim against PDF.js's text layer. It skips when `fixtures/private/` is missing, so CI stays green.
 - **Only chapter 2** for now (98 equations > the 40 required). More chapters can be added with the same tool.
+
+## 2026-11-18 · spike · On-device OCR feasibility
+- **Full-page OCR is out**, even as a background job: ~2 s/page on PC and an estimated 8–12 s/page on the Tab S6 Lite. Details and numbers: `docs/ocr-feasibility.md`.
+- **Scanned books get pixel-based label detection** (ink isolated in the label column of the rendered page), which found all 98 chapter-2 labels with no false positives and needs no new dependency. Labels missing from the text layer are named from the numbering sequence, with lower confidence. To be built in T1.2.2.
+- **Label-crop OCR (tesseract.js) is proposed but not adopted:** 98/98 correct at ~7 ms/label, but ~7–14 MB of WASM + language data. Waiting for the user's approval (CLAUDE.md dependency rule).

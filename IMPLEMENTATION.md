@@ -202,6 +202,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
     - no main-thread long task over 50 ms while indexing runs
     - the private golden tests meet ≥95% label recall and ≥90% bbox accuracy (IoU ≥ 0.8) 👤
     - ⚠ Open question for the user: the private book is a scan where 6 of 98 labels are missing from the OCR layer, so text-only detection tops out at ~94%. Either measure recall over labels present in the text layer, or add image-based label detection.
+    - Measured 2026-11-18 (`docs/ocr-feasibility.md`): pixel label detection found 98/98 with 0 false positives; label-crop OCR (tesseract.js) named 98/98 correctly at ~7 ms/label on PC (~30–50 ms estimated on the tablet). Full-page OCR (~2 s/page on PC) is not viable on the tablet. Recommended: pixel detection + sequence naming; label-crop OCR only if the user approves the ~7–14 MB dependency.
 
 - [ ] **T1.2.6 Link hotspots, Equations sidebar, Ctrl+E**
   - Spec: §3.3, §13.2.
