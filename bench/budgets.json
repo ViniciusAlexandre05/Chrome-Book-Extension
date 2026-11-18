@@ -1,5 +1,5 @@
 {
-  "$comment": "Performance budgets (PLAN.md §4, §5.4, §10.2). A miss fails `pnpm bench`. Scenarios without an implementation yet are reported as pending. Times in ms, memory in MB, PC numbers (tablet budgets come with T1.6.1).",
+  "$comment": "Performance budgets (PLAN.md §4, §5.4, §10.2). A miss fails `pnpm bench`. Scenarios without an implementation yet are reported as pending. Times in ms, memory in MB, PC numbers (tablet budgets come with T1.6.1). Frame p95 budgets of one 60 Hz frame are 17.5 ms: rAF deltas jitter ~0.1 ms around 16.67, while a dropped frame is ~33 ms.",
   "scenarios": {
     "placeholder": {
       "spec": "T1.0.6 dummy budget: proves the harness end to end",
@@ -22,7 +22,7 @@
     "scroll-1000": {
       "spec": "§4/§5.4 60 fps scrolling end to end through the 1,000-page book; render cache within budget, T1.1.4",
       "metrics": {
-        "frameP95Ms": { "max": 16.7 },
+        "frameP95Ms": { "max": 17.5 },
         "longTaskCount": { "max": 0 },
         "heapUsedMB": { "max": 300 }
       }
@@ -42,7 +42,7 @@
     "scroll-split-2": {
       "spec": "§4 Two panes scrolling, shared cache, T1.4.1",
       "metrics": {
-        "frameP95Ms": { "max": 16.7 },
+        "frameP95Ms": { "max": 17.5 },
         "longTaskCount": { "max": 0 },
         "heapUsedMB": { "max": 300 }
       }
@@ -53,12 +53,12 @@
     },
     "ink-latency": {
       "spec": "§10.2 Pen down → ink on screen ≤ 1 frame beyond hardware latency, T1.5.4",
-      "metrics": { "frameP95Ms": { "max": 16.7 }, "longTaskCount": { "max": 0 } }
+      "metrics": { "frameP95Ms": { "max": 17.5 }, "longTaskCount": { "max": 0 } }
     },
     "scroll-1000-inked": {
       "spec": "§5.4 Scrolling holds 60 fps with ink on 200 pages, T1.5.4",
       "metrics": {
-        "frameP95Ms": { "max": 16.7 },
+        "frameP95Ms": { "max": 17.5 },
         "longTaskCount": { "max": 0 },
         "heapUsedMB": { "max": 300 }
       }

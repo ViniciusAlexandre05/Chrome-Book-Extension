@@ -96,6 +96,12 @@ export interface InputSettings {
   gestures: { twoFingerTap: GestureAction; threeFingerTap: GestureAction };
 }
 
+/** Memory use (PLAN.md §4). */
+export interface MemorySettings {
+  /** Render cache budget in MB; 0 = automatic by device (PC 150 MB, tablet 60 MB). */
+  renderCacheMB: number;
+}
+
 export interface Settings {
   theme: ThemeSettings;
   page: PageSettings;
@@ -104,6 +110,7 @@ export interface Settings {
   markers: MarkerSettings;
   ui: UiSettings;
   input: InputSettings;
+  memory: MemorySettings;
 }
 
 /** What a level stores: any subset of the settings, at any depth. */

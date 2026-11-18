@@ -127,7 +127,8 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - In `reader-ui`: an imperative scroller that keeps page placeholders only for visible ±1 pages. It must not cause React renders per scroll frame.
   - Acceptance: unit tests for layout math; scrolling the 1,000-page book keeps fewer than 10 page DOM nodes alive.
 
-- [ ] **T1.1.4 Render scheduler & cache** 🧪⚡
+- [x] **T1.1.4 Render scheduler & cache** 🧪⚡
+  - _Done 2026-11-18 · HASH · scroll-1000: p95 16.7 ms, 0 dropped frames, 0 long tasks, ≤ 4 page nodes, heap 4.5 MB. Frame budgets set to 17.5 ms (vsync jitter, see decisions). Tiles moved to T1.1.5 (custom zoom is what needs them)._
   - Spec: §4.
   - **Priority queue**, highest first:
     1. visible pages
@@ -142,6 +143,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
 
 - [ ] **T1.1.5 Navigation & zoom** 🧪
   - Fit width / fit page / custom zoom; Ctrl+wheel and pinch zoom anchored at the pointer.
+  - From T1.1.4: **tiles at high zoom** — when a page's full-quality render would exceed the 16 MP cap, render tiles for the visible area instead of capping its resolution.
   - Page number input; PDF outline sidebar; keyboard navigation (PgUp/PgDn, Home/End, arrows, `g` = go to page).
   - Last position restored per book.
   - Acceptance: e2e test — open a book, go to p. 300, reload, and it lands on p. 300.

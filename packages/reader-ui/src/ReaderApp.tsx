@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   APP_NAME,
+  AUTO_RENDER_CACHE_MB,
   PDF_FILE_OPTIONS,
   resolveSettings,
   resolveTheme,
@@ -67,6 +68,11 @@ export function ReaderApp({ platform, settings, initialUrl, repos }: ReaderAppPr
         <ReaderShell
           initialUrl={initialUrl ?? null}
           originalColors={resolved.theme.originalColors}
+          cacheBytes={
+            (resolved.memory.renderCacheMB || AUTO_RENDER_CACHE_MB[platform.getDeviceClass()]) *
+            1024 *
+            1024
+          }
         />
       </AppProviders>
     </PlatformProvider>
@@ -86,9 +92,11 @@ type ShellState =
 function ReaderShell({
   initialUrl,
   originalColors,
+  cacheBytes,
 }: {
   initialUrl: string | null;
   originalColors: boolean;
+  cacheBytes: number;
 }) {
   const platform = usePlatform();
   const repos = useRepos();
@@ -155,7 +163,9 @@ function ReaderShell({
   }, [initialUrl]);
 
   if (state.kind === 'open') {
-    return <BookView session={state.session} originalColors={originalColors} />;
+    return (
+      <BookView session={state.session} originalColors={originalColors} cacheBytes={cacheBytes} />
+    );
   }
   return (
     <main className="reader-shell">

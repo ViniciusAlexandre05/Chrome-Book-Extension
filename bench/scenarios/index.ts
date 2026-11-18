@@ -1,6 +1,7 @@
 import type { Scenario } from '../lib/context.ts';
 import { openCold, openWarm } from './open.ts';
 import { placeholder } from './placeholder.ts';
+import { scroll1000 } from './scroll.ts';
 
 /** Every scenario `pnpm bench` runs, in order. Add new ones here and budget them in budgets.json. */
-export const scenarios: Scenario[] = [placeholder, openCold, openWarm];
+export const scenarios: Scenario[] = [placeholder, openCold, openWarm, scroll1000];

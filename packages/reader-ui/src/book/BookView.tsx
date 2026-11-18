@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { themePageRecolor } from '@reader/core';
 import { useTheme } from '../app-context';
-import { createPdfPageSource } from '../pdf/pdf-page-source';
+import { createPdfRenderBackend } from '../pdf/pdf-render-backend';
+import { RenderScheduler } from '../render/render-scheduler';
 import { pageColorsFilter } from '../theme/page-colors-filter';
 import { PageScroller } from '../viewer/page-scroller';
 import type { BookSession } from './open-book';
@@ -13,9 +14,12 @@ import type { BookSession } from './open-book';
 export function BookView({
   session,
   originalColors,
+  cacheBytes,
 }: {
   session: BookSession;
   originalColors: boolean;
+  /** Render cache budget (settings `memory.renderCacheMB`, or automatic by device). */
+  cacheBytes: number;
 }) {
   const theme = useTheme();
   const pagesRef = useRef<HTMLDivElement>(null);
@@ -28,18 +32,19 @@ export function BookView({
   useEffect(() => {
     const container = pagesRef.current;
     if (!container) return;
+    const scheduler = new RenderScheduler(createPdfRenderBackend(session.doc), cacheBytes);
+    scheduler.onError = (err) => {
+      if (import.meta.env.DEV) console.error(err);
+      setError('Some pages couldn’t be displayed.');
+    };
     const scroller = new PageScroller(container, {
       sizes: session.pageSizes(),
-      source: createPdfPageSource(session.doc),
+      scheduler,
       filter: initialFilter.current,
       onFirstPaint: () => {
         if (performance.getEntriesByName('first-page-rendered', 'mark').length === 0) {
           performance.mark('first-page-rendered');
         }
-      },
-      onError: (err) => {
-        if (import.meta.env.DEV) console.error(err);
-        setError('Some pages couldn’t be displayed.');
       },
     });
     scrollerRef.current = scroller;
@@ -47,8 +52,11 @@ export function BookView({
     return () => {
       unsubscribe();
       scroller.destroy();
+      scheduler.destroy();
       scrollerRef.current = null;
     };
+    // The cache budget is fixed for a session; a change applies on the next open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session]);
 
   useEffect(() => {

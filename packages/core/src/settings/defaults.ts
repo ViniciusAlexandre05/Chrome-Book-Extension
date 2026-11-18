@@ -1,5 +1,8 @@
 import type { Settings } from './types.ts';
 
+/** Render cache budgets when `memory.renderCacheMB` is 0 (PLAN.md §4). */
+export const AUTO_RENDER_CACHE_MB = { desktop: 150, tablet: 60 } as const;
+
 export const DEFAULT_SETTINGS: Settings = {
   theme: {
     preset: 'paper',
@@ -60,4 +63,5 @@ export const DEFAULT_SETTINGS: Settings = {
     shortcuts: {},
     gestures: { twoFingerTap: 'undo', threeFingerTap: 'return' },
   },
+  memory: { renderCacheMB: 0 },
 };

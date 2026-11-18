@@ -56,6 +56,7 @@ const RULES: Record<string, Rule> = {
   'ui.reduceMotion': oneOf('system', 'on', 'off'),
   'input.gestures.twoFingerTap': GESTURES,
   'input.gestures.threeFingerTap': GESTURES,
+  'memory.renderCacheMB': range(0, 2048, true),
 };
 
 /** Maps whose keys are open-ended (merged per key) rather than a fixed shape. */

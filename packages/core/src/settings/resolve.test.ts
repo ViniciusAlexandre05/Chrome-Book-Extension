@@ -136,3 +136,11 @@ describe('resolveSettings', () => {
     });
   });
 });
+
+describe('memory settings', () => {
+  it('defaults to automatic and clamps the render cache size', () => {
+    expect(resolveSettings().memory.renderCacheMB).toBe(0);
+    expect(resolveSettings({ memory: { renderCacheMB: 99999 } }).memory.renderCacheMB).toBe(2048);
+    expect(resolveSettings({ memory: { renderCacheMB: 80.6 } }).memory.renderCacheMB).toBe(81);
+  });
+});

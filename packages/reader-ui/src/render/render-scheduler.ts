@@ -1,0 +1,158 @@
+import {
+  BudgetCache,
+  bestCachedWidth,
+  parseRenderKey,
+  renderKey,
+  type WantedRender,
+} from '@reader/core';
+
+/** Produces page bitmaps (PDF.js in the app, a fake in tests). */
+export interface RenderBackend {
+  /** A bitmap of `page` exactly `width` device px wide, in the page's own colors. */
+  render(page: number, width: number, signal: AbortSignal): Promise<ImageBitmap>;
+  /** Frees the backend's resources for a page no longer cached anywhere (PDF.js page.cleanup). */
+  cleanupPage(page: number): void;
+}
+
+/** Renders at once: enough to overlap work, few enough that visible pages finish first. */
+const CONCURRENCY = 2;
+
+interface Job {
+  key: string;
+  page: number;
+  width: number;
+  abort: AbortController;
+}
+
+/**
+ * Render scheduler + memory-budgeted cache (PLAN.md §4, T1.1.4). The scroller declares what it
+ * wants each frame (`setWanted`, highest priority first); the scheduler cancels work that's no
+ * longer wanted, runs the rest in order, and keeps results in an LRU of ImageBitmaps bounded by a
+ * pixel budget. Wanted entries are pinned; on-screen canvases count against the same budget.
+ */
+export class RenderScheduler {
+  private readonly backend: RenderBackend;
+  private readonly cache: BudgetCache<ImageBitmap>;
+  /** Cached widths per page, to find the best available bitmap quickly. */
+  private readonly widths = new Map<number, Set<number>>();
+  private readonly running = new Map<string, Job>();
+  private queue: WantedRender[] = [];
+  private readonly listeners = new Set<(page: number, width: number) => void>();
+  private destroyed = false;
+  private failures = 0;
+  onError: ((err: unknown) => void) | null = null;
+
+  constructor(backend: RenderBackend, budgetBytes: number) {
+    this.backend = backend;
+    this.cache = new BudgetCache<ImageBitmap>({
+      budget: budgetBytes / 4, // RGBA: 4 bytes per pixel
+      onEvict: (key, bitmap) => this.evicted(key, bitmap),
+    });
+  }
+
+  /** Called when a render lands in the cache. Returns an unsubscribe function. */
+  onReady(listener: (page: number, width: number) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  /** The renders that should exist now, in priority order. Replaces the previous set. */
+  setWanted(wanted: readonly WantedRender[]): void {
+    if (this.destroyed) return;
+    const keys = new Set(wanted.map((w) => renderKey(w.page, w.width)));
+    this.cache.setPinned(keys);
+    for (const [key, job] of this.running) {
+      if (!keys.has(key)) {
+        job.abort.abort();
+        this.running.delete(key);
+      }
+    }
+    this.queue = wanted.filter((w) => {
+      const key = renderKey(w.page, w.width);
+      return !this.cache.has(key) && !this.running.has(key);
+    });
+    this.pump();
+  }
+
+  /** Best bitmap available for `page` near `width` (exact, larger, else smaller), or null. */
+  best(page: number, width: number): { bitmap: ImageBitmap; width: number } | null {
+    const available = this.widths.get(page);
+    if (!available?.size) return null;
+    const w = bestCachedWidth([...available], width);
+    if (w === null) return null;
+    const bitmap = this.cache.get(renderKey(page, w));
+    return bitmap ? { bitmap, width: w } : null;
+  }
+
+  /** Pixels held outside the cache that share its budget (the visible page canvases). */
+  setExternalPixels(pixels: number): void {
+    this.cache.setExternalUsage(pixels);
+  }
+
+  /** Bytes held by cached bitmaps (for the bench and dev overlay). */
+  cachedBytes(): number {
+    return this.cache.size * 4;
+  }
+
+  destroy(): void {
+    this.destroyed = true;
+    for (const job of this.running.values()) job.abort.abort();
+    this.running.clear();
+    this.queue = [];
+    this.listeners.clear();
+    this.cache.clear();
+  }
+
+  private pump(): void {
+    while (!this.destroyed && this.running.size < CONCURRENCY && this.queue.length > 0) {
+      const next = this.queue.shift();
+      if (!next) break;
+      const key = renderKey(next.page, next.width);
+      if (this.cache.has(key) || this.running.has(key)) continue;
+      this.start({ key, page: next.page, width: next.width, abort: new AbortController() });
+    }
+  }
+
+  private start(job: Job): void {
+    this.running.set(job.key, job);
+    this.backend.render(job.page, job.width, job.abort.signal).then(
+      (bitmap) => {
+        const current = this.running.get(job.key) === job;
+        if (current) this.running.delete(job.key);
+        if (!current || this.destroyed) {
+          bitmap.close();
+        } else {
+          this.failures = 0;
+          let set = this.widths.get(job.page);
+          if (!set) this.widths.set(job.page, (set = new Set()));
+          set.add(job.width);
+          this.cache.set(job.key, bitmap, bitmap.width * bitmap.height);
+          // It may have been evicted at once if the budget is exhausted by pinned pages.
+          if (this.cache.has(job.key)) for (const l of this.listeners) l(job.page, job.width);
+        }
+        this.pump();
+      },
+      (err: unknown) => {
+        if (this.running.get(job.key) === job) this.running.delete(job.key);
+        if (!job.abort.signal.aborted) {
+          // Report, but don't retry in a tight loop: the next scroll asks again.
+          if (this.failures++ < 3) this.onError?.(err);
+        }
+        this.pump();
+      },
+    );
+  }
+
+  private evicted(key: string, bitmap: ImageBitmap): void {
+    bitmap.close();
+    const parsed = parseRenderKey(key);
+    if (!parsed) return;
+    const set = this.widths.get(parsed.page);
+    set?.delete(parsed.width);
+    if (set && set.size === 0) {
+      this.widths.delete(parsed.page);
+      const busy = [...this.running.values()].some((j) => j.page === parsed.page);
+      if (!busy) this.backend.cleanupPage(parsed.page);
+    }
+  }
+}
