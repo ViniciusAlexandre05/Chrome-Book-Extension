@@ -143,7 +143,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
 
 - [ ] **T1.1.5 Navigation & zoom** 🧪 (split 2026-11-18 into a/b/c)
   - [x] **T1.1.5a** position restore, page-number box, keyboard navigation, `g` go to page (the acceptance e2e)
-    - _Done 2026-11-18 · HASH · Acceptance e2e passes (p. 300 → reload → p. 300), also on an immediate reload thanks to a synchronous localStorage journal (the async IndexedDB save on pagehide was cut off)._
+    - _Done 2026-11-18 · 83f7dd6 · Acceptance e2e passes (p. 300 → reload → p. 300), also on an immediate reload thanks to a synchronous localStorage journal (the async IndexedDB save on pagehide was cut off)._
   - [ ] **T1.1.5b** zoom modes, Ctrl+wheel/pinch anchored at the pointer, tiles at high zoom
   - [ ] **T1.1.5c** PDF outline sidebar
   - Fit width / fit page / custom zoom; Ctrl+wheel and pinch zoom anchored at the pointer.
