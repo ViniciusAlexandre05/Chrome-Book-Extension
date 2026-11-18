@@ -75,7 +75,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - Tests that need private fixtures are **skipped** when the folder is missing, so CI stays green.
 
 - [x] **T1.0.6 Benchmark harness** 🧪
-  - _Done 2026-11-18 · HASH · Production build via Vite API; headless shell (new headless ran rAF at ~1 fps). All §10.2 rows are pending budgets; misses exit 1._
+  - _Done 2026-11-18 · 14a2aff · Production build via Vite API; headless shell (new headless ran rAF at ~1 fps). All §10.2 rows are pending budgets; misses exit 1._
   - Spec: §4, §5.4, §10.2.
   - `bench/` uses Playwright on `web-harness`. Each scenario is a script; the metrics collected are:
     - frame-time percentiles (rAF deltas)
