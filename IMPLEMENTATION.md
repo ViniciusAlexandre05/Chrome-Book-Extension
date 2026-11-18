@@ -86,7 +86,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - Acceptance: a placeholder scenario runs and is compared against a dummy budget.
 
 - [x] **T1.0.7 Design tokens & settings model** 🧪
-  - _Done 2026-11-18 · HASH · Settings levels are validated (unknown in, clamped/ignored); presets tested for WCAG contrast; color lint is a script in pnpm lint; e2e renders all 4 presets._
+  - _Done 2026-11-18 · eaebd33 · Settings levels are validated (unknown in, clamped/ignored); presets tested for WCAG contrast; color lint is a script in pnpm lint; e2e renders all 4 presets._
   - Spec: §10.1, §10.3.
   - `core/settings/`: `Settings` types, defaults, and `resolveSettings(global, folder?, book?)` (deep merge where the more specific level wins).
   - `core/theme/presets.ts`: Paper, Sepia, Dusk and Night as data.
