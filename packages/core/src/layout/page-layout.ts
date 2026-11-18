@@ -1,0 +1,174 @@
+/**
+ * Continuous vertical page layout (PLAN.md §4): where each page sits, which pages are visible,
+ * and how to keep the reader's place across zoom changes. Pure math, in CSS px; page sizes come
+ * in PDF points, `zoom` is CSS px per point.
+ *
+ * Other layout modes (page-turn, spreads) come with T1.7.2.
+ */
+import type { PageSize, ViewPosition } from '../model/records.ts';
+
+/** Element i of a typed array, 0 when out of range (noUncheckedIndexedAccess). */
+const at = (a: Float64Array, i: number): number => a[i] ?? 0;
+
+export interface LayoutOptions {
+  /** CSS px per PDF point. */
+  zoom: number;
+  /** Space between pages, CSS px. */
+  gap: number;
+  /** Space above the first and below the last page, CSS px. */
+  padding: number;
+}
+
+export interface PageLayout {
+  readonly zoom: number;
+  readonly count: number;
+  /** Top edge of page i, CSS px from the top of the content. */
+  readonly tops: Float64Array;
+  readonly heights: Float64Array;
+  readonly widths: Float64Array;
+  readonly totalHeight: number;
+  /** Widest page, CSS px (the content width before horizontal padding). */
+  readonly maxWidth: number;
+}
+
+export function computeLayout(sizes: readonly PageSize[], opts: LayoutOptions): PageLayout {
+  if (!(opts.zoom > 0)) throw new RangeError(`zoom must be > 0, got ${opts.zoom}`);
+  const n = sizes.length;
+  const tops = new Float64Array(n);
+  const heights = new Float64Array(n);
+  const widths = new Float64Array(n);
+  let y = opts.padding;
+  let maxWidth = 0;
+  for (let i = 0; i < n; i++) {
+    const [w, h] = sizes[i] ?? [0, 0];
+    tops[i] = y;
+    heights[i] = h * opts.zoom;
+    widths[i] = w * opts.zoom;
+    if (at(widths, i) > maxWidth) maxWidth = at(widths, i);
+    y += at(heights, i) + (i < n - 1 ? opts.gap : 0);
+  }
+  return {
+    zoom: opts.zoom,
+    count: n,
+    tops,
+    heights,
+    widths,
+    totalHeight: y + opts.padding,
+    maxWidth,
+  };
+}
+
+/** Last page whose top is at or above `y` (binary search; 0 for y above the first page). */
+export function pageAt(layout: PageLayout, y: number): number {
+  let lo = 0;
+  let hi = layout.count - 1;
+  if (hi < 0) return -1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (at(layout.tops, mid) <= y) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
+}
+
+export interface PageRange {
+  first: number;
+  last: number;
+}
+
+/**
+ * Pages intersecting the viewport `[scrollTop, scrollTop + viewportHeight)`, inclusive. A page
+ * hidden in a gap counts as not visible. Empty layouts give `{first: 0, last: -1}`.
+ */
+export function visibleRange(
+  layout: PageLayout,
+  scrollTop: number,
+  viewportHeight: number,
+): PageRange {
+  if (layout.count === 0) return { first: 0, last: -1 };
+  const top = scrollTop;
+  const bottom = scrollTop + Math.max(0, viewportHeight);
+  let first = pageAt(layout, top);
+  // `first` may end above `top` (we're in the gap after it): then the next page is first.
+  if (at(layout.tops, first) + at(layout.heights, first) <= top && first < layout.count - 1)
+    first++;
+  let last = pageAt(layout, Math.max(top, bottom - 1e-6));
+  if (last < first) last = first;
+  return { first, last };
+}
+
+/** Grows a range by `extra` pages on each side, clamped to the book (visible ±1, §4). */
+export function expandRange(range: PageRange, extra: number, count: number): PageRange {
+  if (range.last < range.first) return range;
+  return { first: Math.max(0, range.first - extra), last: Math.min(count - 1, range.last + extra) };
+}
+
+/**
+ * The reader's place, zoom-independent: the page at the top of the viewport and how far down
+ * that page the viewport starts (a fraction of its height; negative inside the gap above it).
+ */
+export function positionAt(layout: PageLayout, scrollTop: number): ViewPosition {
+  if (layout.count === 0) return { page: 0, pageOffset: 0, zoom: layout.zoom };
+  let page = pageAt(layout, scrollTop);
+  // In the gap below a page: anchor to the next page instead (a small negative offset).
+  if (scrollTop >= at(layout.tops, page) + at(layout.heights, page) && page < layout.count - 1)
+    page++;
+  const h = at(layout.heights, page) || 1;
+  return { page, pageOffset: (scrollTop - at(layout.tops, page)) / h, zoom: layout.zoom };
+}
+
+/** scrollTop that puts `position` at the top of the viewport in this layout (any zoom). */
+export function scrollTopFor(
+  layout: PageLayout,
+  position: Pick<ViewPosition, 'page' | 'pageOffset'>,
+): number {
+  if (layout.count === 0) return 0;
+  const page = Math.min(layout.count - 1, Math.max(0, Math.round(position.page)));
+  const y = at(layout.tops, page) + position.pageOffset * at(layout.heights, page);
+  return Math.max(0, y);
+}
+
+/**
+ * Keeps the point under the pointer still while zooming (Ctrl+wheel, pinch; §T1.1.5): the
+ * scrollTop for `next` such that content at viewport y `anchorY` stays at `anchorY`.
+ */
+export function scrollTopForZoom(
+  prev: PageLayout,
+  next: PageLayout,
+  prevScrollTop: number,
+  anchorY: number,
+): number {
+  const pos = positionAt(prev, prevScrollTop + anchorY);
+  return Math.max(0, scrollTopFor(next, pos) - anchorY);
+}
+
+/**
+ * Zoom (CSS px per point) that fits the most common page width into `availableWidth`. The most
+ * common width, not the widest: one fold-out plate shouldn't shrink every page of a book.
+ */
+export function fitWidthZoom(sizes: readonly PageSize[], availableWidth: number): number {
+  if (sizes.length === 0 || availableWidth <= 0) return 1;
+  const counts = new Map<number, number>();
+  for (const [w] of sizes) counts.set(Math.round(w), (counts.get(Math.round(w)) ?? 0) + 1);
+  let width = 0;
+  let best = -1;
+  for (const [w, c] of counts) {
+    if (c > best || (c === best && w > width)) {
+      width = w;
+      best = c;
+    }
+  }
+  return width > 0 ? availableWidth / width : 1;
+}
+
+/** Zoom that fits a whole page (most common size) into the viewport. */
+export function fitPageZoom(
+  sizes: readonly PageSize[],
+  availableWidth: number,
+  availableHeight: number,
+): number {
+  const byWidth = fitWidthZoom(sizes, availableWidth);
+  const first = sizes[0];
+  if (!first || availableHeight <= 0) return byWidth;
+  return Math.min(byWidth, availableHeight / first[1]);
+}

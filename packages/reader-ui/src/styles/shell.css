@@ -58,39 +58,30 @@
 
 .book-view__pages {
   flex: 1;
+  min-height: 0;
   overflow: auto;
-  padding: var(--space-5);
+  /* Scrolling is ours (virtualized); keep the browser from restoring or anchoring it. */
+  overflow-anchor: none;
+  background: var(--color-ui-bg);
 }
 
-.book-view__page {
-  display: block;
-  margin: 0 auto;
+.page-scroller__content {
+  position: relative;
+}
+
+/* A page slot: positioned with transform only (no layout of siblings), page-shaped blank until
+   its bitmap arrives (§10.2 placeholders, no spinners). */
+.page-scroller__page {
+  position: absolute;
+  top: 0;
+  left: 0;
   background: var(--color-page-bg);
   box-shadow: var(--shadow-window);
+  contain: strict;
 }
 
-/* Start screen: what to do when a PDF URL can't be read (file access, site permission). */
-.access-card {
-  max-width: 34em;
-  margin: var(--space-5) 0;
-  padding: var(--space-4) var(--space-5);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-}
-
-.access-card h2 {
-  margin: 0 0 var(--space-3);
-  font-size: var(--font-size-lg);
-  font-weight: 600;
-}
-
-.access-card p {
-  margin: 0 0 var(--space-4);
-}
-
-.access-card__actions {
-  display: flex;
-  gap: var(--space-3);
-  flex-wrap: wrap;
+.page-scroller__page canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }

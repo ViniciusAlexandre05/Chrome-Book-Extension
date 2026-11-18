@@ -45,22 +45,27 @@ export async function servePdf(target: Page | BrowserContext, name: string): Pro
 
 /** True once the page's first canvas has real content (not one flat color). */
 export async function firstPagePainted(page: Page): Promise<boolean> {
-  return page.evaluate(() => {
+  return pagePainted(page, 0);
+}
+
+/** True once page `index`'s canvas is on screen with real content (not one flat color). */
+export async function pagePainted(page: Page, index: number): Promise<boolean> {
+  return page.evaluate((i) => {
     type C2D = {
       getImageData(x: number, y: number, w: number, h: number): { data: Uint8ClampedArray };
     };
     type Canvas = { width: number; height: number; getContext(t: '2d'): C2D | null };
     const doc = (globalThis as unknown as { document: { querySelector(s: string): Canvas | null } })
       .document;
-    const c = doc.querySelector('canvas[data-page="0"]');
+    const c = doc.querySelector(`canvas[data-page="${i}"]`);
     if (!c || c.width === 0) return false;
     const ctx = c.getContext('2d');
     if (!ctx) return false;
     const { data } = ctx.getImageData(0, 0, c.width, c.height);
     const first = data[0];
-    for (let i = 0; i < data.length; i += 4 * 97) if (data[i] !== first) return true;
+    for (let k = 0; k < data.length; k += 4 * 97) if (data[k] !== first) return true;
     return false;
-  });
+  }, index);
 }
 
 /** Average luma (0–255) of the first page canvas, to check theme recoloring on real pixels. */

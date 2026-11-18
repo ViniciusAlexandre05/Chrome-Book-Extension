@@ -6,3 +6,4 @@ export * from './theme/index.ts';
 export * from './model/records.ts';
 export * from './equations/index.ts';
 export * from './model/book-identity.ts';
+export * from './layout/page-layout.ts';
