@@ -118,7 +118,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - Acceptance: opening the 1,000-page synthetic book reaches the first rendered page in < 1 s on PC (⚡ scenario `open-cold`, `open-warm`).
 
 - [x] **T1.1.3 Virtualized layout** 🧪
-  - _Done 2026-11-18 · HASH · core/layout (offsets, visible range, zoom-independent positions, zoom anchoring, fit zooms; property-tested). Imperative PageScroller: visible ±1 slots, transform-positioned, page-shaped blanks; max 2–3 slots alive while scrolling 1,000 pages. Interim render queue until T1.1.4._
+  - _Done 2026-11-18 · 76e2e6b · core/layout (offsets, visible range, zoom-independent positions, zoom anchoring, fit zooms; property-tested). Imperative PageScroller: visible ±1 slots, transform-positioned, page-shaped blanks; max 2–3 slots alive while scrolling 1,000 pages. Interim render queue until T1.1.4._
   - Spec: §4.
   - Pure functions in `core/layout/`:
     - page offsets from sizes, zoom, gap and layout mode
