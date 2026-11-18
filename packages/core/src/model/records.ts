@@ -1,0 +1,145 @@
+/**
+ * Stored records (PLAN.md §7). Types only: storage persists them, the bundle format (T1.7.5)
+ * merges them. Geometry is in PDF points, top-left origin; pages are 0-based.
+ */
+
+/** Every record: what makes last-write-wins merging and tombstones possible (CLAUDE.md §Data). */
+export interface BaseRecord {
+  /** UUID. */
+  id: string;
+  /** ms since epoch. */
+  createdAt: number;
+  updatedAt: number;
+  /** Tombstone. Deleting sets this; only an explicit purge removes the row. */
+  deleted: boolean;
+}
+
+/** `[x0, y0, x1, y1]` in PDF points, top-left origin. */
+export type Rect = [x0: number, y0: number, x1: number, y1: number];
+
+/** Page size in PDF points, `[width, height]`. */
+export type PageSize = [width: number, height: number];
+
+/**
+ * A book the user has opened. Identity (§3.1): `fingerprint` (PDF.js `fingerprints[0]`) is known
+ * at once; `sha256` of the file bytes arrives from a background worker. `id` is a UUID so a
+ * book keeps its notes even if one of those turns out to differ on another device.
+ */
+export interface Book extends BaseRecord {
+  title: string;
+  fileName: string;
+  fileSize: number;
+  fingerprint: string;
+  sha256: string | null;
+  pageCount: number;
+  pageSizes: PageSize[];
+  lastOpenedAt: number;
+  /** Equation indexer version that produced the stored index; 0 = not indexed. */
+  indexVersion: number;
+  /** v2 study folders; present from v1 so no migration is needed later (§2). */
+  folderIds: string[];
+  /** Key of the persisted file handle in the platform's handle store, if any (T1.0.3). */
+  handleKey: string | null;
+  /** Where the book was left, restored on open (T1.1.5). */
+  lastPosition: ViewPosition | null;
+}
+
+export interface ViewPosition {
+  page: number;
+  /** Offset into the page, as a fraction of its height (zoom-independent). */
+  pageOffset: number;
+  zoom: number;
+}
+
+export interface EquationEntry {
+  label: string;
+  page: number;
+  bbox: Rect;
+  confidence: number;
+}
+
+/** Regenerable cache, never transferred (§7). One per book. */
+export interface EquationIndex extends BaseRecord {
+  bookId: string;
+  indexVersion: number;
+  entries: EquationEntry[];
+  /** Learned label style (side, pattern); shape owned by the indexer. */
+  style: unknown;
+  /** Pages indexed so far: the indexer is progressive (§3.5). */
+  indexedPages: number[];
+}
+
+/** User fix of a crop, or a manually added equation (§3.4). Wins over the index. */
+export interface EquationOverride extends BaseRecord {
+  bookId: string;
+  label: string;
+  page: number;
+  bbox: Rect;
+}
+
+export interface EquationNote extends BaseRecord {
+  bookId: string;
+  label: string;
+  text: string;
+  /** v2: handwritten note, encoded strokes (§5.1). */
+  ink: Uint8Array | null;
+}
+
+/** All ink of one page, binary-encoded (§5.1). One record per (book, page). */
+export interface PageInk extends BaseRecord {
+  bookId: string;
+  page: number;
+  strokes: Uint8Array;
+}
+
+export interface Marker extends BaseRecord {
+  bookId: string;
+  name: string;
+  /** Theme marker slot 0–5, never a color (§10.1). */
+  colorSlot: number;
+  order: number;
+  page: number;
+  pageOffset: number;
+  zoom: number;
+}
+
+/** Where ↩ Return goes. Local only, not transferred (§7). One per book. */
+export interface ReturnPoint extends BaseRecord {
+  bookId: string;
+  page: number;
+  pageOffset: number;
+  zoom: number;
+}
+
+export type PaneLayout = '1' | '2h' | '2v' | '4';
+
+export interface PaneState {
+  /** v1 only has `pdf`; v2 adds notebook, image, annotations (§2). */
+  kind: 'pdf';
+  position: ViewPosition;
+}
+
+export interface EquationWindowState {
+  label: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  z: number;
+}
+
+export interface Workspace extends BaseRecord {
+  bookId: string;
+  layout: PaneLayout;
+  panes: PaneState[];
+  focusedPane: number;
+  openEquationWindows: EquationWindowState[];
+}
+
+/** One settings level (§10.3). `scopeId` is '' for global, else the folder or book id. */
+export interface SettingsRecord extends BaseRecord {
+  scope: 'global' | 'folder' | 'book';
+  scopeId: string;
+  /** A `SettingsPatch`, stored as written; validated when resolved. */
+  values: unknown;
+}

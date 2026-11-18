@@ -1,0 +1,106 @@
+/**
+ * Migration tests. The pattern for every future schema version N (CLAUDE.md "Schema changes"):
+ *
+ *   1. Open `new ReaderDB(name, { upToVersion: N - 1 })` and write rows in version N-1's shape
+ *      (as plain objects, since the current TypeScript types already describe version N).
+ *   2. Close it, open `new ReaderDB(name)` (current version), and assert the upgraded rows.
+ *   3. Also assert that tombstones and unknown fields survive the upgrade.
+ *
+ * The version-1 tests below are the template, plus guards on the schema list itself.
+ */
+import { afterEach, describe, expect, it } from 'vitest';
+import { Dexie } from 'dexie';
+import { createRepositories } from './repositories.ts';
+import { CURRENT_VERSION, ReaderDB, SCHEMA } from './schema.ts';
+import { bookData, testEnv, uniqueDbName } from './test-utils.ts';
+
+const opened: Dexie[] = [];
+const track = <T extends Dexie>(db: T) => (opened.push(db), db);
+
+afterEach(async () => {
+  for (const db of opened.splice(0)) {
+    db.close();
+    await Dexie.delete(db.name);
+  }
+});
+
+describe('schema list', () => {
+  it('versions are strictly increasing integers starting at 1', () => {
+    const versions = SCHEMA.map((v) => v.version);
+    expect(versions[0]).toBe(1);
+    versions.forEach((v, i) => {
+      expect(Number.isInteger(v)).toBe(true);
+      if (i > 0) expect(v).toBeGreaterThan(versions[i - 1]!);
+    });
+    expect(CURRENT_VERSION).toBe(versions.at(-1));
+  });
+
+  it('version 1 is frozen (released schema: change it only by adding a version)', () => {
+    expect(SCHEMA[0]!.stores).toMatchInlineSnapshot(`
+      {
+        "books": "id, fingerprint, sha256, lastOpenedAt, *folderIds",
+        "equationIndex": "id, &bookId",
+        "equationNotes": "id, bookId, [bookId+label], updatedAt",
+        "equationOverrides": "id, bookId, [bookId+label]",
+        "markers": "id, bookId",
+        "pageInk": "id, bookId, &[bookId+page]",
+        "returnPoints": "id, &bookId",
+        "settings": "id, &[scope+scopeId]",
+        "workspaces": "id, &bookId",
+      }
+    `);
+  });
+
+  it('every v1 table from PLAN.md §7 exists', async () => {
+    const db = track(new ReaderDB(uniqueDbName()));
+    await db.open();
+    expect(db.tables.map((t) => t.name).sort()).toEqual([
+      'books',
+      'equationIndex',
+      'equationNotes',
+      'equationOverrides',
+      'markers',
+      'pageInk',
+      'returnPoints',
+      'settings',
+      'workspaces',
+    ]);
+    expect(db.verno).toBe(CURRENT_VERSION);
+  });
+});
+
+describe('upgrading from version 1 (template for later versions)', () => {
+  it('keeps every row, including tombstones and fields this version does not know', async () => {
+    const name = uniqueDbName();
+    const old = track(new ReaderDB(name, { upToVersion: 1 }));
+    const env = testEnv();
+    const repos = createRepositories(old, env);
+    const book = await repos.books.create(bookData({ folderIds: ['f1'] }));
+    const gone = await repos.books.create(bookData({ fingerprint: 'gone' }));
+    await repos.books.delete(gone.id);
+    // A row written by a newer app version (e.g. imported from a bundle) with an extra field.
+    await old.table('markers').put({
+      id: 'm1',
+      createdAt: 1,
+      updatedAt: 1,
+      deleted: false,
+      bookId: book.id,
+      name: 'x',
+      colorSlot: 0,
+      order: 0,
+      page: 0,
+      pageOffset: 0,
+      zoom: 1,
+      futureField: 'keep me',
+    });
+    old.close();
+
+    const current = track(new ReaderDB(name));
+    const r = createRepositories(current, env);
+    expect(await r.books.get(book.id)).toEqual(book);
+    expect((await r.books.allIncludingDeleted()).find((b) => b.id === gone.id)?.deleted).toBe(true);
+    expect(await current.table('markers').get('m1')).toMatchObject({ futureField: 'keep me' });
+    // Multi-entry index on folderIds works on migrated data (v2 folders rely on it).
+    expect(await current.books.where('folderIds').equals('f1').count()).toBe(1);
+  });
+});

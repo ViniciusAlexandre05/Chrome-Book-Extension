@@ -66,3 +66,17 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **Custom theme** = 4 base colors (page background, page text, UI background, accent); the rest comes from Paper or Night depending on the UI background's luminance.
 - **Color lint is a small script** (`scripts/check-color-tokens.ts`, run by `pnpm lint`), not stylelint: no new dependency. It catches hex and functional colors in reader-ui `.ts/.tsx/.css` outside `styles/tokens.css`; named colors (`red`) are not caught. A line can opt out with a `color-token-ok` comment. A test also checks that tokens.css's first-paint values equal core's Paper preset.
 - **Until storage exists (T1.1.1)** `ReaderApp` takes a `settings` prop (the global level). The web harness maps `?theme=<preset>` to it, which the e2e uses to check every preset.
+
+## 2026-11-18 · repo · GitHub remote
+- The user asked for a GitHub repository: created **private** `ViniciusAlexandre05/Chrome-Book-Extension` and pushed `main` (history checked first: no private PDFs or screenshots were ever committed). Visibility can be changed by the user. Task branches are still merged locally; `main` is pushed when the user asks.
+- `README.md` added for people landing on the repo (status, features, setup, layout, copyright note). No license chosen yet: that's the user's call.
+
+## 2026-11-18 · T1.1.1 · Storage layer v1
+- **`Book.id` is a UUID, not the SHA-256** (PLAN §3.1 said `bookId = SHA-256`). CLAUDE.md requires a UUID `id` on every record, and the hash arrives seconds after open (background worker) while records must be keyed at once. `fingerprint` and `sha256` are indexed fields used to recognize a book; T1.1.2 reconciles them. PLAN §3.1/§7 updated.
+- **Positions are `page + pageOffset` (fraction of the page height) + zoom**, not `scrollY`: a pixel offset is meaningless after a zoom or layout change, or on another device. Applies to `Book.lastPosition`, `Marker`, `ReturnPoint` and workspace panes. PLAN §7 updated.
+- **`Marker.colorSlot`** (0–5, theme slot) instead of a color, like ink (T1.0.7).
+- **Records gained fields the spec implied:** `Book.fileSize/fingerprint/sha256/handleKey/lastPosition`, `EquationIndex.indexVersion/indexedPages` (the progressive indexer resumes), `Workspace.focusedPane`. Settings are stored as `{scope, scopeId, values}` with `scopeId = ''` for global, so `[scope+scopeId]` can be a unique index.
+- **Tombstones are filtered in memory** (IndexedDB can't index booleans). Tables with one row per key (`pageInk [bookId+page]`, per-book index/return point/workspace, settings level, note per label) **upsert and revive their tombstone** inside one transaction, so a unique index can never be tripped by a quick re-save or a previous delete.
+- **`touch()` keeps `updatedAt` strictly increasing** even if the clock stalls or goes backwards, so last-write-wins merging (T1.7.5) always ranks a later edit as newer.
+- **Migration pattern:** `SCHEMA` is an append-only list; `new ReaderDB(name, { upToVersion })` declares an older schema so tests can write old-shape rows and reopen at the current version (`migrations.test.ts`). An inline snapshot freezes version 1's stores.
+- **`dexie` 4.4.7** (≈ 30 KB gzipped, actively maintained, on the known list) as a storage dependency; **`fake-indexeddb` 6.2.8** for tests, loaded as a Vitest setup file because Dexie captures the IndexedDB globals at import.

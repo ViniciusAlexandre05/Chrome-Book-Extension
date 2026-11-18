@@ -51,7 +51,7 @@ Stack: pnpm workspaces, Vite, TypeScript, React, `pdfjs-dist`, Dexie, `perfect-f
 Runs in a Web Worker and is cached in IndexedDB, keyed by `bookId`.
 
 ### 3.1 Book identity
-`bookId = SHA-256(file bytes)`, with PDF.js `fingerprints[0]` as a fast path. Notes, ink and markers follow the book across renames and devices.
+A book is recognized by `SHA-256(file bytes)`, with PDF.js `fingerprints[0]` as a fast path; both are stored on the `Book` record, whose own `id` is a UUID like every record (see `docs/decisions.md`, T1.1.1). Notes, ink and markers follow the book across renames and devices.
 
 ### 3.2 Find equation definitions (labels)
 1. Read each page's text with positions (`page.getTextContent()`), then **merge items into lines** by baseline. Labels are often split into pieces like `(`, `4.43`, `)`.
@@ -138,14 +138,14 @@ Long books can collect thousands of strokes, so ink is built so that **cost scal
 All records have `id` (UUID), `bookId`, `createdAt`, `updatedAt`, `deleted` (tombstone). These fields are what make merging during transfers possible.
 
 ```ts
-Book             { id, title, fileName, pageCount, pageSizes, lastOpenedAt, indexVersion, folderIds[] }
-EquationIndex    { bookId, entries: {label, page, bbox, confidence}[], style }  // regenerable, not transferred
+Book             { id, title, fileName, fileSize, fingerprint, sha256, pageCount, pageSizes, lastOpenedAt, indexVersion, folderIds[], handleKey, lastPosition }
+EquationIndex    { bookId, indexVersion, entries: {label, page, bbox, confidence}[], style, indexedPages[] }  // regenerable, not transferred
 EquationOverride { bookId, label, page, bbox }
 EquationNote     { bookId, label, text, ink?: EncodedStrokes }
 PageInk          { bookId, page, strokes: EncodedStrokes }   // one record per page
-Marker           { bookId, name, color, order, page, scrollY, zoom }
-ReturnPoint      { bookId, page, scrollY, zoom }             // local only
-Workspace        { bookId, layout: '1'|'2h'|'2v'|'4', panes[], openEquationWindows[] }
+Marker           { bookId, name, colorSlot, order, page, pageOffset, zoom }   // pageOffset: fraction of the page height
+ReturnPoint      { bookId, page, pageOffset, zoom }          // local only
+Workspace        { bookId, layout: '1'|'2h'|'2v'|'4', panes[], focusedPane, openEquationWindows[] }
 
 // v2: study folders (see §9)
 Folder           { name, color, icon, order, lastLayout? }
@@ -156,7 +156,7 @@ Embed            { kind: 'equation'|'snip', bookId, page, bbox, label?, x, y, w,
 StoredFile       { hash, name, mime, size }                  // images and other files; books use Book
 
 // settings: one record per level; the more specific level wins (global → folder → book)
-Settings         { scope: 'global'|'folder'|'book', scopeId?, theme, page, equations, ink, markers, ui, input }
+Settings         { scope: 'global'|'folder'|'book', scopeId ('' for global), values: {theme, page, equations, ink, markers, ui, input} (partial) }
 ```
 
 ## 8. Transfer between PC and tablet

@@ -1,0 +1,245 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createRepositories, NotFoundError, type Repositories } from './repositories.ts';
+import { ReaderDB } from './schema.ts';
+import { bookData, testEnv, uniqueDbName } from './test-utils.ts';
+
+let db: ReaderDB;
+let repos: Repositories;
+let env: ReturnType<typeof testEnv>;
+
+beforeEach(() => {
+  env = testEnv();
+  db = new ReaderDB(uniqueDbName());
+  repos = createRepositories(db, env);
+});
+
+afterEach(async () => {
+  await db.delete();
+});
+
+describe('Repository (generic CRUD + tombstones)', () => {
+  it('creates, reads, updates', async () => {
+    const book = await repos.books.create(bookData());
+    expect(await repos.books.get(book.id)).toEqual(book);
+    env.advance(10);
+    const updated = await repos.books.update(book.id, { title: 'Robotics' });
+    expect(updated).toMatchObject({ title: 'Robotics', updatedAt: book.updatedAt + 10 });
+    expect(await repos.books.get(book.id)).toEqual(updated);
+  });
+
+  it('delete tombstones: the row stays, reads skip it', async () => {
+    const book = await repos.books.create(bookData());
+    env.advance(1);
+    await repos.books.delete(book.id);
+    expect(await repos.books.get(book.id)).toBeUndefined();
+    expect(await repos.books.all()).toEqual([]);
+    const raw = await repos.books.allIncludingDeleted();
+    expect(raw).toHaveLength(1);
+    expect(raw[0]).toMatchObject({ id: book.id, deleted: true, updatedAt: book.updatedAt + 1 });
+  });
+
+  it('delete of a missing or already deleted record is a no-op', async () => {
+    await expect(repos.books.delete('nope')).resolves.toBeUndefined();
+    const book = await repos.books.create(bookData());
+    await repos.books.delete(book.id);
+    const [once] = await repos.books.allIncludingDeleted();
+    env.advance(100);
+    await repos.books.delete(book.id);
+    const [twice] = await repos.books.allIncludingDeleted();
+    expect(twice!.updatedAt).toBe(once!.updatedAt);
+  });
+
+  it('update refuses missing and deleted records', async () => {
+    await expect(repos.books.update('nope', { title: 'x' })).rejects.toBeInstanceOf(NotFoundError);
+    const book = await repos.books.create(bookData());
+    await repos.books.delete(book.id);
+    await expect(repos.books.update(book.id, { title: 'x' })).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('putRaw keeps timestamps (import); purge hard-deletes', async () => {
+    const book = await repos.books.create(bookData());
+    const imported = { ...book, title: 'From tablet', updatedAt: 99_999 };
+    await repos.books.putRaw(imported);
+    expect(await repos.books.get(book.id)).toEqual(imported);
+    await repos.books.purge(book.id);
+    expect(await repos.books.allIncludingDeleted()).toEqual([]);
+  });
+
+  it('stores binary ink and nested geometry intact', async () => {
+    const book = await repos.books.create(bookData());
+    const strokes = new Uint8Array([1, 2, 3, 250]);
+    await repos.pageInk.save(book.id, 2, strokes);
+    const ink = await repos.pageInk.forPage(book.id, 2);
+    expect(ink?.strokes).toBeInstanceOf(Uint8Array);
+    expect([...ink!.strokes]).toEqual([1, 2, 3, 250]);
+    expect((await repos.books.get(book.id))?.pageSizes[1]).toEqual([612, 792]);
+  });
+});
+
+describe('BooksRepository', () => {
+  it('finds books by fingerprint and sha256, ignoring tombstones', async () => {
+    const a = await repos.books.create(bookData({ fingerprint: 'fa', sha256: 'sa' }));
+    const gone = await repos.books.create(bookData({ fingerprint: 'fb', sha256: 'sb' }));
+    await repos.books.delete(gone.id);
+    expect((await repos.books.byFingerprint('fa'))?.id).toBe(a.id);
+    expect((await repos.books.bySha256('sa'))?.id).toBe(a.id);
+    expect(await repos.books.byFingerprint('fb')).toBeUndefined();
+    expect(await repos.books.bySha256('sb')).toBeUndefined();
+  });
+
+  it('lists recent books, newest first, skipping deleted ones, up to a limit', async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < 5; i++)
+      ids.push(
+        (await repos.books.create(bookData({ lastOpenedAt: i * 100, fingerprint: `f${i}` }))).id,
+      );
+    await repos.books.delete(ids[3]!);
+    const recent = await repos.books.recent(3);
+    expect(recent.map((b) => b.lastOpenedAt)).toEqual([400, 200, 100]);
+  });
+});
+
+describe('book-scoped repositories', () => {
+  it('forBook returns live records of that book only; deleteForBook tombstones them', async () => {
+    const m1 = await repos.markers.create({
+      bookId: 'a',
+      name: 'p. 1',
+      colorSlot: 0,
+      order: 1,
+      page: 0,
+      pageOffset: 0,
+      zoom: 1,
+    });
+    await repos.markers.create({
+      bookId: 'a',
+      name: 'p. 9',
+      colorSlot: 1,
+      order: 0,
+      page: 8,
+      pageOffset: 0,
+      zoom: 1,
+    });
+    await repos.markers.create({
+      bookId: 'b',
+      name: 'other',
+      colorSlot: 0,
+      order: 0,
+      page: 0,
+      pageOffset: 0,
+      zoom: 1,
+    });
+    expect((await repos.markers.forBook('a')).map((m) => m.name)).toEqual(['p. 9', 'p. 1']); // by order
+    await repos.markers.delete(m1.id);
+    expect(await repos.markers.forBook('a')).toHaveLength(1);
+    await repos.markers.deleteForBook('a');
+    expect(await repos.markers.forBook('a')).toEqual([]);
+    expect(await repos.markers.forBook('b')).toHaveLength(1);
+    expect((await repos.markers.allIncludingDeleted()).filter((m) => m.deleted)).toHaveLength(2);
+  });
+
+  it('page ink: one record per page, revived after erase, concurrent saves never duplicate', async () => {
+    const first = await repos.pageInk.save('a', 5, new Uint8Array([1]));
+    env.advance(1);
+    const second = await repos.pageInk.save('a', 5, new Uint8Array([2]));
+    expect(second.id).toBe(first.id);
+    await repos.pageInk.delete(first.id);
+    expect(await repos.pageInk.forPage('a', 5)).toBeUndefined();
+    const revived = await repos.pageInk.save('a', 5, new Uint8Array([3]));
+    expect(revived).toMatchObject({ id: first.id, deleted: false });
+    await Promise.all([1, 2, 3, 4].map((n) => repos.pageInk.save('a', 7, new Uint8Array([n]))));
+    expect((await repos.pageInk.allIncludingDeleted()).filter((r) => r.page === 7)).toHaveLength(1);
+    await repos.pageInk.save('a', 1, new Uint8Array([9]));
+    expect(await repos.pageInk.inkedPages('a')).toEqual([1, 5, 7]);
+  });
+
+  it('equation notes: one per label, autosave updates in place', async () => {
+    const n1 = await repos.equationNotes.saveText('a', '3.6', 'rotation');
+    env.advance(500);
+    const n2 = await repos.equationNotes.saveText('a', '3.6', 'rotation matrix');
+    expect(n2).toMatchObject({ id: n1.id, text: 'rotation matrix', updatedAt: n1.updatedAt + 500 });
+    expect((await repos.equationNotes.forLabel('a', '3.6'))?.text).toBe('rotation matrix');
+    expect(await repos.equationNotes.forLabel('a', '3.7')).toBeUndefined();
+    await repos.equationNotes.delete(n1.id);
+    const n3 = await repos.equationNotes.saveText('a', '3.6', 'again');
+    expect(n3).toMatchObject({ id: n1.id, deleted: false });
+  });
+
+  it('equation overrides by label (several boxes allowed, e.g. a label on two pages)', async () => {
+    await repos.equationOverrides.create({
+      bookId: 'a',
+      label: '2.1',
+      page: 3,
+      bbox: [10, 20, 300, 60],
+    });
+    await repos.equationOverrides.create({
+      bookId: 'a',
+      label: '2.1',
+      page: 40,
+      bbox: [10, 20, 300, 60],
+    });
+    expect(await repos.equationOverrides.forLabel('a', '2.1')).toHaveLength(2);
+  });
+
+  it('equation index, return point and workspace are single per book (upsert)', async () => {
+    const idx = await repos.equationIndex.save({
+      bookId: 'a',
+      indexVersion: 1,
+      entries: [],
+      style: null,
+      indexedPages: [],
+    });
+    const idx2 = await repos.equationIndex.save({
+      bookId: 'a',
+      indexVersion: 1,
+      entries: [{ label: '1.1', page: 0, bbox: [1, 2, 3, 4], confidence: 1 }],
+      style: { side: 'right' },
+      indexedPages: [0],
+    });
+    expect(idx2.id).toBe(idx.id);
+    expect((await repos.equationIndex.getForBook('a'))?.entries).toHaveLength(1);
+
+    const rp = await repos.returnPoints.set({ bookId: 'a', page: 3, pageOffset: 0.5, zoom: 1.25 });
+    expect(
+      (await repos.returnPoints.set({ bookId: 'a', page: 9, pageOffset: 0, zoom: 1 })).id,
+    ).toBe(rp.id);
+    expect((await repos.returnPoints.getForBook('a'))?.page).toBe(9);
+
+    await repos.workspaces.save({
+      bookId: 'a',
+      layout: '2h',
+      panes: [
+        { kind: 'pdf', position: { page: 1, pageOffset: 0, zoom: 1 } },
+        { kind: 'pdf', position: { page: 50, pageOffset: 0.3, zoom: 1.5 } },
+      ],
+      focusedPane: 1,
+      openEquationWindows: [{ label: '3.6', x: 10, y: 10, width: 400, height: 200, z: 1 }],
+    });
+    expect((await repos.workspaces.getForBook('a'))?.panes[1]?.position.page).toBe(50);
+  });
+});
+
+describe('SettingsRepository', () => {
+  it('stores one record per level and upserts it', async () => {
+    expect(await repos.settings.getLevel('global')).toBeUndefined();
+    const g = await repos.settings.saveLevel('global', '', { theme: { preset: 'night' } });
+    await repos.settings.saveLevel('book', 'b1', { page: { gap: 0 } });
+    const g2 = await repos.settings.saveLevel('global', '', { theme: { preset: 'sepia' } });
+    expect(g2.id).toBe(g.id);
+    expect(await repos.settings.getLevel('global')).toEqual({ theme: { preset: 'sepia' } });
+    expect(await repos.settings.getLevel('book', 'b1')).toEqual({ page: { gap: 0 } });
+    expect(await repos.settings.getLevel('book', 'b2')).toBeUndefined();
+  });
+});
+
+describe('data survives reopening the database', () => {
+  it('a new connection sees committed writes', async () => {
+    const book = await repos.books.create(bookData());
+    await repos.pageInk.save(book.id, 0, new Uint8Array([7]));
+    db.close();
+    const reopened = new ReaderDB(db.name);
+    const r2 = createRepositories(reopened, env);
+    expect(await r2.books.get(book.id)).toEqual(book);
+    expect([...(await r2.pageInk.forPage(book.id, 0))!.strokes]).toEqual([7]);
+    reopened.close();
+  });
+});

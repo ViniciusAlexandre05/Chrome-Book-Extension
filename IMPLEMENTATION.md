@@ -95,7 +95,8 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
 
 ## Phase 1.1 — Viewer
 
-- [ ] **T1.1.1 Storage layer v1** 🧪
+- [x] **T1.1.1 Storage layer v1** 🧪
+  - _Done 2026-11-18 · HASH · Book.id is a UUID (hash/fingerprint are fields); positions are page + pageOffset, not scrollY; single-row tables upsert and revive tombstones. Dexie wraps errors thrown inside transactions._
   - Spec: §7.
   - Dexie schema version 1 with all v1 tables: `books`, `equationIndex`, `equationOverrides`, `equationNotes`, `pageInk`, `markers`, `returnPoints`, `workspaces`, `settings`.
   - `Book.folderIds` exists from the start.

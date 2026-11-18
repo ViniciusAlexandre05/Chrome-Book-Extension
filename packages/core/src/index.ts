@@ -3,3 +3,4 @@ export const APP_NAME = 'Reader';
 export * from './platform';
 export * from './settings/index.ts';
 export * from './theme/index.ts';
+export * from './model/records.ts';
