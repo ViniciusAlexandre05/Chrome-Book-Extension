@@ -1,8 +1,40 @@
-import { useEffect, useState } from 'react';
-import { APP_NAME, PDF_FILE_OPTIONS, type OpenedFile, type Platform } from '@reader/core';
+import { useEffect, useLayoutEffect, useState } from 'react';
+import {
+  APP_NAME,
+  PDF_FILE_OPTIONS,
+  resolveSettings,
+  resolveTheme,
+  warmFilterIntensity,
+  type OpenedFile,
+  type Platform,
+} from '@reader/core';
 import { PlatformProvider, usePlatform } from './platform-context';
+import { applyComfortOverlays, applyTheme, applyUiSettings } from './theme/apply-theme';
+import './styles/tokens.css';
+import './styles/shell.css';
 
-export function ReaderApp({ platform }: { platform: Platform }) {
+export interface ReaderAppProps {
+  platform: Platform;
+  /**
+   * Global settings level, as stored (validated by resolveSettings). Until storage lands
+   * (T1.1.1) hosts pass it directly; the web harness reads `?theme=` for tests and the bench.
+   */
+  settings?: unknown;
+}
+
+export function ReaderApp({ platform, settings }: ReaderAppProps) {
+  // Layout effect: the theme must be on :root before the first paint, or dark themes flash light.
+  useLayoutEffect(() => {
+    const s = resolveSettings(settings);
+    const now = new Date();
+    const minutes = now.getHours() * 60 + now.getMinutes();
+    const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const root = document.documentElement;
+    applyTheme(root, resolveTheme(s.theme, { systemDark, minutesOfDay: minutes }));
+    applyUiSettings(root, s.ui);
+    applyComfortOverlays(root, warmFilterIntensity(s.theme, minutes), s.theme.extraDim);
+  }, [settings]);
+
   return (
     <PlatformProvider platform={platform}>
       <ReaderShell />
@@ -35,7 +67,7 @@ function ReaderShell() {
   }
 
   return (
-    <main>
+    <main className="reader-shell">
       <h1>{APP_NAME}</h1>
       <button type="button" onClick={() => void openFile()}>
         Open file…

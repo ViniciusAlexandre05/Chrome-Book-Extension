@@ -1,0 +1,118 @@
+/**
+ * Settings (PLAN.md §10.3). Stored as one partial record per level (global → folder → book);
+ * `resolveSettings` merges them over the defaults, the more specific level winning.
+ */
+import type { ThemePresetId } from '../theme/presets.ts';
+
+/** `HH:MM`, 24-hour, local time. */
+export type ClockTime = string;
+
+export interface TimeWindow {
+  enabled: boolean;
+  from: ClockTime;
+  to: ClockTime;
+}
+
+export interface ThemeSettings {
+  preset: ThemePresetId | 'custom';
+  /** Base colors of the custom theme; everything else derives from the nearest preset. */
+  custom: { pageBackground: string; pageText: string; uiBackground: string; accent: string };
+  /** Follow the system light/dark setting, using `lightPreset` / `darkPreset`. */
+  followSystem: boolean;
+  lightPreset: ThemePresetId;
+  darkPreset: ThemePresetId;
+  /** Use `darkPreset` inside this window (e.g. 20:00–07:00). Ignored when following the system. */
+  darkSchedule: TimeWindow;
+  /** Amber overlay, 0–0.5 (§10.1). */
+  warmFilter: { intensity: number; schedule: TimeWindow };
+  /** Extra dim overlay opacity, 0–0.8. */
+  extraDim: number;
+  /** Per-book: render pages in their own colors (no `pageColors`). */
+  originalColors: boolean;
+}
+
+export interface PageSettings {
+  layout: 'continuous' | 'horizontal' | 'single';
+  spread: 'none' | 'spread' | 'spread-cover';
+  /** Gap between pages in CSS px at 100% zoom, 0–64. */
+  gap: number;
+  trimMargins: 'off' | 'auto' | 'manual';
+  zoom: 'fit-width' | 'fit-page' | 'remembered';
+  /** Page image adjustments, applied in the render pass. 1 = unchanged. */
+  brightness: number;
+  contrast: number;
+  gamma: number;
+}
+
+export interface EquationSettings {
+  /** Hover preview delay, 0–2000 ms (§13.2 default 300). */
+  hoverDelayMs: number;
+  display: 'popup' | 'side-panel';
+  /** Default window size in CSS px. */
+  windowWidth: number;
+  windowHeight: number;
+  /** Pinned windows kept open before the oldest closes, 1–12. */
+  maxPinnedWindows: number;
+}
+
+export interface InkPreset {
+  /** Palette slot 0–3, resolved through the theme. */
+  slot: number;
+  /** Width in PDF points. */
+  width: number;
+}
+
+export interface InkSettings {
+  penPresets: InkPreset[];
+  highlighterPresets: InkPreset[];
+  /** Exponent applied to pressure: < 1 softer, > 1 firmer, 0.3–3. */
+  pressureCurve: number;
+  toolbarSide: 'left' | 'right';
+  /** PC: key that toggles the mouse between scroll/select and drawing. */
+  drawToggleKey: string;
+}
+
+export interface MarkerSettings {
+  bar: 'always' | 'auto-hide';
+}
+
+export interface UiSettings {
+  /** UI font scale, 0.9–1.5. */
+  scale: number;
+  density: 'comfortable' | 'compact';
+  focusMode: boolean;
+  /** Toolbars hide after this much idle time in focus mode, 500–10000 ms. */
+  focusModeDelayMs: number;
+  reduceMotion: 'system' | 'on' | 'off';
+  /** Optional 20-20-20 nudge, off by default (§10.1). */
+  breakReminder: boolean;
+}
+
+export type GestureAction = 'none' | 'undo' | 'redo' | 'return' | 'toggle-focus-mode';
+
+export interface InputSettings {
+  /** Remapped shortcuts: command id → key combo. Unlisted commands keep their default. */
+  shortcuts: Record<string, string>;
+  gestures: { twoFingerTap: GestureAction; threeFingerTap: GestureAction };
+}
+
+export interface Settings {
+  theme: ThemeSettings;
+  page: PageSettings;
+  equations: EquationSettings;
+  ink: InkSettings;
+  markers: MarkerSettings;
+  ui: UiSettings;
+  input: InputSettings;
+}
+
+/** What a level stores: any subset of the settings, at any depth. */
+export type SettingsPatch = DeepPartial<Settings>;
+
+export type DeepPartial<T> = T extends readonly unknown[]
+  ? T
+  : T extends object
+    ? { [K in keyof T]?: DeepPartial<T[K]> }
+    : T;
+
+export type SettingsScope = 'global' | 'folder' | 'book';

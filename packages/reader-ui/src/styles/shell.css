@@ -1,0 +1,30 @@
+/* Temporary shell (until the viewer, T1.1.x). Colors come only from tokens.css variables. */
+.reader-shell {
+  padding: var(--space-6);
+}
+
+.reader-shell h1 {
+  margin: 0 0 var(--space-4);
+  font-size: var(--font-size-xl);
+  font-weight: 600;
+}
+
+.reader-shell button {
+  height: var(--control-height);
+  padding: 0 var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+  transition: opacity var(--duration-fast) var(--easing);
+}
+
+.reader-shell button:hover {
+  opacity: 0.85;
+}
+
+.reader-shell [role='status'] {
+  color: var(--color-text-muted);
+}

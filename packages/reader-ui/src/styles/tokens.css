@@ -1,0 +1,119 @@
+/*
+ * Design tokens (PLAN.md §10.1, §10.3). The ONLY place in reader-ui where colors are written out;
+ * everything else uses var(--…). `pnpm lint` enforces this (scripts/check-color-tokens.ts).
+ *
+ * Colors below are the Paper preset, so the first paint is right before any script runs. Themes
+ * switch by overriding the --color-* variables on :root (applyTheme), from @reader/core's presets.
+ * scripts/tokens.test.ts checks these values match core's Paper preset.
+ */
+:root {
+  /* ---- Color (theme-controlled) ---- */
+  --color-page-bg: #faf8f3;
+  --color-page-fg: #1f1f1f;
+  --color-ui-bg: #efece4;
+  --color-surface: #f7f5ef;
+  --color-text: #2a2926;
+  --color-text-muted: #625e56;
+  --color-border: #d9d4c7;
+  --color-accent: #3e6c8c;
+  --color-on-accent: #faf8f3;
+  --color-focus: #3e6c8c;
+  --color-ink-1: #1f1f1f;
+  --color-ink-2: #b23a3a;
+  --color-ink-3: #2f5f9e;
+  --color-ink-4: #2e7d4f;
+  --color-highlight-1: #f2d55c;
+  --color-highlight-2: #a6dcb0;
+  --color-highlight-3: #9fcdf2;
+  --color-highlight-4: #f2b0c2;
+  --color-marker-1: #b5473f;
+  --color-marker-2: #b86a1f;
+  --color-marker-3: #8f7414;
+  --color-marker-4: #3f8550;
+  --color-marker-5: #3a6f9e;
+  --color-marker-6: #7d52a3;
+  --highlight-blend: multiply;
+  color-scheme: light;
+
+  /* Comfort overlays (§10.1): amber warm filter and extra dim; intensities set at runtime. */
+  --color-warm-filter: #ff9d3a;
+  --color-dim: #000000;
+  --warm-filter-opacity: 0;
+  --dim-opacity: 0;
+
+  /* ---- Scale (UI scale setting, 0.9–1.5) ---- */
+  --ui-scale: 1;
+
+  /* ---- Typography ---- */
+  --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --font-size-xs: calc(11px * var(--ui-scale));
+  --font-size-sm: calc(12px * var(--ui-scale));
+  --font-size-md: calc(14px * var(--ui-scale));
+  --font-size-lg: calc(16px * var(--ui-scale));
+  --font-size-xl: calc(20px * var(--ui-scale));
+  --line-height: 1.45;
+
+  /* ---- Spacing (density "comfortable"; [data-density='compact'] tightens it) ---- */
+  --space-1: calc(2px * var(--ui-scale));
+  --space-2: calc(4px * var(--ui-scale));
+  --space-3: calc(8px * var(--ui-scale));
+  --space-4: calc(12px * var(--ui-scale));
+  --space-5: calc(16px * var(--ui-scale));
+  --space-6: calc(24px * var(--ui-scale));
+  --control-height: calc(32px * var(--ui-scale));
+
+  /* ---- Shape ---- */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --border-width: 1px;
+  --focus-ring: 0 0 0 2px var(--color-focus);
+  --shadow-window: 0 4px 16px color-mix(in srgb, var(--color-text) 18%, transparent);
+
+  /* ---- Motion (≤ 150 ms, transform/opacity only; §10.1) ---- */
+  --duration-fast: 80ms;
+  --duration-normal: 150ms;
+  --easing: cubic-bezier(0.2, 0, 0, 1);
+
+  /* ---- Layers ---- */
+  --z-page-overlay: 10;
+  --z-toolbar: 100;
+  --z-window: 200;
+  --z-palette: 300;
+  --z-toast: 400;
+}
+
+:root[data-density='compact'] {
+  --space-3: calc(6px * var(--ui-scale));
+  --space-4: calc(8px * var(--ui-scale));
+  --space-5: calc(12px * var(--ui-scale));
+  --control-height: calc(26px * var(--ui-scale));
+}
+
+/* Reduce motion: the OS setting, unless the app setting overrides it (data-reduce-motion). */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-reduce-motion='off']) {
+    --duration-fast: 0ms;
+    --duration-normal: 0ms;
+  }
+}
+:root[data-reduce-motion='on'] {
+  --duration-fast: 0ms;
+  --duration-normal: 0ms;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--color-ui-bg);
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height);
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}

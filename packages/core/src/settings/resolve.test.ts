@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_SETTINGS } from './defaults.ts';
+import { resolveSettings } from './resolve.ts';
+import type { SettingsPatch } from './types.ts';
+
+describe('resolveSettings', () => {
+  it('returns the defaults when no level is set', () => {
+    expect(resolveSettings()).toEqual(DEFAULT_SETTINGS);
+    expect(resolveSettings({}, {}, {})).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('never mutates or aliases the defaults', () => {
+    const before: unknown = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+    const s = resolveSettings({ input: { shortcuts: { 'go-to-page': 'g' } } });
+    s.page.gap = 99;
+    expect(DEFAULT_SETTINGS).toEqual(before);
+    expect(resolveSettings().input.shortcuts).toEqual({});
+  });
+
+  it('lets the more specific level win: global < folder < book', () => {
+    const global: SettingsPatch = { theme: { preset: 'sepia' }, ui: { scale: 1.2 } };
+    const folder: SettingsPatch = { theme: { preset: 'dusk' } };
+    const book: SettingsPatch = { theme: { preset: 'night', originalColors: true } };
+    const s = resolveSettings(global, folder, book);
+    expect(s.theme.preset).toBe('night');
+    expect(s.theme.originalColors).toBe(true);
+    expect(s.ui.scale).toBe(1.2); // only global set it
+  });
+
+  it('deep-merges: a nested override keeps its siblings', () => {
+    const s = resolveSettings({ theme: { warmFilter: { intensity: 0.3 } } });
+    expect(s.theme.warmFilter).toEqual({
+      intensity: 0.3,
+      schedule: DEFAULT_SETTINGS.theme.warmFilter.schedule,
+    });
+    expect(s.theme.darkSchedule).toEqual(DEFAULT_SETTINGS.theme.darkSchedule);
+  });
+
+  it('skips a missing middle level (no folders in v1)', () => {
+    const s = resolveSettings({ page: { gap: 20 } }, undefined, { page: { zoom: 'fit-page' } });
+    expect(s.page.gap).toBe(20);
+    expect(s.page.zoom).toBe('fit-page');
+  });
+
+  it('merges shortcut maps per key across levels', () => {
+    const s = resolveSettings(
+      { input: { shortcuts: { 'go-to-page': 'g', 'drop-marker': 'Alt+M' } } },
+      undefined,
+      { input: { shortcuts: { 'drop-marker': 'Alt+K' } } },
+    );
+    expect(s.input.shortcuts).toEqual({ 'go-to-page': 'g', 'drop-marker': 'Alt+K' });
+  });
+
+  it('replaces arrays as a whole instead of merging elements', () => {
+    const s = resolveSettings({ ink: { penPresets: [{ slot: 3, width: 0.5 }] } });
+    expect(s.ink.penPresets).toEqual([{ slot: 3, width: 0.5 }]);
+  });
+
+  describe('untrusted levels (storage, imported bundles)', () => {
+    it('ignores values of the wrong type, keeping the lower level', () => {
+      const s = resolveSettings({ page: { gap: 20 } }, undefined, {
+        page: { gap: '30' },
+        theme: 'night',
+        ui: { focusMode: 'yes' },
+      });
+      expect(s.page.gap).toBe(20);
+      expect(s.theme).toEqual(DEFAULT_SETTINGS.theme);
+      expect(s.ui.focusMode).toBe(false);
+    });
+
+    it('ignores unknown keys, e.g. from a newer version', () => {
+      const s = resolveSettings({ futureArea: { x: 1 }, page: { futureKnob: 2 } }) as unknown;
+      expect(s).toEqual(DEFAULT_SETTINGS);
+    });
+
+    it('rejects values outside an enum', () => {
+      expect(resolveSettings({ theme: { preset: 'neon' } }).theme.preset).toBe('paper');
+      expect(resolveSettings({ theme: { darkPreset: 'custom' } }).theme.darkPreset).toBe('night');
+      expect(resolveSettings({ theme: { preset: 'custom' } }).theme.preset).toBe('custom');
+    });
+
+    it('clamps numbers to their range and rounds integer fields', () => {
+      const s = resolveSettings({
+        ui: { scale: 3 },
+        theme: { warmFilter: { intensity: -1 }, extraDim: 0.95 },
+        equations: { maxPinnedWindows: 4.6, hoverDelayMs: 99999 },
+      });
+      expect(s.ui.scale).toBe(1.5);
+      expect(s.theme.warmFilter.intensity).toBe(0);
+      expect(s.theme.extraDim).toBe(0.8);
+      expect(s.equations.maxPinnedWindows).toBe(5);
+      expect(s.equations.hoverDelayMs).toBe(2000);
+    });
+
+    it('rejects NaN and infinities', () => {
+      const s = resolveSettings({ ui: { scale: Number.NaN }, page: { gap: Infinity } });
+      expect(s.ui.scale).toBe(1);
+      expect(s.page.gap).toBe(12);
+    });
+
+    it('validates colors and normalizes them to lowercase', () => {
+      const s = resolveSettings({ theme: { custom: { accent: '#AABBCC', pageText: 'red' } } });
+      expect(s.theme.custom.accent).toBe('#aabbcc');
+      expect(s.theme.custom.pageText).toBe(DEFAULT_SETTINGS.theme.custom.pageText);
+    });
+
+    it('validates clock times', () => {
+      const s = resolveSettings({ theme: { darkSchedule: { from: '24:00', to: '06:30' } } });
+      expect(s.theme.darkSchedule.from).toBe('20:00');
+      expect(s.theme.darkSchedule.to).toBe('06:30');
+    });
+
+    it('rejects malformed ink presets as a whole', () => {
+      for (const bad of [
+        [],
+        [{ slot: 4, width: 1 }],
+        [{ slot: 0 }],
+        'pen',
+        [{ slot: 0.5, width: 1 }],
+      ]) {
+        expect(resolveSettings({ ink: { penPresets: bad } }).ink.penPresets).toEqual(
+          DEFAULT_SETTINGS.ink.penPresets,
+        );
+      }
+    });
+
+    it('drops non-string shortcut bindings', () => {
+      const s = resolveSettings({ input: { shortcuts: { a: 'x', b: 3, c: '' } } });
+      expect(s.input.shortcuts).toEqual({ a: 'x' });
+    });
+
+    it('survives garbage at the top level', () => {
+      for (const junk of [null, 42, 'x', [], true]) {
+        expect(resolveSettings(junk, junk, junk)).toEqual(DEFAULT_SETTINGS);
+      }
+    });
+  });
+});

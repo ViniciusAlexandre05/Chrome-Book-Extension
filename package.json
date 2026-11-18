@@ -11,7 +11,7 @@
     "dev:ext": "pnpm --filter @reader/chrome-ext dev",
     "build": "pnpm -r --if-present build",
     "test": "vitest run",
-    "lint": "eslint .",
+    "lint": "eslint . && node scripts/check-color-tokens.ts",
     "typecheck": "tsc -p tsconfig.json && pnpm -r --if-present typecheck",
     "format": "prettier --write .",
     "bench": "node bench/run.ts",

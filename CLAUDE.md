@@ -24,7 +24,7 @@ pnpm install          # install
 pnpm dev              # web-harness dev server (fastest loop for reader-ui work)
 pnpm dev:ext          # build the extension in watch mode → load apps/chrome-ext/dist unpacked
 pnpm test             # Vitest, all packages
-pnpm lint             # ESLint (includes import-boundary rules) + color-token check
+pnpm lint             # ESLint (includes import-boundary rules) + color-token check (scripts/check-color-tokens.ts)
 pnpm typecheck        # tsc --noEmit across the workspace
 pnpm e2e              # Playwright (web-harness + unpacked extension)
 pnpm bench            # build web-harness, run bench/scenarios vs bench/budgets.json (non-zero exit on miss)
