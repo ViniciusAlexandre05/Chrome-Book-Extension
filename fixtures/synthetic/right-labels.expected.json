@@ -1,6 +1,6 @@
 {
   "fixture": "right-labels",
-  "generatorVersion": 1,
+  "generatorVersion": 2,
   "coordinateSystem": "pdf-points-top-left",
   "pageCount": 5,
   "pageSize": {
@@ -336,5 +336,6 @@
       "type": "page-number",
       "box": [249.75, 677.85, 254.25, 685.95]
     }
-  ]
+  ],
+  "outline": []
 }

@@ -1,6 +1,6 @@
 {
   "fixture": "long-book",
-  "generatorVersion": 1,
+  "generatorVersion": 2,
   "coordinateSystem": "pdf-points-top-left",
   "pageCount": 1000,
   "pageSize": {
@@ -49762,6 +49762,458 @@
       "text": "1000",
       "type": "page-number",
       "box": [243, 677.85, 261, 685.95]
+    }
+  ],
+  "outline": [
+    {
+      "title": "Chapter 1",
+      "level": 0,
+      "page": 0,
+      "top": 72
+    },
+    {
+      "title": "Section 1.1",
+      "level": 1,
+      "page": 10,
+      "top": 72
+    },
+    {
+      "title": "Section 1.2",
+      "level": 1,
+      "page": 25,
+      "top": 72
+    },
+    {
+      "title": "Chapter 2",
+      "level": 0,
+      "page": 40,
+      "top": 72
+    },
+    {
+      "title": "Section 2.1",
+      "level": 1,
+      "page": 50,
+      "top": 72
+    },
+    {
+      "title": "Section 2.2",
+      "level": 1,
+      "page": 65,
+      "top": 72
+    },
+    {
+      "title": "Chapter 3",
+      "level": 0,
+      "page": 80,
+      "top": 72
+    },
+    {
+      "title": "Section 3.1",
+      "level": 1,
+      "page": 90,
+      "top": 72
+    },
+    {
+      "title": "Section 3.2",
+      "level": 1,
+      "page": 105,
+      "top": 72
+    },
+    {
+      "title": "Chapter 4",
+      "level": 0,
+      "page": 120,
+      "top": 72
+    },
+    {
+      "title": "Section 4.1",
+      "level": 1,
+      "page": 130,
+      "top": 72
+    },
+    {
+      "title": "Section 4.2",
+      "level": 1,
+      "page": 145,
+      "top": 72
+    },
+    {
+      "title": "Chapter 5",
+      "level": 0,
+      "page": 160,
+      "top": 72
+    },
+    {
+      "title": "Section 5.1",
+      "level": 1,
+      "page": 170,
+      "top": 72
+    },
+    {
+      "title": "Section 5.2",
+      "level": 1,
+      "page": 185,
+      "top": 72
+    },
+    {
+      "title": "Chapter 6",
+      "level": 0,
+      "page": 200,
+      "top": 72
+    },
+    {
+      "title": "Section 6.1",
+      "level": 1,
+      "page": 210,
+      "top": 72
+    },
+    {
+      "title": "Section 6.2",
+      "level": 1,
+      "page": 225,
+      "top": 72
+    },
+    {
+      "title": "Chapter 7",
+      "level": 0,
+      "page": 240,
+      "top": 72
+    },
+    {
+      "title": "Section 7.1",
+      "level": 1,
+      "page": 250,
+      "top": 72
+    },
+    {
+      "title": "Section 7.2",
+      "level": 1,
+      "page": 265,
+      "top": 72
+    },
+    {
+      "title": "Chapter 8",
+      "level": 0,
+      "page": 280,
+      "top": 72
+    },
+    {
+      "title": "Section 8.1",
+      "level": 1,
+      "page": 290,
+      "top": 72
+    },
+    {
+      "title": "Section 8.2",
+      "level": 1,
+      "page": 305,
+      "top": 72
+    },
+    {
+      "title": "Chapter 9",
+      "level": 0,
+      "page": 320,
+      "top": 72
+    },
+    {
+      "title": "Section 9.1",
+      "level": 1,
+      "page": 330,
+      "top": 72
+    },
+    {
+      "title": "Section 9.2",
+      "level": 1,
+      "page": 345,
+      "top": 72
+    },
+    {
+      "title": "Chapter 10",
+      "level": 0,
+      "page": 360,
+      "top": 72
+    },
+    {
+      "title": "Section 10.1",
+      "level": 1,
+      "page": 370,
+      "top": 72
+    },
+    {
+      "title": "Section 10.2",
+      "level": 1,
+      "page": 385,
+      "top": 72
+    },
+    {
+      "title": "Chapter 11",
+      "level": 0,
+      "page": 400,
+      "top": 72
+    },
+    {
+      "title": "Section 11.1",
+      "level": 1,
+      "page": 410,
+      "top": 72
+    },
+    {
+      "title": "Section 11.2",
+      "level": 1,
+      "page": 425,
+      "top": 72
+    },
+    {
+      "title": "Chapter 12",
+      "level": 0,
+      "page": 440,
+      "top": 72
+    },
+    {
+      "title": "Section 12.1",
+      "level": 1,
+      "page": 450,
+      "top": 72
+    },
+    {
+      "title": "Section 12.2",
+      "level": 1,
+      "page": 465,
+      "top": 72
+    },
+    {
+      "title": "Chapter 13",
+      "level": 0,
+      "page": 480,
+      "top": 72
+    },
+    {
+      "title": "Section 13.1",
+      "level": 1,
+      "page": 490,
+      "top": 72
+    },
+    {
+      "title": "Section 13.2",
+      "level": 1,
+      "page": 505,
+      "top": 72
+    },
+    {
+      "title": "Chapter 14",
+      "level": 0,
+      "page": 520,
+      "top": 72
+    },
+    {
+      "title": "Section 14.1",
+      "level": 1,
+      "page": 530,
+      "top": 72
+    },
+    {
+      "title": "Section 14.2",
+      "level": 1,
+      "page": 545,
+      "top": 72
+    },
+    {
+      "title": "Chapter 15",
+      "level": 0,
+      "page": 560,
+      "top": 72
+    },
+    {
+      "title": "Section 15.1",
+      "level": 1,
+      "page": 570,
+      "top": 72
+    },
+    {
+      "title": "Section 15.2",
+      "level": 1,
+      "page": 585,
+      "top": 72
+    },
+    {
+      "title": "Chapter 16",
+      "level": 0,
+      "page": 600,
+      "top": 72
+    },
+    {
+      "title": "Section 16.1",
+      "level": 1,
+      "page": 610,
+      "top": 72
+    },
+    {
+      "title": "Section 16.2",
+      "level": 1,
+      "page": 625,
+      "top": 72
+    },
+    {
+      "title": "Chapter 17",
+      "level": 0,
+      "page": 640,
+      "top": 72
+    },
+    {
+      "title": "Section 17.1",
+      "level": 1,
+      "page": 650,
+      "top": 72
+    },
+    {
+      "title": "Section 17.2",
+      "level": 1,
+      "page": 665,
+      "top": 72
+    },
+    {
+      "title": "Chapter 18",
+      "level": 0,
+      "page": 680,
+      "top": 72
+    },
+    {
+      "title": "Section 18.1",
+      "level": 1,
+      "page": 690,
+      "top": 72
+    },
+    {
+      "title": "Section 18.2",
+      "level": 1,
+      "page": 705,
+      "top": 72
+    },
+    {
+      "title": "Chapter 19",
+      "level": 0,
+      "page": 720,
+      "top": 72
+    },
+    {
+      "title": "Section 19.1",
+      "level": 1,
+      "page": 730,
+      "top": 72
+    },
+    {
+      "title": "Section 19.2",
+      "level": 1,
+      "page": 745,
+      "top": 72
+    },
+    {
+      "title": "Chapter 20",
+      "level": 0,
+      "page": 760,
+      "top": 72
+    },
+    {
+      "title": "Section 20.1",
+      "level": 1,
+      "page": 770,
+      "top": 72
+    },
+    {
+      "title": "Section 20.2",
+      "level": 1,
+      "page": 785,
+      "top": 72
+    },
+    {
+      "title": "Chapter 21",
+      "level": 0,
+      "page": 800,
+      "top": 72
+    },
+    {
+      "title": "Section 21.1",
+      "level": 1,
+      "page": 810,
+      "top": 72
+    },
+    {
+      "title": "Section 21.2",
+      "level": 1,
+      "page": 825,
+      "top": 72
+    },
+    {
+      "title": "Chapter 22",
+      "level": 0,
+      "page": 840,
+      "top": 72
+    },
+    {
+      "title": "Section 22.1",
+      "level": 1,
+      "page": 850,
+      "top": 72
+    },
+    {
+      "title": "Section 22.2",
+      "level": 1,
+      "page": 865,
+      "top": 72
+    },
+    {
+      "title": "Chapter 23",
+      "level": 0,
+      "page": 880,
+      "top": 72
+    },
+    {
+      "title": "Section 23.1",
+      "level": 1,
+      "page": 890,
+      "top": 72
+    },
+    {
+      "title": "Section 23.2",
+      "level": 1,
+      "page": 905,
+      "top": 72
+    },
+    {
+      "title": "Chapter 24",
+      "level": 0,
+      "page": 920,
+      "top": 72
+    },
+    {
+      "title": "Section 24.1",
+      "level": 1,
+      "page": 930,
+      "top": 72
+    },
+    {
+      "title": "Section 24.2",
+      "level": 1,
+      "page": 945,
+      "top": 72
+    },
+    {
+      "title": "Chapter 25",
+      "level": 0,
+      "page": 960,
+      "top": 72
+    },
+    {
+      "title": "Section 25.1",
+      "level": 1,
+      "page": 970,
+      "top": 72
+    },
+    {
+      "title": "Section 25.2",
+      "level": 1,
+      "page": 985,
+      "top": 72
     }
   ]
 }

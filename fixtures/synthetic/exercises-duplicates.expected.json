@@ -1,6 +1,6 @@
 {
   "fixture": "exercises-duplicates",
-  "generatorVersion": 1,
+  "generatorVersion": 2,
   "coordinateSystem": "pdf-points-top-left",
   "pageCount": 3,
   "pageSize": {
@@ -189,5 +189,6 @@
       "type": "heading-number",
       "box": [72, 84.44, 89.5, 97.04]
     }
-  ]
+  ],
+  "outline": []
 }

@@ -185,3 +185,44 @@ describe('ground truth matches PDF.js text extraction', () => {
     it(c.name, () => checkAgainstPdfJs(c.name, filter), 30_000);
   }
 });
+
+describe('outline matches what PDF.js reads', () => {
+  it('long-book: titles, nesting, destination pages and tops', async () => {
+    const { pdf, expected } = get('long-book');
+    expect(expected.outline.length).toBeGreaterThan(50);
+    const task = getDocument({ data: pdf.slice(), verbosity: 0 });
+    const doc = await task.promise;
+    try {
+      type Item = { title: string; dest: unknown; items: Item[] };
+      const flat: { title: string; level: number; dest: unknown }[] = [];
+      const walk = (items: Item[], level: number) => {
+        for (const it of items) {
+          flat.push({ title: it.title, level, dest: it.dest });
+          walk(it.items, level + 1);
+        }
+      };
+      walk(((await doc.getOutline()) ?? []) as Item[], 0);
+      expect(flat.map((f) => [f.title, f.level])).toEqual(
+        expected.outline.map((o) => [o.title, o.level]),
+      );
+      // Spot-check destinations: page index and /XYZ top (PDF y-up → top-left).
+      for (const i of [0, 1, 2, flat.length - 1]) {
+        const dest = flat[i]!.dest as [
+          { num: number; gen: number },
+          { name: string },
+          null,
+          number,
+        ];
+        expect(dest[1].name).toBe('XYZ');
+        expect(await doc.getPageIndex(dest[0])).toBe(expected.outline[i]!.page);
+        expect(expected.pageSize.height - dest[3]).toBeCloseTo(expected.outline[i]!.top, 3);
+      }
+    } finally {
+      await task.destroy();
+    }
+  }, 60_000);
+
+  it('books without an outline have none', () => {
+    expect(get('right-labels').expected.outline).toEqual([]);
+  });
+});

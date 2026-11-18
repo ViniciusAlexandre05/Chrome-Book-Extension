@@ -6,6 +6,8 @@ import { RenderScheduler } from '../render/render-scheduler';
 import { SHORTCUTS, isTypingTarget, matchesShortcut } from '../shortcuts';
 import { pageColorsFilter } from '../theme/page-colors-filter';
 import { PageScroller } from '../viewer/page-scroller';
+import { resolveDestination, type OutlineNode } from '../pdf/outline';
+import { BookSidebar } from './BookSidebar';
 import type { BookSession } from './open-book';
 import { PageNumberBox, type PageNumberBoxHandle } from './PageNumberBox';
 import { PositionJournal, browserJournalStore } from './position-journal';
@@ -46,6 +48,7 @@ export function BookView({
   const pageBox = useRef<PageNumberBoxHandle>(null);
   const zoomBox = useRef<ZoomControlsHandle>(null);
   const [error, setError] = useState<string | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   // The filter at creation time; later theme changes go through setFilter (no re-creation).
   const filter = pageColorsFilter(themePageRecolor(theme, originalColors));
   const initialFilter = useRef(filter);
@@ -149,6 +152,20 @@ export function BookView({
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  function goToOutline(node: OutlineNode) {
+    resolveDestination(session.doc, node.dest).then(
+      (pos) => {
+        if (pos) scrollerRef.current?.scrollToPosition(pos);
+        else setError('That entry doesn’t point to a page.');
+        pagesRef.current?.focus({ preventScroll: true });
+      },
+      (err: unknown) => {
+        if (import.meta.env.DEV) console.error(err);
+        setError('That entry doesn’t point to a page.');
+      },
+    );
+  }
+
   function zoomStep(dir: 1 | -1) {
     const s = scrollerRef.current;
     if (s) s.setZoomMode({ kind: 'custom', zoom: stepZoom(s.zoom(), dir) });
@@ -157,6 +174,15 @@ export function BookView({
   return (
     <main className="book-view" aria-label={session.book.title}>
       <header className="book-view__bar">
+        <button
+          type="button"
+          className="book-view__toggle"
+          aria-pressed={sidebarOpen}
+          aria-controls="book-sidebar"
+          onClick={() => setSidebarOpen(!sidebarOpen)}
+        >
+          Contents
+        </button>
         <h1>{session.book.title}</h1>
         <PageNumberBox
           ref={pageBox}
@@ -171,12 +197,19 @@ export function BookView({
         />
         {error && <span role="status">{error}</span>}
       </header>
-      <div
-        ref={pagesRef}
-        className="book-view__pages page-scroller"
-        tabIndex={0}
-        aria-label="Pages"
-      />
+      <div className="book-view__body">
+        {sidebarOpen && (
+          <div id="book-sidebar" className="book-view__sidebar">
+            <BookSidebar doc={session.doc} onSelect={goToOutline} />
+          </div>
+        )}
+        <div
+          ref={pagesRef}
+          className="book-view__pages page-scroller"
+          tabIndex={0}
+          aria-label="Pages"
+        />
+      </div>
     </main>
   );
 }

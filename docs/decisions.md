@@ -138,3 +138,9 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **During a zoom gesture pages show stretched bitmaps** (the cheap stage) and render sharp 120 ms after it settles, like fast scrolling. Relayout is a typed-array pass (well under 1 ms for 1,000 pages), so per-frame zooming stays within budget.
 - **Tiles, simplified to one detail render per visible page:** when a page's full render is capped below its ideal resolution (16 MP cap), the visible part plus a 96 px margin is rendered at the ideal resolution as a clipped render (`RenderClip`, PDF.js `transform` offset) and drawn as an overlay canvas. Clips snap to a 256 px grid so small pans reuse the cached render. A tile grid is unnecessary: the overlay never exceeds the viewport's size, which is far below 16 MP.
 - **Shortcuts** `Ctrl+=`/`Ctrl++` (zoom in), `Ctrl+-` (zoom out), `Ctrl+0` (fit width) are listed in `shortcuts.ts`.
+
+## 2026-11-18 · T1.1.5c · Outline sidebar
+- **Fixtures gained outlines** (generator version 2): `BookWriter.outlineEntry()` writes a real `/Outlines` tree with `/XYZ` destinations via pdf-lib's low-level API; the ground truth has an `outline` list, checked against PDF.js (`getOutline`, `getPageIndex`). long-book has 25 chapters with 2 sections each (sections collapsed, `Count` negative). Only long-book's bytes changed.
+- **Destinations → positions in core** (`layout/destination.ts`): XYZ/FitH/FitBH/FitR use their top coordinate relative to the page's view box (so cropped pages work), with 8 pt of room above; whole-page fits and bad coordinates go to the page top.
+- **Lazy everywhere:** the outline loads when the sidebar first opens, entries resolve their page only when clicked, and sub-levels render only when expanded, so big outlines cost nothing at open.
+- **Sidebar shell** follows §13.2; only the Contents tab exists until Equations/Notes/Markers land. Outline jumps will count as jumps for Return once jump history exists (T1.4.2).

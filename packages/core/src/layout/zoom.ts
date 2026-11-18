@@ -77,7 +77,11 @@ export interface ViewRect {
  * grown by `margin` and clamped to the page; null if none of it is visible. Used for the
  * high-zoom detail render, which covers only what can be seen.
  */
-export function visiblePageRect(page: ViewRect, viewport: ViewRect, margin: number): ViewRect | null {
+export function visiblePageRect(
+  page: ViewRect,
+  viewport: ViewRect,
+  margin: number,
+): ViewRect | null {
   const x0 = Math.max(page.x, viewport.x - margin);
   const y0 = Math.max(page.y, viewport.y - margin);
   const x1 = Math.min(page.x + page.width, viewport.x + viewport.width + margin);

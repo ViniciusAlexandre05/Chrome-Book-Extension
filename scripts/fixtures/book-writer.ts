@@ -1,16 +1,26 @@
-import { PDFDocument, StandardFonts, type PDFFont, type PDFPage } from 'pdf-lib';
+import {
+  PDFDocument,
+  PDFHexString,
+  PDFName,
+  StandardFonts,
+  type PDFFont,
+  type PDFPage,
+  type PDFRef,
+} from 'pdf-lib';
 import type {
   Box,
   DistractorType,
   ExpectedDistractor,
   ExpectedEquation,
   ExpectedFixture,
+  ExpectedOutlineItem,
   ExpectedReference,
   ReferenceForm,
   Section,
 } from './types.ts';
 
-export const GENERATOR_VERSION = 1;
+// 2: PDF outlines (bookmarks) with /XYZ destinations, and `outline` in the ground truth.
+export const GENERATOR_VERSION = 2;
 
 export interface Geometry {
   width: number;
@@ -111,6 +121,7 @@ export class BookWriter {
   private readonly equations: ExpectedEquation[] = [];
   private readonly references: ExpectedReference[] = [];
   private readonly distractors: ExpectedDistractor[] = [];
+  private readonly outline: ExpectedOutlineItem[] = [];
 
   private constructor(
     name: string,
@@ -219,6 +230,13 @@ export class BookWriter {
   }
 
   // ---------- prose ----------
+
+  /** Adds an outline (bookmark) entry pointing at the current position on the current page. */
+  outlineEntry(title: string, level: number, top = this.cursor): void {
+    const prev = this.outline.at(-1);
+    if (level > (prev ? prev.level + 1 : 0)) throw new Error(`outline level jumps to ${level}`);
+    this.outline.push({ title, level, page: this.pageIndex, top });
+  }
 
   heading(text: string, numberPrefix?: string): void {
     this.need(HEADING_SIZE + LEADING * 3);
@@ -442,7 +460,63 @@ export class BookWriter {
 
   // ---------- output ----------
 
+  /** Writes `/Outlines`: a tree of items with Title, Parent, Prev/Next, First/Last, Count, Dest. */
+  private writeOutline(): void {
+    if (this.outline.length === 0) return;
+    const ctx = this.doc.context;
+    const pages = this.doc.getPages();
+    interface Node {
+      item: ExpectedOutlineItem;
+      ref: PDFRef;
+      children: Node[];
+    }
+    const rootRef = ctx.nextRef();
+    const top: Node[] = [];
+    const stack: Node[] = [];
+    for (const item of this.outline) {
+      const node: Node = { item, ref: ctx.nextRef(), children: [] };
+      while (stack.length > item.level) stack.pop();
+      (stack.at(-1)?.children ?? top).push(node);
+      stack.push(node);
+    }
+    const write = (nodes: Node[], parent: PDFRef) => {
+      nodes.forEach((n, i) => {
+        const page = pages[n.item.page];
+        if (!page) throw new Error(`outline entry on missing page ${n.item.page}`);
+        const entries: Record<string, unknown> = {
+          Title: PDFHexString.fromText(n.item.title),
+          Parent: parent,
+          // [page /XYZ left top zoom]: PDF y grows upwards, ground truth is top-left.
+          Dest: [page.ref, 'XYZ', null, this.geometry.height - n.item.top, null],
+        };
+        const prev = nodes[i - 1];
+        const next = nodes[i + 1];
+        if (prev) entries.Prev = prev.ref;
+        if (next) entries.Next = next.ref;
+        const first = n.children[0];
+        const last = n.children.at(-1);
+        if (first && last) {
+          entries.First = first.ref;
+          entries.Last = last.ref;
+          entries.Count = -n.children.length; // negative: shown collapsed
+        }
+        ctx.assign(n.ref, ctx.obj(entries as never));
+        write(n.children, n.ref);
+      });
+    };
+    write(top, rootRef);
+    const first = top[0];
+    const last = top.at(-1);
+    if (!first || !last) return;
+    ctx.assign(
+      rootRef,
+      ctx.obj({ Type: 'Outlines', First: first.ref, Last: last.ref, Count: top.length }),
+    );
+    this.doc.catalog.set(PDFName.of('Outlines'), rootRef);
+  }
+
   async save(): Promise<{ pdf: Uint8Array; expected: ExpectedFixture }> {
+    this.writeOutline();
     const pdf = await this.doc.save({ useObjectStreams: true });
     const g = this.geometry;
     return {
@@ -457,6 +531,7 @@ export class BookWriter {
         equations: this.equations,
         references: this.references,
         distractors: this.distractors,
+        outline: this.outline,
       },
     };
   }

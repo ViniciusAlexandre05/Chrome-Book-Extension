@@ -1,6 +1,6 @@
 {
   "fixture": "distractors",
-  "generatorVersion": 1,
+  "generatorVersion": 2,
   "coordinateSystem": "pdf-points-top-left",
   "pageCount": 1,
   "pageSize": {
@@ -167,5 +167,6 @@
       "type": "year",
       "box": [404.01, 478.23, 432, 487.68]
     }
-  ]
+  ],
+  "outline": []
 }

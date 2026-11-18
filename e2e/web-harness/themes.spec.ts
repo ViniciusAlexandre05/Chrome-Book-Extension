@@ -23,3 +23,26 @@ test('an unknown ?theme= falls back to Paper instead of breaking', async ({ page
   await page.goto('/?theme=neon');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'paper');
 });
+
+test('the book bar and sidebar follow every preset', async ({ page }) => {
+  const { servePdf, PDF_ORIGIN } = await import('../serve-pdf.ts');
+  await servePdf(page, 'long-book');
+  for (const id of THEME_PRESET_IDS) {
+    const t = THEME_PRESETS[id];
+    await page.goto(`/?theme=${id}&file=${encodeURIComponent(`${PDF_ORIGIN}/long-book.pdf`)}`);
+    await page.getByRole('button', { name: 'Contents' }).click();
+    await expect(page.locator('.book-view__bar')).toHaveCSS('background-color', rgb(t.ui.surface));
+    await expect(page.locator('.book-view__sidebar')).toHaveCSS(
+      'background-color',
+      rgb(t.ui.surface),
+    );
+    await expect(page.getByRole('button', { name: 'Chapter 1', exact: true })).toHaveCSS(
+      'color',
+      rgb(t.ui.text),
+    );
+    await expect(page.getByRole('button', { name: 'Contents' })).toHaveCSS(
+      'background-color',
+      rgb(t.ui.accent),
+    );
+  }
+});

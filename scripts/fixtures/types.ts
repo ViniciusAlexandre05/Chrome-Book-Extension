@@ -60,6 +60,16 @@ export interface ExpectedDistractor {
   box: Box;
 }
 
+/** One entry of the PDF outline (bookmarks), flattened in document order. */
+export interface ExpectedOutlineItem {
+  title: string;
+  /** Nesting depth, 0 = top level. */
+  level: number;
+  /** Destination page and the y (top-left points) the /XYZ destination points at. */
+  page: number;
+  top: number;
+}
+
 export interface ExpectedFixture {
   fixture: string;
   generatorVersion: number;
@@ -71,4 +81,5 @@ export interface ExpectedFixture {
   equations: ExpectedEquation[];
   references: ExpectedReference[];
   distractors: ExpectedDistractor[];
+  outline: ExpectedOutlineItem[];
 }

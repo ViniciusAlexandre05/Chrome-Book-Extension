@@ -247,7 +247,15 @@ async function longBook() {
     w.newPage();
     const chapter = Math.floor(p / PAGES_PER_CHAPTER) + 1;
     w.chapter = String(chapter);
-    if (p % PAGES_PER_CHAPTER === 0) w.heading(`Chapter ${chapter}`, String(chapter));
+    if (p % PAGES_PER_CHAPTER === 0) {
+      w.outlineEntry(`Chapter ${chapter}`, 0);
+      w.heading(`Chapter ${chapter}`, String(chapter));
+    }
+    // Two outline-only sections per chapter (no visible heading needed for navigation tests).
+    const inChapter = p % PAGES_PER_CHAPTER;
+    if (inChapter === 10 || inChapter === 25) {
+      w.outlineEntry(`Section ${chapter}.${inChapter === 10 ? 1 : 2}`, 1, w.geometry.marginTop);
+    }
     const next = () => {
       const n = (labelsByChapter.get(chapter) ?? 0) + 1;
       labelsByChapter.set(chapter, n);
