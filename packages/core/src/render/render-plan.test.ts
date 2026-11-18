@@ -4,6 +4,7 @@ import {
   PRIORITY,
   bestCachedWidth,
   parseRenderKey,
+  snapClip,
   planRenders,
   renderKey,
   renderWidth,
@@ -89,8 +90,38 @@ describe('bestCachedWidth', () => {
 });
 
 describe('render keys', () => {
-  it('round-trip', () => {
-    expect(parseRenderKey(renderKey(12, 1600))).toEqual({ page: 12, width: 1600 });
+  it('round-trip, with and without a clip', () => {
+    expect(parseRenderKey(renderKey(12, 1600))).toEqual({ page: 12, width: 1600, clipped: false });
+    const clip = { x: 256, y: 512, width: 768, height: 512 };
+    expect(renderKey(3, 6000, clip)).toBe('3@6000#256,512,768,512');
+    expect(parseRenderKey(renderKey(3, 6000, clip))).toEqual({
+      page: 3,
+      width: 6000,
+      clipped: true,
+    });
     expect(parseRenderKey('x')).toBeNull();
+  });
+});
+
+describe('snapClip', () => {
+  it('grows the clip to a 256 px grid, clamped to the page', () => {
+    expect(snapClip({ x: 300, y: 10, width: 500, height: 100 }, 6000, 8000)).toEqual({
+      x: 256,
+      y: 0,
+      width: 768,
+      height: 256,
+    });
+    expect(snapClip({ x: 5900, y: 7900, width: 200, height: 200 }, 6000, 8000)).toEqual({
+      x: 5888,
+      y: 7680,
+      width: 112,
+      height: 320,
+    });
+  });
+
+  it('gives the same clip for a slightly shifted view (cache reuse)', () => {
+    const a = snapClip({ x: 300, y: 300, width: 1000, height: 600 }, 6000, 8000);
+    const b = snapClip({ x: 310, y: 290, width: 1000, height: 600 }, 6000, 8000);
+    expect(a).toEqual(b);
   });
 });

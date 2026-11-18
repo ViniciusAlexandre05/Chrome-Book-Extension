@@ -7,6 +7,7 @@ import {
   resolveTheme,
   warmFilterIntensity,
   type OpenedFile,
+  type PageSettings,
   type Platform,
   type UrlAccess,
 } from '@reader/core';
@@ -68,6 +69,7 @@ export function ReaderApp({ platform, settings, initialUrl, repos }: ReaderAppPr
         <ReaderShell
           initialUrl={initialUrl ?? null}
           originalColors={resolved.theme.originalColors}
+          zoomSetting={resolved.page.zoom}
           cacheBytes={
             (resolved.memory.renderCacheMB || AUTO_RENDER_CACHE_MB[platform.getDeviceClass()]) *
             1024 *
@@ -93,10 +95,12 @@ function ReaderShell({
   initialUrl,
   originalColors,
   cacheBytes,
+  zoomSetting,
 }: {
   initialUrl: string | null;
   originalColors: boolean;
   cacheBytes: number;
+  zoomSetting: PageSettings['zoom'];
 }) {
   const platform = usePlatform();
   const repos = useRepos();
@@ -164,7 +168,12 @@ function ReaderShell({
 
   if (state.kind === 'open') {
     return (
-      <BookView session={state.session} originalColors={originalColors} cacheBytes={cacheBytes} />
+      <BookView
+        session={state.session}
+        originalColors={originalColors}
+        cacheBytes={cacheBytes}
+        zoomSetting={zoomSetting}
+      />
     );
   }
   return (

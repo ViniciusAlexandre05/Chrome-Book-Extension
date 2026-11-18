@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { themePageRecolor } from '@reader/core';
+import { stepZoom, themePageRecolor, type PageSettings, type ZoomMode } from '@reader/core';
 import { useRepos, useTheme } from '../app-context';
 import { createPdfRenderBackend } from '../pdf/pdf-render-backend';
 import { RenderScheduler } from '../render/render-scheduler';
@@ -10,8 +10,18 @@ import type { BookSession } from './open-book';
 import { PageNumberBox, type PageNumberBoxHandle } from './PageNumberBox';
 import { PositionJournal, browserJournalStore } from './position-journal';
 import { PositionSaver } from './position-saver';
+import { ZoomControls, type ZoomControlsHandle } from './ZoomControls';
 
-const GO_TO_PAGE = SHORTCUTS.find((s) => s.id === 'go-to-page');
+const shortcut = (id: string) => SHORTCUTS.find((s) => s.id === id);
+
+/** Opening zoom from settings (§10.3 "fit width / fit page / remembered zoom per book"). */
+function initialZoom(setting: PageSettings['zoom'], remembered: number | undefined): ZoomMode {
+  if (setting === 'fit-page') return { kind: 'fit-page' };
+  if (setting === 'remembered' && remembered && remembered > 0) {
+    return { kind: 'custom', zoom: remembered };
+  }
+  return { kind: 'fit-width' };
+}
 
 /**
  * The open book: a header and the virtualized page list. The scroller is imperative and owned by
@@ -21,17 +31,20 @@ export function BookView({
   session,
   originalColors,
   cacheBytes,
+  zoomSetting,
 }: {
   session: BookSession;
   originalColors: boolean;
   /** Render cache budget (settings `memory.renderCacheMB`, or automatic by device). */
   cacheBytes: number;
+  zoomSetting: PageSettings['zoom'];
 }) {
   const theme = useTheme();
   const repos = useRepos();
   const pagesRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<PageScroller | null>(null);
   const pageBox = useRef<PageNumberBoxHandle>(null);
+  const zoomBox = useRef<ZoomControlsHandle>(null);
   const [error, setError] = useState<string | null>(null);
   // The filter at creation time; later theme changes go through setFilter (no re-creation).
   const filter = pageColorsFilter(themePageRecolor(theme, originalColors));
@@ -65,6 +78,8 @@ export function BookView({
       scheduler,
       filter: initialFilter.current,
       initialPosition: startPosition,
+      initialZoom: initialZoom(zoomSetting, startPosition?.zoom),
+      onZoomChange: (mode, zoom) => zoomBox.current?.setZoom(mode, zoom),
       onPosition: (pos) => saver.update(pos),
       onPageChange: (page) => pageBox.current?.setPage(page),
       onFirstPaint: () => {
@@ -111,16 +126,33 @@ export function BookView({
     scrollerRef.current?.setFilter(filter);
   }, [filter]);
 
-  // `g`: go to page.
+  // Book shortcuts (listed in shortcuts.ts until the registry, T1.7.4).
   useEffect(() => {
+    const actions: [string, () => void][] = [
+      ['go-to-page', () => pageBox.current?.focus()],
+      ['zoom-in', () => zoomStep(1)],
+      ['zoom-out', () => zoomStep(-1)],
+      ['zoom-fit-width', () => scrollerRef.current?.setZoomMode({ kind: 'fit-width' })],
+    ];
     const onKey = (e: KeyboardEvent) => {
-      if (isTypingTarget(e.target) || !GO_TO_PAGE || !matchesShortcut(e, GO_TO_PAGE)) return;
-      e.preventDefault();
-      pageBox.current?.focus();
+      if (isTypingTarget(e.target)) return;
+      for (const [id, run] of actions) {
+        const s = shortcut(id);
+        if (s && matchesShortcut(e, s)) {
+          e.preventDefault(); // Ctrl+= etc. would otherwise zoom the whole browser UI
+          run();
+          return;
+        }
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
+  function zoomStep(dir: 1 | -1) {
+    const s = scrollerRef.current;
+    if (s) s.setZoomMode({ kind: 'custom', zoom: stepZoom(s.zoom(), dir) });
+  }
 
   return (
     <main className="book-view" aria-label={session.book.title}>
@@ -131,6 +163,11 @@ export function BookView({
           pageCount={session.pageCount}
           onGoTo={(page) => scrollerRef.current?.scrollToPosition({ page, pageOffset: 0 })}
           onDone={() => pagesRef.current?.focus({ preventScroll: true })}
+        />
+        <ZoomControls
+          ref={zoomBox}
+          onMode={(mode) => scrollerRef.current?.setZoomMode(mode)}
+          onStep={zoomStep}
         />
         {error && <span role="status">{error}</span>}
       </header>

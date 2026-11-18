@@ -40,10 +40,20 @@ export function renderWidth(
   return Math.max(16, Math.round(w / 16) * 16);
 }
 
+/** A sub-rectangle of a page render, in device px of the page rendered at `width`. */
+export interface RenderClip {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface WantedRender {
   page: number;
   width: number;
   priority: RenderPriority;
+  /** Render only this part (the high-zoom detail render); whole page when absent. */
+  clip?: RenderClip;
 }
 
 export interface PlanInput {
@@ -107,9 +117,25 @@ export function bestCachedWidth(available: readonly number[], wanted: number): n
   return larger ?? smaller;
 }
 
-export const renderKey = (page: number, width: number): string => `${page}@${width}`;
+export const renderKey = (page: number, width: number, clip?: RenderClip): string =>
+  clip ? `${page}@${width}#${clip.x},${clip.y},${clip.width},${clip.height}` : `${page}@${width}`;
 
-export function parseRenderKey(key: string): { page: number; width: number } | null {
-  const m = /^(\d+)@(\d+)$/.exec(key);
-  return m ? { page: Number(m[1]), width: Number(m[2]) } : null;
+export function parseRenderKey(
+  key: string,
+): { page: number; width: number; clipped: boolean } | null {
+  const m = /^(\d+)@(\d+)(#[\d,]+)?$/.exec(key);
+  return m ? { page: Number(m[1]), width: Number(m[2]), clipped: !!m[3] } : null;
+}
+
+/**
+ * Snaps a detail clip outwards to a 256-px grid, so small scrolls reuse the same render (and its
+ * cache entry) instead of re-rendering a clip shifted by a few pixels.
+ */
+export function snapClip(clip: RenderClip, pageWidth: number, pageHeight: number): RenderClip {
+  const G = 256;
+  const x = Math.max(0, Math.floor(clip.x / G) * G);
+  const y = Math.max(0, Math.floor(clip.y / G) * G);
+  const x1 = Math.min(pageWidth, Math.ceil((clip.x + clip.width) / G) * G);
+  const y1 = Math.min(pageHeight, Math.ceil((clip.y + clip.height) / G) * G);
+  return { x, y, width: Math.max(1, x1 - x), height: Math.max(1, y1 - y) };
 }

@@ -1,15 +1,27 @@
 import {
+  MAX_DPR,
+  PRIORITY,
+  clampZoom,
   computeLayout,
   expandRange,
+  fitPageZoom,
   fitWidthZoom,
   planRenders,
   positionAt,
   renderWidth,
+  scrollLeftForZoom,
   scrollTopFor,
+  scrollTopForZoom,
+  snapClip,
+  visiblePageRect,
   visibleRange,
+  wheelZoomFactor,
   type PageLayout,
   type PageSize,
+  type RenderClip,
   type ViewPosition,
+  type WantedRender,
+  type ZoomMode,
 } from '@reader/core';
 import type { RenderScheduler } from '../render/render-scheduler';
 
@@ -23,6 +35,8 @@ export interface ScrollerOptions {
   padding?: number;
   /** Where to start; defaults to the top of the first page. */
   initialPosition?: Pick<ViewPosition, 'page' | 'pageOffset'> | null;
+  /** Starting zoom; defaults to fit width. */
+  initialZoom?: ZoomMode;
   /** Pages to keep pre-rendered at low res (markers, Return point; §10.2). */
   bookmarkedPages?: () => readonly number[];
   /** Called (debounced) when the reader's place changes; also on destroy. */
@@ -31,6 +45,13 @@ export interface ScrollerOptions {
   onFirstPaint?: () => void;
   /** Called when the page at the top of the view changes (0-based). Not per frame. */
   onPageChange?: (page: number) => void;
+  /** Called when the zoom (mode or value) changes. */
+  onZoomChange?: (mode: ZoomMode, zoom: number) => void;
+}
+
+interface Detail {
+  canvas: HTMLCanvasElement;
+  key: string;
 }
 
 interface Slot {
@@ -39,19 +60,29 @@ interface Slot {
   canvas: HTMLCanvasElement;
   /** Width of the bitmap currently drawn (0 = blank placeholder). */
   drawnWidth: number;
+  /** High-zoom overlay with the visible part rendered sharp. */
+  detail: Detail | null;
+}
+
+interface Anchor {
+  /** Point in the viewport (CSS px from the container's top-left) that must stay still. */
+  x: number;
+  y: number;
 }
 
 const POSITION_DEBOUNCE_MS = 300;
-/** Full-quality pass after this much scroll idle (§4 two-stage rendering). */
+/** Full-quality pass after this much scroll/zoom idle (§4 two-stage rendering). */
 const IDLE_MS = 120;
 /** Above this speed (CSS px per ms, ~1.5 screens/s) render the cheap stage first. */
 const FAST_PX_PER_MS = 1.5;
+/** Detail render margin around the viewport, CSS px (small pans stay sharp). */
+const DETAIL_MARGIN = 96;
 
 /**
- * Virtualized continuous page list (PLAN.md §4). Imperative on purpose: scrolling never touches
- * React state (CLAUDE.md "No React state updates per frame"). Only visible pages ±1 have DOM
- * nodes; the scheduler renders what each frame needs, in priority order, into its budgeted cache,
- * and slots draw the best bitmap available (a low-res one while scrolling fast).
+ * Virtualized continuous page list (PLAN.md §4). Imperative on purpose: scrolling and zooming
+ * never touch React state (CLAUDE.md "No React state updates per frame"). Only visible pages ±1
+ * have DOM nodes; the scheduler renders what each frame needs, in priority order, into its
+ * budgeted cache, and slots draw the best bitmap available (a low-res one while moving fast).
  */
 export class PageScroller {
   private readonly container: HTMLElement;
@@ -62,7 +93,9 @@ export class PageScroller {
   private readonly padding: number;
   private readonly opts: ScrollerOptions;
   private sizes: readonly PageSize[];
+  private mode: ZoomMode;
   private layout: PageLayout;
+  private contentWidth = 0;
   private filter: string;
   private frame = 0;
   private positionTimer: ReturnType<typeof setTimeout> | null = null;
@@ -72,6 +105,7 @@ export class PageScroller {
   private readonly resizeObserver: ResizeObserver;
   private readonly unsubscribeReady: () => void;
   private lastWidth = 0;
+  private lastHeight = 0;
   // Scroll speed tracking for two-stage rendering.
   private lastScrollTop = 0;
   private lastScrollTime = 0;
@@ -79,6 +113,11 @@ export class PageScroller {
   private direction: -1 | 0 | 1 = 0;
   private fast = false;
   private currentPage = -1;
+  // Ctrl+wheel / pinch: zoom requests are coalesced to one relayout per frame.
+  private pendingZoom: { factor: number; anchor: Anchor } | null = null;
+  private zoomFrame = 0;
+  private readonly touches = new Map<number, { x: number; y: number }>();
+  private pinchDistance = 0;
 
   constructor(container: HTMLElement, options: ScrollerOptions) {
     this.container = container;
@@ -88,29 +127,49 @@ export class PageScroller {
     this.padding = options.padding ?? 16;
     this.sizes = options.sizes;
     this.filter = options.filter;
+    this.mode = options.initialZoom ?? { kind: 'fit-width' };
     this.content = document.createElement('div');
     this.content.className = 'page-scroller__content';
     container.append(this.content);
     this.lastWidth = container.clientWidth;
+    this.lastHeight = container.clientHeight;
     this.layout = this.computeLayout();
-    this.content.style.height = `${this.layout.totalHeight}px`;
+    this.applyContentSize();
     if (options.initialPosition) {
       container.scrollTop = scrollTopFor(this.layout, options.initialPosition);
     }
     this.lastScrollTop = container.scrollTop;
     this.unsubscribeReady = this.scheduler.onReady((page) => {
       const slot = this.slots.get(page);
-      if (slot) this.refresh(slot);
+      if (slot) {
+        this.refresh(slot);
+        this.refreshDetail(slot);
+      }
     });
     container.addEventListener('scroll', this.onScroll, { passive: true });
+    // Not passive: Ctrl+wheel must be prevented, or the browser zooms the whole UI.
+    container.addEventListener('wheel', this.onWheel, { passive: false });
+    container.addEventListener('pointerdown', this.onPointerDown);
+    container.addEventListener('pointermove', this.onPointerMove);
+    container.addEventListener('pointerup', this.onPointerUp);
+    container.addEventListener('pointercancel', this.onPointerUp);
     this.resizeObserver = new ResizeObserver(() => this.onResize());
     this.resizeObserver.observe(container);
     this.update();
+    this.opts.onZoomChange?.(this.mode, this.layout.zoom);
   }
 
-  /** The reader's place right now (zoom-independent). */
+  /** The reader's place right now (zoom-independent page/offset, plus the current zoom). */
   position(): ViewPosition {
     return positionAt(this.layout, this.container.scrollTop);
+  }
+
+  zoom(): number {
+    return this.layout.zoom;
+  }
+
+  zoomMode(): ZoomMode {
+    return this.mode;
   }
 
   scrollToPosition(position: Pick<ViewPosition, 'page' | 'pageOffset'>): void {
@@ -118,11 +177,21 @@ export class PageScroller {
     this.update();
   }
 
+  /** Changes the zoom mode, keeping `anchor` (default: the viewport center) still. */
+  setZoomMode(mode: ZoomMode, anchor?: Anchor): void {
+    this.mode = mode.kind === 'custom' ? { kind: 'custom', zoom: clampZoom(mode.zoom) } : mode;
+    this.relayout(anchor ?? this.center());
+  }
+
+  /** Multiplies the zoom (Ctrl+wheel, pinch, zoom buttons), keeping `anchor` still. */
+  zoomBy(factor: number, anchor?: Anchor): void {
+    this.setZoomMode({ kind: 'custom', zoom: this.layout.zoom * factor }, anchor);
+  }
+
   /** Page sizes changed (background measuring finished): relayout, keeping the place. */
   setSizes(sizes: readonly PageSize[]): void {
-    const pos = this.position();
     this.sizes = sizes;
-    this.relayout(pos);
+    this.relayout({ x: 0, y: 0 });
   }
 
   /** Theme changed: redraw what's on screen from cached bitmaps (no re-render). */
@@ -131,6 +200,8 @@ export class PageScroller {
     for (const slot of this.slots.values()) {
       slot.drawnWidth = 0; // force a redraw with the new filter
       this.refresh(slot);
+      if (slot.detail) slot.detail.key = '';
+      this.refreshDetail(slot);
     }
   }
 
@@ -144,8 +215,14 @@ export class PageScroller {
     this.flushPosition();
     this.destroyed = true;
     cancelAnimationFrame(this.frame);
+    cancelAnimationFrame(this.zoomFrame);
     if (this.idleTimer) clearTimeout(this.idleTimer);
     this.container.removeEventListener('scroll', this.onScroll);
+    this.container.removeEventListener('wheel', this.onWheel);
+    this.container.removeEventListener('pointerdown', this.onPointerDown);
+    this.container.removeEventListener('pointermove', this.onPointerMove);
+    this.container.removeEventListener('pointerup', this.onPointerUp);
+    this.container.removeEventListener('pointercancel', this.onPointerUp);
     this.resizeObserver.disconnect();
     this.unsubscribeReady();
     for (const page of [...this.slots.keys()]) this.removeSlot(page);
@@ -154,32 +231,71 @@ export class PageScroller {
 
   // ---- layout ----
 
+  private center(): Anchor {
+    return { x: this.container.clientWidth / 2, y: this.container.clientHeight / 2 };
+  }
+
   private computeLayout(): PageLayout {
     const width = Math.max(1, this.container.clientWidth - 2 * this.padding);
+    const height = Math.max(1, this.container.clientHeight - 2 * this.padding);
+    const zoom =
+      this.mode.kind === 'fit-width'
+        ? fitWidthZoom(this.sizes, width)
+        : this.mode.kind === 'fit-page'
+          ? fitPageZoom(this.sizes, width, height)
+          : this.mode.zoom;
     return computeLayout(this.sizes, {
-      zoom: fitWidthZoom(this.sizes, width),
+      zoom: clampZoom(zoom),
       gap: this.gap,
       padding: this.padding,
     });
   }
 
-  private relayout(keep: ViewPosition): void {
-    this.layout = this.computeLayout();
+  private applyContentSize(): void {
+    this.contentWidth = Math.max(
+      this.container.clientWidth,
+      this.layout.maxWidth + 2 * this.padding,
+    );
     this.content.style.height = `${this.layout.totalHeight}px`;
-    this.container.scrollTop = scrollTopFor(this.layout, keep);
+    this.content.style.width = `${this.contentWidth}px`;
+  }
+
+  /** New layout (zoom or size change), keeping the content under `anchor` still. */
+  private relayout(anchor: Anchor): void {
+    const prev = this.layout;
+    const prevContentWidth = this.contentWidth;
+    const prevTop = this.container.scrollTop;
+    const prevLeft = this.container.scrollLeft;
+    this.layout = this.computeLayout();
+    this.applyContentSize();
+    this.container.scrollTop = scrollTopForZoom(prev, this.layout, prevTop, anchor.y);
+    this.container.scrollLeft = scrollLeftForZoom(
+      prevLeft,
+      prevContentWidth,
+      this.contentWidth,
+      anchor.x,
+      this.container.clientWidth,
+    );
     this.lastScrollTop = this.container.scrollTop;
     for (const slot of this.slots.values()) this.placeSlot(slot);
+    if (prev.zoom !== this.layout.zoom) {
+      // Moving (zoom gesture): show stretched bitmaps now, render sharp ones when it settles.
+      this.fast = true;
+      this.armIdle();
+      this.opts.onZoomChange?.(this.mode, this.layout.zoom);
+    }
     this.update();
   }
 
   private onResize(): void {
-    const width = this.container.clientWidth;
-    if (width === this.lastWidth || this.destroyed) return;
-    this.lastWidth = width;
-    this.relayout(this.position());
+    const { clientWidth: w, clientHeight: h } = this.container;
+    if ((w === this.lastWidth && h === this.lastHeight) || this.destroyed) return;
+    this.lastWidth = w;
+    this.lastHeight = h;
+    this.relayout({ x: 0, y: 0 });
   }
 
-  // ---- scrolling ----
+  // ---- input ----
 
   private readonly onScroll = (): void => {
     const now = performance.now();
@@ -191,16 +307,75 @@ export class PageScroller {
     if (dy !== 0) this.direction = dy > 0 ? 1 : -1;
     this.lastScrollTop = top;
     this.lastScrollTime = now;
-    this.fast = this.speed > FAST_PX_PER_MS;
+    if (this.speed > FAST_PX_PER_MS) this.fast = true;
     // One update per frame, however many scroll events arrive.
     if (!this.frame) this.frame = requestAnimationFrame(() => this.update());
-    if (this.idleTimer) clearTimeout(this.idleTimer);
-    this.idleTimer = setTimeout(this.onIdle, IDLE_MS);
+    this.armIdle();
     if (this.positionTimer) clearTimeout(this.positionTimer);
     this.positionTimer = setTimeout(() => this.flushPosition(), POSITION_DEBOUNCE_MS);
   };
 
-  /** Scrolling settled: second stage, full quality for what's on screen. */
+  private readonly onWheel = (e: WheelEvent): void => {
+    // Ctrl+wheel and trackpad pinch (Chrome reports pinch as Ctrl+wheel) zoom the pages.
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    const rect = this.container.getBoundingClientRect();
+    this.queueZoom(wheelZoomFactor(e.deltaY, e.deltaMode), {
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+    });
+  };
+
+  private readonly onPointerDown = (e: PointerEvent): void => {
+    if (e.pointerType !== 'touch') return;
+    this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this.touches.size === 2) this.pinchDistance = this.touchDistance();
+  };
+
+  private readonly onPointerMove = (e: PointerEvent): void => {
+    if (!this.touches.has(e.pointerId)) return;
+    this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this.touches.size !== 2 || this.pinchDistance <= 0) return;
+    const d = this.touchDistance();
+    const [a, b] = [...this.touches.values()];
+    if (!a || !b) return;
+    const rect = this.container.getBoundingClientRect();
+    this.queueZoom(d / this.pinchDistance, {
+      x: (a.x + b.x) / 2 - rect.left,
+      y: (a.y + b.y) / 2 - rect.top,
+    });
+    this.pinchDistance = d;
+  };
+
+  private readonly onPointerUp = (e: PointerEvent): void => {
+    this.touches.delete(e.pointerId);
+    if (this.touches.size < 2) this.pinchDistance = 0;
+  };
+
+  private touchDistance(): number {
+    const [a, b] = [...this.touches.values()];
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+  }
+
+  /** Coalesces zoom input to one relayout per frame (wheel events can arrive faster). */
+  private queueZoom(factor: number, anchor: Anchor): void {
+    const prev = this.pendingZoom?.factor ?? 1;
+    this.pendingZoom = { factor: prev * factor, anchor };
+    if (this.zoomFrame) return;
+    this.zoomFrame = requestAnimationFrame(() => {
+      this.zoomFrame = 0;
+      const z = this.pendingZoom;
+      this.pendingZoom = null;
+      if (z && !this.destroyed) this.zoomBy(z.factor, z.anchor);
+    });
+  }
+
+  private armIdle(): void {
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    this.idleTimer = setTimeout(this.onIdle, IDLE_MS);
+  }
+
+  /** Scrolling/zooming settled: second stage, full quality for what's on screen. */
   private readonly onIdle = (): void => {
     this.idleTimer = null;
     this.speed = 0;
@@ -231,6 +406,55 @@ export class PageScroller {
   private lowWidth = (page: number): number =>
     renderWidth(this.layout.widths[page] ?? 0, this.aspect(page), this.dpr(), 'low');
 
+  /** Uncapped device width at full sharpness (what the 16 MP cap may cut down). */
+  private idealWidth(page: number): number {
+    const css = this.layout.widths[page] ?? 0;
+    return Math.round(css * Math.min(MAX_DPR, Math.max(1, this.dpr())));
+  }
+
+  private slotX(page: number): number {
+    const w = this.layout.widths[page] ?? 0;
+    return Math.max(this.padding, (this.contentWidth - w) / 2);
+  }
+
+  /**
+   * High-zoom detail for a visible page: when its full render is capped below the ideal
+   * resolution, the visible part (plus a margin) is rendered at the ideal one (§4 "tiles").
+   */
+  private detailFor(page: number): { width: number; clip: RenderClip; scale: number } | null {
+    const ideal = this.idealWidth(page);
+    if (ideal <= this.fullWidth(page) * 1.05) return null;
+    const css = this.layout.widths[page] ?? 0;
+    const rect = visiblePageRect(
+      {
+        x: this.slotX(page),
+        y: this.layout.tops[page] ?? 0,
+        width: css,
+        height: this.layout.heights[page] ?? 0,
+      },
+      {
+        x: this.container.scrollLeft,
+        y: this.container.scrollTop,
+        width: this.container.clientWidth,
+        height: this.container.clientHeight,
+      },
+      DETAIL_MARGIN,
+    );
+    if (!rect) return null;
+    const scale = ideal / css; // device px per CSS px at the ideal width
+    const clip = snapClip(
+      {
+        x: Math.floor(rect.x * scale),
+        y: Math.floor(rect.y * scale),
+        width: Math.ceil(rect.width * scale),
+        height: Math.ceil(rect.height * scale),
+      },
+      ideal,
+      Math.round(ideal * this.aspect(page)),
+    );
+    return { width: ideal, clip, scale };
+  }
+
   private update(): void {
     this.frame = 0;
     if (this.destroyed) return;
@@ -246,19 +470,31 @@ export class PageScroller {
     for (let p = keep.first; p <= keep.last; p++) {
       if (!this.slots.has(p)) this.createSlot(p);
     }
-    this.scheduler.setWanted(
-      planRenders({
-        first: visible.first,
-        last: visible.last,
-        count: this.layout.count,
-        direction: this.direction,
-        fast: this.fast,
-        fullWidth: this.fullWidth,
-        lowWidth: this.lowWidth,
-        bookmarked: this.opts.bookmarkedPages?.() ?? [],
-      }),
-    );
-    for (const slot of this.slots.values()) this.refresh(slot);
+    const wanted: WantedRender[] = planRenders({
+      first: visible.first,
+      last: visible.last,
+      count: this.layout.count,
+      direction: this.direction,
+      fast: this.fast,
+      fullWidth: this.fullWidth,
+      lowWidth: this.lowWidth,
+      bookmarked: this.opts.bookmarkedPages?.() ?? [],
+    });
+    if (!this.fast) {
+      // Detail renders go right after the visible pages' full renders.
+      const details: WantedRender[] = [];
+      for (let p = visible.first; p <= visible.last; p++) {
+        const d = this.detailFor(p);
+        if (d) details.push({ page: p, width: d.width, clip: d.clip, priority: PRIORITY.visible });
+      }
+      const afterVisible = wanted.findIndex((w) => w.priority !== PRIORITY.visible);
+      wanted.splice(afterVisible < 0 ? wanted.length : afterVisible, 0, ...details);
+    }
+    this.scheduler.setWanted(wanted);
+    for (const slot of this.slots.values()) {
+      this.refresh(slot);
+      this.refreshDetail(slot);
+    }
     this.reportCanvasPixels();
     // The page counted as "current": the one under a point a little below the top edge.
     const page = positionAt(
@@ -280,7 +516,7 @@ export class PageScroller {
     const canvas = document.createElement('canvas');
     canvas.dataset.page = String(page);
     el.append(canvas);
-    const slot: Slot = { page, el, canvas, drawnWidth: 0 };
+    const slot: Slot = { page, el, canvas, drawnWidth: 0, detail: null };
     this.placeSlot(slot);
     this.content.append(el);
     this.slots.set(page, slot);
@@ -290,33 +526,34 @@ export class PageScroller {
   private placeSlot(slot: Slot): void {
     const w = this.layout.widths[slot.page] ?? 0;
     const h = this.layout.heights[slot.page] ?? 0;
-    const contentWidth = Math.max(
-      this.container.clientWidth,
-      this.layout.maxWidth + 2 * this.padding,
-    );
-    const x = Math.max(this.padding, (contentWidth - w) / 2);
+    const y = this.layout.tops[slot.page] ?? 0;
     // transform, not top/left: moving a slot never triggers layout of its siblings.
-    slot.el.style.transform = `translate(${x}px, ${this.layout.tops[slot.page] ?? 0}px)`;
+    slot.el.style.transform = `translate(${this.slotX(slot.page)}px, ${y}px)`;
     slot.el.style.width = `${w}px`;
     slot.el.style.height = `${h}px`;
+    // A detail overlay belongs to one zoom; it's re-requested for the new layout.
+    if (slot.detail) slot.detail.key = '';
   }
 
-  /** Draws the best cached bitmap for a slot if it's better than what's shown. */
-  private refresh(slot: Slot): void {
-    const best = this.scheduler.best(slot.page, this.fullWidth(slot.page));
-    if (!best || best.width === slot.drawnWidth) return;
-    const { bitmap } = best;
-    const { canvas } = slot;
+  private draw(canvas: HTMLCanvasElement, bitmap: ImageBitmap): boolean {
     if (canvas.width !== bitmap.width || canvas.height !== bitmap.height) {
       canvas.width = bitmap.width;
       canvas.height = bitmap.height;
     }
     const ctx = canvas.getContext('2d', { alpha: false });
-    if (!ctx) return;
+    if (!ctx) return false;
     // The GPU applies the theme while blitting; no CPU pixel work (§10.1).
     ctx.filter = this.filter;
     ctx.drawImage(bitmap, 0, 0);
     ctx.filter = 'none';
+    return true;
+  }
+
+  /** Draws the best cached page bitmap for a slot if it's better than what's shown. */
+  private refresh(slot: Slot): void {
+    const best = this.scheduler.best(slot.page, this.fullWidth(slot.page));
+    if (!best || best.width === slot.drawnWidth) return;
+    if (!this.draw(slot.canvas, best.bitmap)) return;
     slot.drawnWidth = best.width;
     this.reportCanvasPixels();
     if (!this.painted) {
@@ -325,16 +562,57 @@ export class PageScroller {
     }
   }
 
+  /** Shows (or hides) the high-zoom detail overlay of a slot. */
+  private refreshDetail(slot: Slot): void {
+    const d = this.fast ? null : this.detailFor(slot.page);
+    if (!d) {
+      // While moving, a stale overlay would sit at the wrong place: drop it; it comes back
+      // sharp once the motion settles.
+      this.removeDetail(slot);
+      return;
+    }
+    const key = `${d.width}#${d.clip.x},${d.clip.y},${d.clip.width},${d.clip.height}`;
+    if (slot.detail?.key === key) return;
+    const bitmap = this.scheduler.detail(slot.page, d.width, d.clip);
+    if (!bitmap) return; // not rendered yet; the stretched page shows meanwhile
+    if (!slot.detail) {
+      const canvas = document.createElement('canvas');
+      canvas.className = 'page-scroller__detail';
+      slot.el.append(canvas);
+      slot.detail = { canvas, key: '' };
+    }
+    const { canvas } = slot.detail;
+    if (!this.draw(canvas, bitmap)) return;
+    canvas.style.left = `${d.clip.x / d.scale}px`;
+    canvas.style.top = `${d.clip.y / d.scale}px`;
+    canvas.style.width = `${d.clip.width / d.scale}px`;
+    canvas.style.height = `${d.clip.height / d.scale}px`;
+    slot.detail.key = key;
+    this.reportCanvasPixels();
+  }
+
+  private removeDetail(slot: Slot): void {
+    if (!slot.detail) return;
+    slot.detail.canvas.width = slot.detail.canvas.height = 0;
+    slot.detail.canvas.remove();
+    slot.detail = null;
+    this.reportCanvasPixels();
+  }
+
   /** On-screen canvases share the render cache's budget (CLAUDE.md "Budget memory"). */
   private reportCanvasPixels(): void {
     let px = 0;
-    for (const s of this.slots.values()) px += s.canvas.width * s.canvas.height;
+    for (const s of this.slots.values()) {
+      px += s.canvas.width * s.canvas.height;
+      if (s.detail) px += s.detail.canvas.width * s.detail.canvas.height;
+    }
     this.scheduler.setExternalPixels(px);
   }
 
   private removeSlot(page: number): void {
     const slot = this.slots.get(page);
     if (!slot) return;
+    this.removeDetail(slot);
     // Free the canvas backing store now rather than at GC (memory budget, §4).
     slot.canvas.width = slot.canvas.height = 0;
     slot.el.remove();

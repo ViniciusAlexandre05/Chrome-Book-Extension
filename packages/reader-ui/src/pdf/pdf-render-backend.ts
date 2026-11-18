@@ -8,7 +8,7 @@ import type { RenderBackend } from '../render/render-scheduler';
  */
 export function createPdfRenderBackend(doc: PDFDocumentProxy): RenderBackend {
   return {
-    async render(pageIndex, width, signal) {
+    async render(pageIndex, width, signal, clip) {
       signal.throwIfAborted();
       const page = await doc.getPage(pageIndex + 1);
       signal.throwIfAborted();
@@ -17,10 +17,15 @@ export function createPdfRenderBackend(doc: PDFDocumentProxy): RenderBackend {
       // A staging canvas per render: PDF.js's worker paints it, then it's copied to a bitmap
       // and freed at once. Its pixels count only for the duration of one render.
       const staging = document.createElement('canvas');
-      staging.width = Math.max(1, Math.round(viewport.width));
-      staging.height = Math.max(1, Math.round(viewport.height));
+      staging.width = Math.max(1, Math.round(clip ? clip.width : viewport.width));
+      staging.height = Math.max(1, Math.round(clip ? clip.height : viewport.height));
       try {
-        const task = page.render({ canvas: staging, viewport });
+        // A clip renders just that rectangle of the page at full scale (high-zoom detail).
+        const task = page.render({
+          canvas: staging,
+          viewport,
+          ...(clip ? { transform: [1, 0, 0, 1, -clip.x, -clip.y] } : {}),
+        });
         const cancel = () => task.cancel();
         signal.addEventListener('abort', cancel, { once: true });
         try {

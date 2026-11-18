@@ -120,3 +120,35 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Zoom: −, level select, + (book bar). */
+.zoom-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.zoom-controls button,
+.zoom-controls select {
+  height: calc(var(--control-height) * 0.8);
+  min-width: calc(var(--control-height) * 0.8);
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+}
+
+/* Pages: touch scrolls natively, two-finger pinch is ours (not the browser's page zoom). */
+.page-scroller {
+  touch-action: pan-x pan-y;
+}
+
+/* High-zoom detail overlay: the visible part of the page rendered sharp, on top. */
+.page-scroller__detail {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+}

@@ -15,18 +15,20 @@ function fakeBackend() {
     page: number;
     width: number;
     signal: AbortSignal;
+    clip: { x: number; y: number; width: number; height: number } | undefined;
     resolve: () => void;
     reject: (e: unknown) => void;
   }[] = [];
   const cleaned: number[] = [];
   const bitmaps: FakeBitmap[] = [];
   const backend: RenderBackend = {
-    render(page, width, signal) {
+    render(page, width, signal, clip) {
       return new Promise((resolve, reject) => {
         pending.push({
           page,
           width,
           signal,
+          clip,
           resolve: () => {
             // Pages are 1.25 × as tall as wide: a 100-wide bitmap is 12,500 px.
             const b: FakeBitmap = {
@@ -167,5 +169,23 @@ describe('RenderScheduler', () => {
     s.destroy();
     expect(f.pending[0]!.signal.aborted).toBe(true);
     expect(f.bitmaps.every((b) => b.closed)).toBe(true);
+  });
+
+  it('renders detail clips as separate entries, invisible to best(), cleaned up with the page', async () => {
+    const f = fakeBackend();
+    const s = new RenderScheduler(f.backend, bytesFor(4));
+    const clip = { x: 256, y: 0, width: 512, height: 256 };
+    s.setWanted([{ page: 1, width: 100, priority: PRIORITY.visible, clip }]);
+    expect(f.pending[0]!.clip).toEqual(clip);
+    await f.finish(1);
+    expect(s.detail(1, 100, clip)).not.toBeNull();
+    expect(s.detail(1, 100, { ...clip, x: 0 })).toBeNull();
+    expect(s.best(1, 100)).toBeNull(); // a tile never stands in for the whole page
+    // Unpinned and pushed out: the page has nothing cached any more, so it's cleaned up.
+    s.setWanted([want(2), want(3), want(4), want(5)]);
+    for (const p of [2, 3]) await f.finish(p);
+    for (const p of [4, 5]) await f.finish(p);
+    expect(s.detail(1, 100, clip)).toBeNull();
+    expect(f.cleaned).toContain(1);
   });
 });

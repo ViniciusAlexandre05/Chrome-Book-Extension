@@ -3,13 +3,17 @@ import {
   bestCachedWidth,
   parseRenderKey,
   renderKey,
+  type RenderClip,
   type WantedRender,
 } from '@reader/core';
 
 /** Produces page bitmaps (PDF.js in the app, a fake in tests). */
 export interface RenderBackend {
-  /** A bitmap of `page` exactly `width` device px wide, in the page's own colors. */
-  render(page: number, width: number, signal: AbortSignal): Promise<ImageBitmap>;
+  /**
+   * A bitmap of `page` rendered `width` device px wide, in the page's own colors; only the
+   * `clip` rectangle of it when given (high-zoom detail).
+   */
+  render(page: number, width: number, signal: AbortSignal, clip?: RenderClip): Promise<ImageBitmap>;
   /** Frees the backend's resources for a page no longer cached anywhere (PDF.js page.cleanup). */
   cleanupPage(page: number): void;
 }
@@ -21,6 +25,7 @@ interface Job {
   key: string;
   page: number;
   width: number;
+  clip: RenderClip | undefined;
   abort: AbortController;
 }
 
@@ -38,6 +43,8 @@ export class RenderScheduler {
   private readonly running = new Map<string, Job>();
   private queue: WantedRender[] = [];
   private readonly listeners = new Set<(page: number, width: number) => void>();
+  /** Detail (clipped) renders cached per page, so a page is cleaned up only when all are gone. */
+  private readonly tiles = new Map<number, number>();
   private destroyed = false;
   private failures = 0;
   onError: ((err: unknown) => void) | null = null;
@@ -59,7 +66,7 @@ export class RenderScheduler {
   /** The renders that should exist now, in priority order. Replaces the previous set. */
   setWanted(wanted: readonly WantedRender[]): void {
     if (this.destroyed) return;
-    const keys = new Set(wanted.map((w) => renderKey(w.page, w.width)));
+    const keys = new Set(wanted.map((w) => renderKey(w.page, w.width, w.clip)));
     this.cache.setPinned(keys);
     for (const [key, job] of this.running) {
       if (!keys.has(key)) {
@@ -68,7 +75,7 @@ export class RenderScheduler {
       }
     }
     this.queue = wanted.filter((w) => {
-      const key = renderKey(w.page, w.width);
+      const key = renderKey(w.page, w.width, w.clip);
       return !this.cache.has(key) && !this.running.has(key);
     });
     this.pump();
@@ -82,6 +89,11 @@ export class RenderScheduler {
     if (w === null) return null;
     const bitmap = this.cache.get(renderKey(page, w));
     return bitmap ? { bitmap, width: w } : null;
+  }
+
+  /** A cached detail render, exactly as requested, or null. */
+  detail(page: number, width: number, clip: RenderClip): ImageBitmap | null {
+    return this.cache.get(renderKey(page, width, clip)) ?? null;
   }
 
   /** Pixels held outside the cache that share its budget (the visible page canvases). */
@@ -107,15 +119,21 @@ export class RenderScheduler {
     while (!this.destroyed && this.running.size < CONCURRENCY && this.queue.length > 0) {
       const next = this.queue.shift();
       if (!next) break;
-      const key = renderKey(next.page, next.width);
+      const key = renderKey(next.page, next.width, next.clip);
       if (this.cache.has(key) || this.running.has(key)) continue;
-      this.start({ key, page: next.page, width: next.width, abort: new AbortController() });
+      this.start({
+        key,
+        page: next.page,
+        width: next.width,
+        clip: next.clip,
+        abort: new AbortController(),
+      });
     }
   }
 
   private start(job: Job): void {
     this.running.set(job.key, job);
-    this.backend.render(job.page, job.width, job.abort.signal).then(
+    this.backend.render(job.page, job.width, job.abort.signal, job.clip).then(
       (bitmap) => {
         const current = this.running.get(job.key) === job;
         if (current) this.running.delete(job.key);
@@ -123,9 +141,13 @@ export class RenderScheduler {
           bitmap.close();
         } else {
           this.failures = 0;
-          let set = this.widths.get(job.page);
-          if (!set) this.widths.set(job.page, (set = new Set()));
-          set.add(job.width);
+          if (job.clip) {
+            this.tiles.set(job.page, (this.tiles.get(job.page) ?? 0) + 1);
+          } else {
+            let set = this.widths.get(job.page);
+            if (!set) this.widths.set(job.page, (set = new Set()));
+            set.add(job.width);
+          }
           this.cache.set(job.key, bitmap, bitmap.width * bitmap.height);
           // It may have been evicted at once if the budget is exhausted by pinned pages.
           if (this.cache.has(job.key)) for (const l of this.listeners) l(job.page, job.width);
@@ -147,10 +169,16 @@ export class RenderScheduler {
     bitmap.close();
     const parsed = parseRenderKey(key);
     if (!parsed) return;
+    if (parsed.clipped) {
+      const n = (this.tiles.get(parsed.page) ?? 1) - 1;
+      if (n > 0) this.tiles.set(parsed.page, n);
+      else this.tiles.delete(parsed.page);
+    } else {
+      this.widths.get(parsed.page)?.delete(parsed.width);
+    }
     const set = this.widths.get(parsed.page);
-    set?.delete(parsed.width);
-    if (set && set.size === 0) {
-      this.widths.delete(parsed.page);
+    if (set?.size === 0) this.widths.delete(parsed.page);
+    if (!this.widths.has(parsed.page) && !this.tiles.has(parsed.page)) {
       const busy = [...this.running.values()].some((j) => j.page === parsed.page);
       if (!busy) this.backend.cleanupPage(parsed.page);
     }
