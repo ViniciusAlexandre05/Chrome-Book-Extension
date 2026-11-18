@@ -50,3 +50,10 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **Full-page OCR is out**, even as a background job: ~2 s/page on PC and an estimated 8–12 s/page on the Tab S6 Lite. Details and numbers: `docs/ocr-feasibility.md`.
 - **Scanned books get pixel-based label detection** (ink isolated in the label column of the rendered page), which found all 98 chapter-2 labels with no false positives and needs no new dependency. Labels missing from the text layer are named from the numbering sequence, with lower confidence. To be built in T1.2.2.
 - **Label-crop OCR (tesseract.js) is proposed but not adopted:** 98/98 correct at ~7 ms/label, but ~7–14 MB of WASM + language data. Waiting for the user's approval (CLAUDE.md dependency rule).
+
+## 2026-11-18 · T1.0.6 · Benchmark harness
+- **`pnpm bench` measures a production build** of the web harness (Vite `build` + `preview` on port 4174, via Vite's JS API so there's no child process to clean up on Windows). Dev-mode React would distort every number. `vite` became a root dev dependency (same version as the apps, already in the lockfile).
+- **Playwright's default headless shell, not "new headless"** (`channel: 'chromium'`): the headless shell runs rAF at 60 fps, while new headless delivered ~1 fps on this machine, which would make frame budgets meaningless.
+- **Budgets are strict both ways:** a scenario that runs without a budget fails, a budgeted metric that isn't reported (or is NaN) fails, and every §10.2 row is already in `budgets.json` as a *pending* scenario that turns into a check when its task adds it. Extra reported metrics are kept as info, for trends.
+- **`frameCount ≥ 50`** in the placeholder budget: the first run once sampled only 19 frames (cold start), so a stalled sampler must fail instead of passing on too few samples.
+- **reader-ui sets `performance.mark('app-ready')`** on mount, the first custom mark the bench reads.

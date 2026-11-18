@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { APP_NAME, PDF_FILE_OPTIONS, type OpenedFile, type Platform } from '@reader/core';
 import { PlatformProvider, usePlatform } from './platform-context';
 
@@ -15,6 +15,13 @@ function ReaderShell() {
   const platform = usePlatform();
   const [file, setFile] = useState<OpenedFile | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Startup budget (§10.2): bench/ reads this mark. Guarded because StrictMode runs effects twice.
+  useEffect(() => {
+    if (performance.getEntriesByName('app-ready', 'mark').length === 0) {
+      performance.mark('app-ready');
+    }
+  }, []);
 
   async function openFile() {
     setError(null);

@@ -27,7 +27,7 @@ pnpm test             # Vitest, all packages
 pnpm lint             # ESLint (includes import-boundary rules) + color-token check
 pnpm typecheck        # tsc --noEmit across the workspace
 pnpm e2e              # Playwright (web-harness + unpacked extension)
-pnpm bench            # performance scenarios vs bench/budgets.json (non-zero exit on miss)
+pnpm bench            # build web-harness, run bench/scenarios vs bench/budgets.json (non-zero exit on miss)
 pnpm fixtures         # regenerate synthetic PDFs + expected JSON
 ```
 These scripts are created in T1.0.1. Keep them working, and if you add or rename one, update this list.

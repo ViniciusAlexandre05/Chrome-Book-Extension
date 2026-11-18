@@ -14,7 +14,7 @@
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json && pnpm -r --if-present typecheck",
     "format": "prettier --write .",
-    "bench": "node -e \"console.log('No bench scenarios yet (added in T1.0.6).')\"",
+    "bench": "node bench/run.ts",
     "e2e": "pnpm --filter @reader/chrome-ext build && playwright test -c e2e/playwright.config.ts",
     "fixtures": "node scripts/make-fixtures.ts"
   },
@@ -31,6 +31,7 @@
     "prettier": "^3.10.1",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.72.2",
+    "vite": "^8.3.8",
     "vitest": "^5.1.0"
   }
 }
