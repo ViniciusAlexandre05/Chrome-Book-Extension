@@ -145,7 +145,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - [x] **T1.1.5a** position restore, page-number box, keyboard navigation, `g` go to page (the acceptance e2e)
     - _Done 2026-11-18 · 83f7dd6 · Acceptance e2e passes (p. 300 → reload → p. 300), also on an immediate reload thanks to a synchronous localStorage journal (the async IndexedDB save on pagehide was cut off)._
   - [x] **T1.1.5b** zoom modes, Ctrl+wheel/pinch anchored at the pointer, tiles at high zoom
-    - _Done 2026-11-18 · HASH · Fit width/page, presets 25–800%, Ctrl+=/−/0, Ctrl+wheel and touch pinch keep the point under the pointer; above the 16 MP cap a sharp "detail" render of the visible area overlays the page._
+    - _Done 2026-11-18 · 3e37012 · Fit width/page, presets 25–800%, Ctrl+=/−/0, Ctrl+wheel and touch pinch keep the point under the pointer; above the 16 MP cap a sharp "detail" render of the visible area overlays the page._
   - [ ] **T1.1.5c** PDF outline sidebar
   - Fit width / fit page / custom zoom; Ctrl+wheel and pinch zoom anchored at the pointer.
   - From T1.1.4: **tiles at high zoom** — when a page's full-quality render would exceed the 16 MP cap, render tiles for the visible area instead of capping its resolution.
