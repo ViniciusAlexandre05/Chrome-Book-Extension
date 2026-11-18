@@ -2,7 +2,7 @@
 
 A PDF reader built for **studying textbooks**: equation references become clickable, equations open in floating windows with your notes, and you can write directly on the page. It starts as a **Chrome extension (v1)** and becomes an **Android tablet app (v2)** for the Galaxy Tab S6 Lite. Both share one TypeScript codebase.
 
-> **Status: early development.** The project setup (Phase 1.0) is done: monorepo, platform layer, test fixtures, benchmark harness, theme and settings model. The viewer itself (Phase 1.1) is next, so there is no usable reader yet. Progress is tracked in [`IMPLEMENTATION.md`](IMPLEMENTATION.md).
+> **Status: early development.** The project setup (Phase 1.0) and the storage layer are done: monorepo, platform layer, test fixtures, benchmark harness, themes and settings, IndexedDB schema. The viewer itself (rest of Phase 1.1) is next, so there is no usable reader yet. Progress is tracked in [`IMPLEMENTATION.md`](IMPLEMENTATION.md).
 
 ## What it will do
 
