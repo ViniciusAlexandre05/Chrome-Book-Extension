@@ -180,7 +180,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
 ## Phase 1.2 — Equation engine
 
 - [x] **T1.2.0 Label OCR for scanned books** 🧪 (added 2026-11-18, user-approved dependency)
-  - _Done 2026-11-18 · HASH · 98/98 labels of the private chapter found and named (84 from the text layer, 14 by OCR, 0 guessed). Synthetic goldens pass with half the text evidence hidden. OCR verified in both hosts under the MV3 CSP, no network._
+  - _Done 2026-11-18 · 7ef281c · 98/98 labels of the private chapter found and named (84 from the text layer, 14 by OCR, 0 guessed). Synthetic goldens pass with half the text evidence hidden. OCR verified in both hosts under the MV3 CSP, no network._
   - Spec: §3.2 step 6, `docs/ocr-feasibility.md`.
   - `core/equations`: label-blob detection in a page bitmap, grayscale/crop/PGM helpers, label parsing and `nameLabels` (text layer → OCR → numbering sequence, with confidence), the `LabelOcr` contract.
   - `reader-ui/ocr`: tesseract.js adapter (lazy, own worker, digits-only charset, single-line mode); assets bundled under `ocr/` by a Vite plugin in both apps (~6 MB, fetched for scanned books only).
