@@ -228,7 +228,8 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
     - synthetic golden tests reach 100% recall with no false positives on distractors
     - private golden (if present): every `clean` label found, `garbled` labels recovered, no false positives on `coveredPages`
 
-- [ ] **T1.2.3 Equation bbox expansion** 🧪
+- [x] **T1.2.3 Equation bbox expansion** 🧪
+  - _Done 2026-11-19 · HASH · Text boxes: every synthetic equation within 4 pt (incl. 2,000 in the long book). Scans need ink: text-only boxes reached 26/92 IoU ≥ 0.8 on the private chapter, ink-based boxes (`inkEquationBox`) 92/98 (94%)._
   - Spec: §3.2 step 4. Prose-line detection, gap rule, multi-line equations.
   - Acceptance: synthetic bboxes are within 4 pt of the expected boxes.
 
