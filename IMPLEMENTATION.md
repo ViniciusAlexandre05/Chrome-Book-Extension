@@ -188,7 +188,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - _Done 2026-11-19 · 97aeeb7 · Recent books with themed thumbnails and "p. X of N"; reopen through saved handles (picker/drop handles, web URLs, and file:// URLs in the extension), else a calm "choose it again"; Library button in the book bar; drop a PDF anywhere._
 
 - [x] **T1.1.8 Extension integration** (done as T1.1.8a + T1.1.8b)
-  - _Closed 2026-11-19 · HASH · The user chose not to add automatic PDF redirects (declarativeNetRequest + all-sites host access): PDFs open in the reader from the toolbar button. No DNR rules, no per-site opt-out needed._
+  - _Closed 2026-11-19 · 370a00f · The user chose not to add automatic PDF redirects (declarativeNetRequest + all-sites host access): PDFs open in the reader from the toolbar button. No DNR rules, no per-site opt-out needed._
   - Spec: §13.1.
   - **Manifest:**
     - permissions: `storage`, `unlimitedStorage`, `declarativeNetRequest`
