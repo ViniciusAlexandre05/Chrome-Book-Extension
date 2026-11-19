@@ -25,6 +25,11 @@ export interface Segment {
   x1: number;
   /** Runs joined into this segment (a split label is several). */
   runCount: number;
+  /**
+   * Where each run's text sits: characters `[from, to)` of `text` span `[x0, x1]`. Lets callers
+   * place a substring (a reference link) within the segment. Optional for hand-built segments.
+   */
+  pieces?: { from: number; to: number; x0: number; x1: number }[];
 }
 
 export interface Line {
@@ -84,6 +89,39 @@ const median = (values: number[]): number => {
 };
 
 /** Groups runs into lines, top to bottom, each with its segments left to right. */
+/** x of character `index` in a segment, interpolated within its run (glyph widths unknown). */
+export function charX(seg: Segment, index: number): number {
+  const pieces = seg.pieces ?? [{ from: 0, to: seg.text.length, x0: seg.x0, x1: seg.x1 }];
+  for (const p of pieces) {
+    if (index <= p.to) {
+      // Proportional fonts: weight characters by typical advance width, not equally, so a
+      // reference in the middle of a long run lands on its glyphs (hotspot accuracy).
+      const total = textWidth(seg.text, p.from, p.to);
+      const t = total > 0 ? textWidth(seg.text, p.from, Math.max(p.from, index)) / total : 0;
+      return p.x0 + Math.min(1, Math.max(0, t)) * (p.x1 - p.x0);
+    }
+  }
+  return seg.x1;
+}
+
+/** Typical advance widths (em) of a proportional text font; good enough to place substrings. */
+function advance(ch: string): number {
+  if (ch === ' ') return 0.25;
+  if ("il.,:;!|'`".includes(ch)) return 0.28;
+  if ('jft()[]{}r-/'.includes(ch)) return 0.36;
+  if ('mw'.includes(ch)) return 0.76;
+  if ('MW'.includes(ch)) return 0.9;
+  if (ch >= 'A' && ch <= 'Z') return 0.68;
+  if (ch >= '0' && ch <= '9') return 0.5;
+  return 0.5;
+}
+
+function textWidth(text: string, from: number, to: number): number {
+  let w = 0;
+  for (let i = from; i < to && i < text.length; i++) w += advance(text[i] ?? ' ');
+  return w;
+}
+
 export function buildLines(runs: readonly TextRun[], opts: LineOptions = {}): Line[] {
   const tol = opts.baselineTolerance ?? 0.3;
   const wordGap = opts.wordGap ?? 0.2;
@@ -119,13 +157,21 @@ export function buildLines(runs: readonly TextRun[], opts: LineOptions = {}): Li
     for (const r of byX) {
       const gap = seg ? r.x0 - seg.x1 : Infinity;
       if (!seg || gap > segmentGap * height) {
-        seg = { text: r.text, x0: r.x0, x1: r.x1, runCount: 1 };
+        seg = {
+          text: r.text,
+          x0: r.x0,
+          x1: r.x1,
+          runCount: 1,
+          pieces: [{ from: 0, to: r.text.length, x0: r.x0, x1: r.x1 }],
+        };
         segments.push(seg);
         continue;
       }
       // Overlapping or touching runs (split labels, kerned OCR pieces) join without a space.
       const space = gap > wordGap * height && !seg.text.endsWith(' ') && !r.text.startsWith(' ');
+      const from = seg.text.length + (space ? 1 : 0);
       seg.text += (space ? ' ' : '') + r.text;
+      seg.pieces?.push({ from, to: seg.text.length, x0: r.x0, x1: r.x1 });
       seg.x1 = Math.max(seg.x1, r.x1);
       seg.runCount++;
     }

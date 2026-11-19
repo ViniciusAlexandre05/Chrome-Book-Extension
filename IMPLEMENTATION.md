@@ -233,7 +233,8 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - Spec: §3.2 step 4. Prose-line detection, gap rule, multi-line equations.
   - Acceptance: synthetic bboxes are within 4 pt of the expected boxes.
 
-- [ ] **T1.2.4 Reference parser** 🧪
+- [x] **T1.2.4 Reference parser** 🧪
+  - _Done 2026-11-19 · HASH · Every §3.3 form and exclusion unit-tested; on PDF.js text, exactly the expected references in every fixture (1,960 in the long book), links only for existing labels. Found: justified lines squeeze spaces ("followingEq. (3.1)"), and one fixture recorded "(3.2) and (3.4)" as two references (fixed in the generator)._
   - Spec: §3.3. All reference forms, ranges, exclusion words; returns link spans with page-space rects.
   - Acceptance: tests cover every form and exclusion listed in the spec.
 

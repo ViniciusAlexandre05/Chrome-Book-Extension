@@ -222,7 +222,8 @@ async function exercisesDuplicates() {
   w.paragraph([w.words(8), 'show that', parenRef('3.1'), 'holds', w.words(6)]);
   w.paragraph([dis('3.2', 'exercise'), w.words(12)]);
   eq(w, '3.2', 2); // duplicate of the body's (3.2)
-  w.paragraph([w.words(5), 'using', parenRef('3.2'), 'and', parenRef('3.4'), w.words(6)]);
+  // One "and" reference (§3.3 form), as in the references case, not two separate ones.
+  w.paragraph([w.words(5), 'using', ref('(3.2) and (3.4)', 'and', ['3.2', '3.4']), w.words(6)]);
   w.newPage();
   w.chapter = '4';
   w.section = 'body';
