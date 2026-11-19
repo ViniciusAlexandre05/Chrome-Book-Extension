@@ -253,7 +253,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
     - Measured 2026-11-18 (`docs/ocr-feasibility.md`): pixel label detection found 98/98 with 0 false positives; label-crop OCR (tesseract.js) named 98/98 correctly at ~7 ms/label on PC (~30–50 ms estimated on the tablet). Full-page OCR (~2 s/page on PC) is not viable on the tablet. The user approved label OCR (2026-11-18), built in T1.2.0: 98/98 on the private chapter, so the ≥95% target applies to all labels, including those missing from the text layer.
 
 - [x] **T1.2.6 Link hotspots, Equations sidebar, Ctrl+E**
-  - _Done 2026-11-19 · HASH · Acceptance e2e: Ctrl+E → 4.43 → Enter lands on p. 142 of the long book. Links resolve duplicates to the closest definition before them; until equation windows (T1.3.2) a link click and Shift+Enter jump to the equation._
+  - _Done 2026-11-19 · f775570 · Acceptance e2e: Ctrl+E → 4.43 → Enter lands on p. 142 of the long book. Links resolve duplicates to the closest definition before them; until equation windows (T1.3.2) a link click and Shift+Enter jump to the equation._
   - Spec: §3.3, §13.2.
   - Hotspot `<a>` overlays on visible pages only, built from the index (no full text layer).
   - Equations sidebar: virtualized list with search.
