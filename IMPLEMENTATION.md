@@ -216,7 +216,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - Acceptance: synthetic golden (`scripts/label-ocr-golden.test.ts`) and private golden (`scripts/private-fixtures/label-pipeline.test.ts`) name every label with no extras; e2e runs OCR in the web harness and the extension with no requests leaving the page's origin.
 
 - [x] **T1.2.1 Line builder** 🧪
-  - _Done 2026-11-19 · HASH · Every synthetic label is one exact `(label)` segment on its side; all references found; all 84 clean labels of the private chapter found. OCR text boxes sit up to ~10 pt off the ink, so scan goldens compare segment centers._
+  - _Done 2026-11-19 · 5b52a17 · Every synthetic label is one exact `(label)` segment on its side; all references found; all 84 clean labels of the private chapter found. OCR text boxes sit up to ~10 pt off the ink, so scan goldens compare segment centers._
   - Spec: §3.2 step 1. `core/equations/lines.ts` merges PDF.js text items into lines (baseline tolerance 0.3 × font height) and joins split runs.
   - Acceptance: unit tests with recorded text-item JSON from synthetic and private fixtures.
 
