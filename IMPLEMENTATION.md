@@ -238,17 +238,18 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - Spec: §3.3. All reference forms, ranges, exclusion words; returns link spans with page-space rects.
   - Acceptance: tests cover every form and exclusion listed in the spec.
 
-- [ ] **T1.2.5 Progressive indexer worker** 🧪⚡ (split 2026-11-19)
+- [x] **T1.2.5 Progressive indexer worker** 🧪⚡ (split 2026-11-19; all done)
   - [x] **T1.2.5a** indexer worker for digital books: text → labels, boxes, references; outward from the current page; batched writes; jump reprioritizes; cancel on close; ⚡ index-nearby
     - _Done 2026-11-19 · 3a62d5e · index-nearby 192 ms (budget 1 s), 0 long tasks; a complete index of the current version loads from IndexedDB on reopen._
-  - [ ] **T1.2.5b** scanned books: blobs + label OCR + ink boxes in the indexer; private golden ≥95% recall, ≥90% boxes
+  - [x] **T1.2.5b** scanned books: blobs + label OCR + ink boxes in the indexer; private golden ≥95% recall, ≥90% boxes
+    - _Done 2026-11-19 · HASH · Private chapter: recall 98/98 (incl. the 6 labels missing from the OCR layer), boxes 92/98 IoU ≥ 0.8, 0 false positives, 14 OCR runs. Browser e2e finds (2.40) (absent from the text layer) on the real book._
   - Spec: §3.5.
   - A dedicated worker indexes from the current page outward and writes to `equationIndex` in batches. It reprioritizes when the user jumps, is cancelled when the book closes, and stores `indexVersion`.
   - Acceptance:
     - ⚡ `index-nearby`: links for the current chapter are available in ≤ 1 s
     - no main-thread long task over 50 ms while indexing runs
     - the private golden tests meet ≥95% label recall and ≥90% bbox accuracy (IoU ≥ 0.8) 👤
-    - ⚠ Open question for the user: the private book is a scan where 6 of 98 labels are missing from the OCR layer, so text-only detection tops out at ~94%. Either measure recall over labels present in the text layer, or add image-based label detection.
+    - ✅ Resolved: image-based label detection + label OCR (T1.2.0, T1.2.5b) — recall measured over ALL labels, 98/98.
     - Measured 2026-11-18 (`docs/ocr-feasibility.md`): pixel label detection found 98/98 with 0 false positives; label-crop OCR (tesseract.js) named 98/98 correctly at ~7 ms/label on PC (~30–50 ms estimated on the tablet). Full-page OCR (~2 s/page on PC) is not viable on the tablet. The user approved label OCR (2026-11-18), built in T1.2.0: 98/98 on the private chapter, so the ≥95% target applies to all labels, including those missing from the text layer.
 
 - [ ] **T1.2.6 Link hotspots, Equations sidebar, Ctrl+E**

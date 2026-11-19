@@ -1,13 +1,20 @@
-import { INDEX_VERSION, type IndexSnapshot, type PdfJsTextItem } from '@reader/core';
+import { INDEX_VERSION, type IndexSnapshot, type LabelOcr, type PdfJsTextItem } from '@reader/core';
 import type { Repositories } from '@reader/storage';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { outwardOrder } from '../book/auto-trim';
-import type { IndexRequest } from './index-worker';
+import { browserOcrPaths } from '../ocr/assets';
+import { createTesseractLabelOcr } from '../ocr/tesseract-label-ocr';
+import { loadPdfJs } from '../pdf/open-pdf';
+import { createPdfRenderBackend } from '../pdf/pdf-render-backend';
+import type { RenderBackend } from '../render/render-scheduler';
+import type { IndexRequest, IndexResponse } from './index-worker';
 
 /** Pages around the start that make "the current chapter" (§3.5: its links within ~1 s). */
 const NEARBY = 20;
 /** Snapshot (and save) every this many pages after the first batch. */
 const BATCH = 25;
+/** Scanned pages are read at this many device px per point (labels need ~2 px/pt). */
+const SCAN_SCALE = 2;
 
 export interface IndexerOptions {
   doc: PDFDocumentProxy;
@@ -20,10 +27,33 @@ export interface IndexerOptions {
 }
 
 /**
+ * Whether the book is a scan with an OCR text layer: sample pages paint a full-page image under
+ * invisible text (rendering mode 3), which is how OCR layers are stored.
+ */
+async function isScanned(doc: PDFDocumentProxy, around: number): Promise<boolean> {
+  const { OPS } = await loadPdfJs();
+  const n = doc.numPages;
+  const samples = [...new Set([around, around + 1, around + 2].map((p) => Math.min(n - 1, p)))];
+  let votes = 0;
+  for (const p of samples) {
+    const ops = await (await doc.getPage(p + 1)).getOperatorList();
+    const image = ops.fnArray.some(
+      (f) => f === OPS.paintImageXObject || f === OPS.paintInlineImageXObject,
+    );
+    const invisibleText = ops.fnArray.some(
+      (f, i) => f === OPS.setTextRenderingMode && (ops.argsArray[i] as number[] | null)?.[0] === 3,
+    );
+    if (image && invisibleText) votes++;
+  }
+  return votes * 2 > samples.length;
+}
+
+/**
  * Indexes a book progressively (PLAN.md §3.5): outward from the reader's page, so the chapter
  * being read gets its links first; the rest follows in the background. Text comes from PDF.js
  * (parsed in its worker); detection runs in the indexer worker; results are saved per batch, so
- * reopening a fully indexed book costs nothing.
+ * reopening a fully indexed book costs nothing. Scanned books also send each page's image (for
+ * label blobs and ink boxes) and have unreadable labels OCR'd (T1.2.5b).
  */
 export class Indexer {
   private readonly opts: IndexerOptions;
@@ -32,18 +62,16 @@ export class Indexer {
   private readonly done = new Set<number>();
   private stopped = false;
   private nextId = 0;
-  private readonly waiting = new Map<number, (s: IndexSnapshot) => void>();
+  private readonly snapshots = new Map<number, (s: IndexSnapshot) => void>();
+  private readonly pageDone = new Map<number, () => void>();
+  private backend: RenderBackend | null = null;
+  private ocr: Promise<LabelOcr> | null = null;
 
   constructor(opts: IndexerOptions) {
     this.opts = opts;
     this.queue = outwardOrder(opts.startPage, opts.doc.numPages);
     this.worker = new Worker(new URL('./index-worker.ts', import.meta.url), { type: 'module' });
-    this.worker.onmessage = (
-      e: MessageEvent<{ type: 'snapshot'; id: number; snapshot: IndexSnapshot }>,
-    ) => {
-      this.waiting.get(e.data.id)?.(e.data.snapshot);
-      this.waiting.delete(e.data.id);
-    };
+    this.worker.onmessage = (e: MessageEvent<IndexResponse>) => void this.onMessage(e.data);
   }
 
   /** Runs until the book is indexed or `destroy` is called. */
@@ -67,12 +95,14 @@ export class Indexer {
         );
         return;
       }
+      if (await isScanned(doc, this.opts.startPage)) this.backend = createPdfRenderBackend(doc);
       let sinceSnapshot = 0;
       let first = true;
       while (!this.stopped && this.queue.length > 0) {
         const page = this.queue.shift();
         if (page === undefined || this.done.has(page)) continue;
         await this.feed(page);
+        if (this.stopped) return;
         this.done.add(page);
         sinceSnapshot++;
         const batchFull = first
@@ -99,7 +129,39 @@ export class Indexer {
     this.stopped = true;
     this.queue = [];
     this.worker.terminate();
-    this.waiting.clear();
+    this.snapshots.clear();
+    for (const resolve of this.pageDone.values()) resolve();
+    this.pageDone.clear();
+    void this.ocr?.then((o) => o.terminate()).catch(() => {});
+  }
+
+  private async onMessage(msg: IndexResponse): Promise<void> {
+    if (msg.type === 'snapshot') {
+      this.snapshots.get(msg.id)?.(msg.snapshot);
+      this.snapshots.delete(msg.id);
+    } else if (msg.type === 'page-done') {
+      this.pageDone.get(msg.page)?.();
+      this.pageDone.delete(msg.page);
+    } else {
+      // Label crops the text layer couldn't read: our OCR, loaded only when first needed.
+      try {
+        this.ocr ??= createTesseractLabelOcr(browserOcrPaths(document.baseURI));
+        const ocr = await this.ocr;
+        const texts: string[] = [];
+        for (const crop of msg.crops) texts.push(await ocr.recognize(crop));
+        if (!this.stopped) this.post({ type: 'ocr-result', page: msg.page, texts });
+      } catch (err) {
+        // Without OCR the page still gets its clean labels and sequence guesses.
+        if (!this.stopped) {
+          this.opts.onError?.(err);
+          this.post({ type: 'ocr-result', page: msg.page, texts: [] });
+        }
+      }
+    }
+  }
+
+  private post(msg: IndexRequest, transfer: Transferable[] = []): void {
+    this.worker.postMessage(msg, transfer);
   }
 
   private async feed(page: number): Promise<void> {
@@ -111,16 +173,30 @@ export class Indexer {
         ? [{ str: it.str, transform: it.transform as number[], width: it.width, height: it.height }]
         : [],
     );
-    const msg: IndexRequest = { type: 'page', page, items, height: proxy.view[3] ?? 0 };
-    this.worker.postMessage(msg);
+    const height = proxy.view[3] ?? 0;
+    const finished = new Promise<void>((resolve) => this.pageDone.set(page, resolve));
+    if (this.backend) {
+      const widthPt = (proxy.view[2] ?? 0) - (proxy.view[0] ?? 0);
+      const width = Math.round(widthPt * SCAN_SCALE);
+      const bitmap = await this.backend.render(page, width, new AbortController().signal);
+      if (this.stopped) {
+        bitmap.close();
+        return;
+      }
+      this.post({ type: 'scan-page', page, items, height, bitmap, scale: width / widthPt }, [
+        bitmap,
+      ]);
+    } else {
+      this.post({ type: 'page', page, items, height });
+    }
+    await finished;
   }
 
   private snapshot(): Promise<IndexSnapshot> {
     const id = this.nextId++;
     return new Promise((resolve) => {
-      this.waiting.set(id, resolve);
-      const msg: IndexRequest = { type: 'snapshot', id };
-      this.worker.postMessage(msg);
+      this.snapshots.set(id, resolve);
+      this.post({ type: 'snapshot', id });
     });
   }
 
