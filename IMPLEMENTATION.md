@@ -171,7 +171,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - [x] **T1.1.7a** auto trim: ink-box scan in a worker, odd/even crops cached in Book, applied in layout
     - _Done 2026-11-19 · 4480a78 · "Trim margins (this book)" in Appearance; 160 px renders scanned in a worker, crops from 10th/90th percentiles per page parity, applied after 8 pages and refined only on > 0.5% change; boxes saved in Book.contentBoxes._
   - [x] **T1.1.7b** manual trim: drag the crop edges once for the whole book
-    - _Done 2026-11-19 · HASH · "Adjust trim…" shows the page whole at fit-page with four draggable (and arrow-key nudgeable) edges; Done saves page.manualCrop + trimMargins "manual" for the book; Esc cancels; the previous view is restored._
+    - _Done 2026-11-19 · 8cef6ba · "Adjust trim…" shows the page whole at fit-page with four draggable (and arrow-key nudgeable) edges; Done saves page.manualCrop + trimMargins "manual" for the book; Esc cancels; the previous view is restored._
   - For each page, compute the content bounding box from its low-res render (scan for non-background pixels in a worker). Cache it in `Book`.
   - Apply it as a crop in layout.
   - Settings: off / auto / manual (drag the crop edges once for the whole book).
