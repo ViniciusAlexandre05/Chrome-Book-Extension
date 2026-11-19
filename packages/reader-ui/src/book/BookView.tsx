@@ -4,6 +4,9 @@ import {
   cropForPage,
   stepZoom,
   themePageRecolor,
+  entryPosition,
+  resolveLabel,
+  type EquationEntry,
   type IndexSnapshot,
   type PageSettings,
   type ZoomMode,
@@ -22,7 +25,8 @@ import { pageColorsFilter } from '../theme/page-colors-filter';
 import { PageScroller } from '../viewer/page-scroller';
 import { resolveDestination, type OutlineNode } from '../pdf/outline';
 import { AppearanceMenu } from './AppearanceMenu';
-import { BookSidebar } from './BookSidebar';
+import { BookSidebar, type SidebarTab } from './BookSidebar';
+import { EquationPalette } from './EquationPalette';
 import type { BookSession } from './open-book';
 import { PageNumberBox, type PageNumberBoxHandle } from './PageNumberBox';
 import { PositionJournal, browserJournalStore } from './position-journal';
@@ -78,6 +82,10 @@ export function BookView({
   const zoomBox = useRef<ZoomControlsHandle>(null);
   const [error, setError] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarTab, setSidebarTab] = useState<SidebarTab>('contents');
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  /** Latest index entries, for link clicks handled outside React (the scroller). */
+  const entriesRef = useRef<readonly EquationEntry[]>([]);
   const [index, setIndex] = useState<{ snapshot: IndexSnapshot; complete: boolean } | null>(null);
   const indexerRef = useRef<Indexer | null>(null);
   /** Starts the indexer; set by the indexing effect, called once the first page is on screen. */
@@ -122,6 +130,10 @@ export function BookView({
       initialZoom: initialZoom(zoomSetting, startPosition?.zoom),
       onZoomChange: (mode, zoom) => zoomBox.current?.setZoom(mode, zoom),
       onPosition: (pos) => saver.update(pos),
+      onLink: (label, fromPage) => {
+        const entry = resolveLabel(entriesRef.current, label, fromPage);
+        if (entry) goToEquation(entry);
+      },
       onPageChange: (page) => {
         pageBox.current?.setPage(page);
         // A jump (not reading on): index around the new place next.
@@ -265,6 +277,25 @@ export function BookView({
     };
   }, [session, repos]);
 
+  // Reference hotspots (§3.3): only labels the index knows become links.
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    const snapshot = index?.snapshot;
+    if (!scroller || !snapshot) return;
+    entriesRef.current = snapshot.entries;
+    const known = new Set(snapshot.entries.map((e) => e.label));
+    const byPage = new Map<number, { label: string; rect: [number, number, number, number] }[]>();
+    for (const r of snapshot.references) {
+      for (const span of r.spans) {
+        if (!known.has(span.label)) continue;
+        const list = byPage.get(r.page) ?? [];
+        list.push({ label: span.label, rect: span.rect });
+        byPage.set(r.page, list);
+      }
+    }
+    scroller.setLinks((page) => byPage.get(page) ?? []);
+  }, [index]);
+
   // Library thumbnail, once per book, after the reader has settled in (never competes with open).
   useEffect(() => {
     if (session.book.thumbnail) return;
@@ -286,6 +317,7 @@ export function BookView({
   useEffect(() => {
     const actions: [string, () => void][] = [
       ['go-to-page', () => pageBox.current?.focus()],
+      ['equation-palette', () => setPaletteOpen(true)],
       ['zoom-in', () => zoomStep(1)],
       ['zoom-out', () => zoomStep(-1)],
       ['zoom-fit-width', () => scrollerRef.current?.setZoomMode({ kind: 'fit-width' })],
@@ -304,6 +336,13 @@ export function BookView({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
+  /** Jumps to an equation (a little above it). */
+  function goToEquation(entry: EquationEntry) {
+    const height = session.pageSizes()[entry.page]?.[1] ?? 0;
+    scrollerRef.current?.scrollToPosition(entryPosition(entry, height));
+    pagesRef.current?.focus({ preventScroll: true });
+  }
 
   function goToOutline(node: OutlineNode) {
     resolveDestination(session.doc, node.dest).then(
@@ -377,7 +416,15 @@ export function BookView({
       <div className="book-view__body">
         {sidebarOpen && (
           <div id="book-sidebar" className="book-view__sidebar">
-            <BookSidebar doc={session.doc} onSelect={goToOutline} />
+            <BookSidebar
+              doc={session.doc}
+              tab={sidebarTab}
+              onTab={setSidebarTab}
+              onSelectOutline={goToOutline}
+              equations={index?.snapshot.entries ?? []}
+              equationsComplete={index?.complete ?? false}
+              onSelectEquation={goToEquation}
+            />
           </div>
         )}
         <div
@@ -387,6 +434,24 @@ export function BookView({
           aria-label="Pages"
         />
       </div>
+      {paletteOpen && (
+        <EquationPalette
+          entries={index?.snapshot.entries ?? []}
+          onGo={(entry) => {
+            setPaletteOpen(false);
+            goToEquation(entry);
+          }}
+          // Equation windows arrive with T1.3.2; until then Shift+Enter also jumps.
+          onOpenWindow={(entry) => {
+            setPaletteOpen(false);
+            goToEquation(entry);
+          }}
+          onClose={() => {
+            setPaletteOpen(false);
+            pagesRef.current?.focus({ preventScroll: true });
+          }}
+        />
+      )}
       {editingTrim && (
         <TrimEditor
           initial={[...manualCrop] as CropBox}

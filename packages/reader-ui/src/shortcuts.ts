@@ -16,6 +16,7 @@ export interface Shortcut {
 
 export const SHORTCUTS = [
   { id: 'go-to-page', keys: ['g'], description: 'Go to page' },
+  { id: 'equation-palette', keys: ['Ctrl+e'], description: 'Go to an equation' },
   { id: 'zoom-in', keys: ['Ctrl+=', 'Ctrl++'], description: 'Zoom in' },
   { id: 'zoom-out', keys: ['Ctrl+-'], description: 'Zoom out' },
   { id: 'zoom-fit-width', keys: ['Ctrl+0'], description: 'Fit width' },

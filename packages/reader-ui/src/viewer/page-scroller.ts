@@ -50,6 +50,10 @@ export interface ScrollerOptions {
   onFirstPaint?: () => void;
   /** Called when the page at the top of the view changes (0-based). Not per frame. */
   onPageChange?: (page: number) => void;
+  /** Equation reference hotspots of a page (§3.3), page-space rects (points, top-left). */
+  links?: (page: number) => readonly PageLink[];
+  /** A hotspot was activated (click or Enter). */
+  onLink?: (label: string, page: number) => void;
   /** Called when the zoom (mode or value) changes. */
   onZoomChange?: (mode: ZoomMode, zoom: number) => void;
 }
@@ -57,6 +61,11 @@ export interface ScrollerOptions {
 interface Detail {
   canvas: HTMLCanvasElement;
   key: string;
+}
+
+export interface PageLink {
+  label: string;
+  rect: readonly [number, number, number, number];
 }
 
 interface Slot {
@@ -101,6 +110,7 @@ export class PageScroller {
   private readonly opts: ScrollerOptions;
   private sizes: readonly PageSize[];
   private cropOf: (page: number) => Crop;
+  private linksOf: (page: number) => readonly PageLink[];
   /** Page sizes as displayed: cropped when trimming. */
   private shown: PageSize[] = [];
   private mode: ZoomMode;
@@ -137,6 +147,7 @@ export class PageScroller {
     this.padding = options.padding ?? 16;
     this.sizes = options.sizes;
     this.cropOf = options.crop ?? (() => NO_CROP);
+    this.linksOf = options.links ?? (() => []);
     this.shown = this.shownSizes();
     this.filter = options.filter;
     this.mode = options.initialZoom ?? { kind: 'fit-width' };
@@ -205,6 +216,12 @@ export class PageScroller {
     this.sizes = sizes;
     this.shown = this.shownSizes();
     this.relayout({ x: 0, y: 0 });
+  }
+
+  /** The index changed: rebuild the hotspots of the pages on screen (cheap: few per page). */
+  setLinks(links: (page: number) => readonly PageLink[]): void {
+    this.linksOf = links;
+    for (const slot of this.slots.values()) this.buildLinks(slot);
   }
 
   /** Trim margins changed (measured, toggled): relayout, keeping the place. */
@@ -571,6 +588,7 @@ export class PageScroller {
     sheet.append(canvas);
     el.append(sheet);
     const slot: Slot = { page, el, sheet, canvas, drawnWidth: 0, detail: null };
+    this.buildLinks(slot);
     this.placeSlot(slot);
     this.content.append(el);
     this.slots.set(page, slot);
@@ -591,6 +609,37 @@ export class PageScroller {
     slot.sheet.style.transform = `translate(${-sh.crop[0] * sh.w}px, ${-sh.crop[1] * sh.h}px)`;
     // A detail overlay belongs to one zoom; it's re-requested for the new layout.
     if (slot.detail) slot.detail.key = '';
+  }
+
+  /**
+   * Hotspot anchors for a slot's references, positioned in percent of the page so zooming never
+   * rebuilds them. Real links: focusable, Enter activates (keyboard access).
+   */
+  private buildLinks(slot: Slot): void {
+    slot.sheet.querySelector('.page-scroller__links')?.remove();
+    const links = this.linksOf(slot.page);
+    if (links.length === 0) return;
+    const [w, h] = this.sizes[slot.page] ?? [1, 1];
+    const layer = document.createElement('div');
+    layer.className = 'page-scroller__links';
+    for (const link of links) {
+      const a = document.createElement('a');
+      a.className = 'eq-link';
+      a.href = `#eq-${link.label}`;
+      a.dataset.label = link.label;
+      a.setAttribute('aria-label', `Equation ${link.label}`);
+      const [x0, y0, x1, y1] = link.rect;
+      a.style.left = `${(x0 / w) * 100}%`;
+      a.style.top = `${(y0 / h) * 100}%`;
+      a.style.width = `${((x1 - x0) / w) * 100}%`;
+      a.style.height = `${((y1 - y0) / h) * 100}%`;
+      a.addEventListener('click', (e) => {
+        e.preventDefault();
+        this.opts.onLink?.(link.label, slot.page);
+      });
+      layer.append(a);
+    }
+    slot.sheet.append(layer);
   }
 
   private draw(canvas: HTMLCanvasElement, bitmap: ImageBitmap): boolean {

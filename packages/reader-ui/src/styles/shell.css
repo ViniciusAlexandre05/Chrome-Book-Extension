@@ -550,3 +550,160 @@
   font-size: var(--font-size-sm);
   font-variant-numeric: tabular-nums;
 }
+
+/* Equation reference hotspots (§3.3): invisible until hovered or focused, over the page image. */
+.page-scroller__links {
+  position: absolute;
+  inset: 0;
+}
+
+.eq-link {
+  position: absolute;
+  /* A little larger than the glyphs (their x is estimated): easier to hit. */
+  margin: -2px -3px;
+  padding: 2px 3px;
+  border-radius: var(--radius-sm);
+}
+
+.eq-link:hover {
+  background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+}
+
+.eq-link:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+  box-shadow: none;
+}
+
+/* Sidebar tabs. */
+.book-sidebar__tabs {
+  display: flex;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.book-sidebar__tab {
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.book-sidebar__tab[aria-selected='true'] {
+  border-bottom-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+/* Equations tab: search + virtualized list. */
+.equation-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  height: calc(100vh - 140px);
+}
+
+.equation-list__search,
+.palette__input {
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-ui-bg);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.virtual-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.virtual-list__row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+}
+
+.equation-list__row {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  height: 100%;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  align-items: center;
+}
+
+.equation-list__row:hover {
+  background: var(--color-ui-bg);
+}
+
+.equation-list__page {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* Ctrl+E palette. */
+.palette-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-palette);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 15vh;
+  background: color-mix(in srgb, var(--color-ui-bg) 40%, transparent);
+}
+
+.palette {
+  width: min(420px, 90vw);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-window);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.palette__results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.palette__result,
+.palette__empty {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.palette__result {
+  cursor: pointer;
+}
+
+.palette__result[aria-selected='true'] {
+  background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+}
+
+.palette__empty {
+  color: var(--color-text-muted);
+}

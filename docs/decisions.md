@@ -218,3 +218,10 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **`INDEX_VERSION` 2:** indexes built by T1.2.5a (text only) are rebuilt.
 - **Acceptance (private chapter):** recall 98/98, boxes 92/98 IoU ≥ 0.8, 0 false positives, 14 OCR runs (`scripts/private-fixtures/index-pipeline.test.ts`, same core functions as the worker). The T1.2.5 open question is resolved by measuring recall over all labels.
 - **The label side is cached in the worker** (re-learned for the first 40 pages, then every 20): recomputing it from all pages for every page would be quadratic on a 400-page scan.
+
+## 2026-11-19 · T1.2.6 · Links, Equations tab, Ctrl+E
+- **Hotspots** are real `<a>` elements in a layer per visible page (inside the page "sheet", so crop and zoom apply), positioned in percent of the page so zooming never rebuilds them; rebuilt only when an index snapshot arrives. Only labels present in the index become links (§3.3). They're slightly padded (reference x positions are estimated, T1.2.4) and invisible until hovered or focused; keyboard users can tab to them.
+- **Until equation windows exist (T1.3.2)** a link click and Shift+Enter in the palette jump to the equation (a little above it); T1.3 turns them into the hover preview / pinned window.
+- **Duplicate labels (§3.4):** `resolveLabel` takes the definition closest before the reference's page (same chapter or exercise section), else the nearest after.
+- **Equations tab:** `searchLabels` (exact match first, then prefix matches in label order; ignores parentheses and an "Eq." prefix) over a virtualized list (`VirtualList`: fixed rows, re-renders only when the first visible row changes).
+- **Ctrl+E** is registered in `shortcuts.ts` and prevented from reaching the browser.

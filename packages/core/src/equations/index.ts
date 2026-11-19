@@ -9,3 +9,4 @@ export * from './ink-bbox.ts';
 export * from './references.ts';
 export * from './book-index.ts';
 export * from './scan-page.ts';
+export * from './resolve.ts';
