@@ -7,3 +7,4 @@ export * from './labels.ts';
 export * from './bbox.ts';
 export * from './ink-bbox.ts';
 export * from './references.ts';
+export * from './book-index.ts';

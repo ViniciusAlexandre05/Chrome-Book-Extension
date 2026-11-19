@@ -4,11 +4,13 @@ import {
   cropForPage,
   stepZoom,
   themePageRecolor,
+  type IndexSnapshot,
   type PageSettings,
   type ZoomMode,
 } from '@reader/core';
 import { TrimMeasurer } from '../pdf/trim-measurer';
 import { makeThumbnail } from '../pdf/thumbnail';
+import { Indexer } from '../indexer/indexer';
 import { useSettingsStore } from '../app-context';
 import { TrimEditor, type CropBox } from './TrimEditor';
 import { runAutoTrim, type ContentBoxes } from './auto-trim';
@@ -76,6 +78,11 @@ export function BookView({
   const zoomBox = useRef<ZoomControlsHandle>(null);
   const [error, setError] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [index, setIndex] = useState<{ snapshot: IndexSnapshot; complete: boolean } | null>(null);
+  const indexerRef = useRef<Indexer | null>(null);
+  /** Starts the indexer; set by the indexing effect, called once the first page is on screen. */
+  const startIndexing = useRef<(() => void) | null>(null);
+  const indexCenter = useRef(0);
   // The filter at creation time; later theme changes go through setFilter (no re-creation).
   // The filter is one shared SVG element whose url never changes; what changes is its matrix.
   // So redraws are keyed on the matrix, not on the filter string.
@@ -115,11 +122,19 @@ export function BookView({
       initialZoom: initialZoom(zoomSetting, startPosition?.zoom),
       onZoomChange: (mode, zoom) => zoomBox.current?.setZoom(mode, zoom),
       onPosition: (pos) => saver.update(pos),
-      onPageChange: (page) => pageBox.current?.setPage(page),
+      onPageChange: (page) => {
+        pageBox.current?.setPage(page);
+        // A jump (not reading on): index around the new place next.
+        if (Math.abs(page - indexCenter.current) > 10) {
+          indexCenter.current = page;
+          indexerRef.current?.jumpTo(page);
+        }
+      },
       onFirstPaint: () => {
         if (performance.getEntriesByName('first-page-rendered', 'mark').length === 0) {
           performance.mark('first-page-rendered');
         }
+        startIndexing.current?.();
       },
     });
     scrollerRef.current = scroller;
@@ -218,6 +233,37 @@ export function BookView({
     // manualCrop is compared by value (a new array each render).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session, repos, trim, manualCrop.join(','), editingTrim]);
+
+  // Equation index (§3.5): starts after the first page is on screen (never slows opening).
+  useEffect(() => {
+    let indexer: Indexer | null = null;
+    startIndexing.current = () => {
+      if (indexer) return;
+      const page = scrollerRef.current?.position().page ?? 0;
+      indexCenter.current = page;
+      indexer = new Indexer({
+        doc: session.doc,
+        bookId: session.book.id,
+        repos,
+        startPage: page,
+        onSnapshot: (snapshot, complete) => setIndex({ snapshot, complete }),
+        onError: (err) => {
+          if (import.meta.env.DEV) console.error(err);
+        },
+      });
+      indexerRef.current = indexer;
+      void indexer.run();
+    };
+    // The first paint may already have happened (e.g. a cached page).
+    if (performance.getEntriesByName('first-page-rendered', 'mark').length > 0) {
+      startIndexing.current();
+    }
+    return () => {
+      startIndexing.current = null;
+      indexer?.destroy();
+      indexerRef.current = null;
+    };
+  }, [session, repos]);
 
   // Library thumbnail, once per book, after the reader has settled in (never competes with open).
   useEffect(() => {
@@ -321,6 +367,11 @@ export function BookView({
           onMode={(mode) => scrollerRef.current?.setZoomMode(mode)}
           onStep={zoomStep}
         />
+        {index && (
+          <span className="book-view__index" aria-live="polite">
+            {index.snapshot.entries.length} equations{index.complete ? '' : '…'}
+          </span>
+        )}
         {error && <span role="status">{error}</span>}
       </header>
       <div className="book-view__body">

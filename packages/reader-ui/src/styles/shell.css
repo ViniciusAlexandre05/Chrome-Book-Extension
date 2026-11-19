@@ -544,3 +544,9 @@
   font-size: var(--font-size-xl);
   pointer-events: none;
 }
+
+.book-view__index {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}

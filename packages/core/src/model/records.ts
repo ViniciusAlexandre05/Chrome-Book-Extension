@@ -84,6 +84,18 @@ export interface EquationIndex extends BaseRecord {
   style: unknown;
   /** Pages indexed so far: the indexer is progressive (§3.5). */
   indexedPages: number[];
+  /**
+   * References found in the text (§3.3), for link hotspots. Optional: absent on records written
+   * before T1.2.5 (not indexed, no migration).
+   */
+  references?: IndexedReference[];
+}
+
+/** A reference in the text: its labels and one clickable span per label. */
+export interface IndexedReference {
+  page: number;
+  labels: string[];
+  spans: { label: string; rect: Rect }[];
 }
 
 /** User fix of a crop, or a manually added equation (§3.4). Wins over the index. */

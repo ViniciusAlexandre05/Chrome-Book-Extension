@@ -238,7 +238,10 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - Spec: §3.3. All reference forms, ranges, exclusion words; returns link spans with page-space rects.
   - Acceptance: tests cover every form and exclusion listed in the spec.
 
-- [ ] **T1.2.5 Progressive indexer worker** 🧪⚡
+- [ ] **T1.2.5 Progressive indexer worker** 🧪⚡ (split 2026-11-19)
+  - [x] **T1.2.5a** indexer worker for digital books: text → labels, boxes, references; outward from the current page; batched writes; jump reprioritizes; cancel on close; ⚡ index-nearby
+    - _Done 2026-11-19 · HASH · index-nearby 192 ms (budget 1 s), 0 long tasks; a complete index of the current version loads from IndexedDB on reopen._
+  - [ ] **T1.2.5b** scanned books: blobs + label OCR + ink boxes in the indexer; private golden ≥95% recall, ≥90% boxes
   - Spec: §3.5.
   - A dedicated worker indexes from the current page outward and writes to `equationIndex` in batches. It reprioritizes when the user jumps, is cancelled when the book closes, and stores `indexVersion`.
   - Acceptance:
