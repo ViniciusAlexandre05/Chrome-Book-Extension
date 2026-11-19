@@ -101,6 +101,19 @@ export function AppearanceMenu() {
             Original colors for this book
           </label>
 
+          <label className="appearance__check">
+            <input
+              type="checkbox"
+              checked={settings.page.trimMargins !== 'off'}
+              onChange={(e) =>
+                store.update('book', {
+                  page: { trimMargins: e.currentTarget.checked ? 'auto' : 'off' },
+                })
+              }
+            />
+            Trim margins (this book)
+          </label>
+
           <label className="appearance__range">
             <span>Warm filter</span>
             <input

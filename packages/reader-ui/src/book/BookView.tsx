@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { stepZoom, themePageRecolor, type PageSettings, type ZoomMode } from '@reader/core';
+import {
+  NO_CROP,
+  cropForPage,
+  stepZoom,
+  themePageRecolor,
+  type PageSettings,
+  type ZoomMode,
+} from '@reader/core';
+import { TrimMeasurer } from '../pdf/trim-measurer';
+import { runAutoTrim, type ContentBoxes } from './auto-trim';
 import { useRepos, useTheme } from '../app-context';
 import { createPdfRenderBackend } from '../pdf/pdf-render-backend';
 import { RenderScheduler } from '../render/render-scheduler';
@@ -35,12 +44,14 @@ export function BookView({
   originalColors,
   cacheBytes,
   zoomSetting,
+  trim,
 }: {
   session: BookSession;
   originalColors: boolean;
   /** Render cache budget (settings `memory.renderCacheMB`, or automatic by device). */
   cacheBytes: number;
   zoomSetting: PageSettings['zoom'];
+  trim: PageSettings['trimMargins'];
 }) {
   const theme = useTheme();
   const repos = useRepos();
@@ -141,6 +152,39 @@ export function BookView({
     // `matrix` is fully described by `matrixKey`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matrixKey]);
+
+  // Trim margins (T1.1.7): measure ink boxes in the background, crop as they firm up.
+  const boxesRef = useRef<ContentBoxes>(session.book.contentBoxes ?? {});
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    if (trim !== 'auto') {
+      scroller.setCrop(() => NO_CROP);
+      return;
+    }
+    const ac = new AbortController();
+    const measurer = new TrimMeasurer();
+    const bookId = session.book.id;
+    void runAutoTrim({
+      backend: createPdfRenderBackend(session.doc),
+      measurer,
+      pageCount: session.pageCount,
+      startPage: scroller.position().page,
+      initial: boxesRef.current,
+      save: async (boxes) => {
+        boxesRef.current = boxes;
+        await repos.books.update(bookId, { contentBoxes: boxes });
+      },
+      onCrops: (crops) => scroller.setCrop((page) => cropForPage(crops, page)),
+      signal: ac.signal,
+    }).catch((err: unknown) => {
+      if (!ac.signal.aborted && import.meta.env.DEV) console.error(err);
+    });
+    return () => {
+      ac.abort();
+      measurer.destroy();
+    };
+  }, [session, repos, trim]);
 
   // Book shortcuts (listed in shortcuts.ts until the registry, T1.7.4).
   useEffect(() => {

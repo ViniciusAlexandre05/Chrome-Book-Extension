@@ -127,6 +127,7 @@ export function ReaderApp({ platform, settings, initialUrl, repos }: ReaderAppPr
           initialUrl={initialUrl ?? null}
           originalColors={resolved.theme.originalColors}
           zoomSetting={resolved.page.zoom}
+          trimSetting={resolved.page.trimMargins}
           cacheBytes={
             (resolved.memory.renderCacheMB || AUTO_RENDER_CACHE_MB[platform.getDeviceClass()]) *
             1024 *
@@ -153,11 +154,13 @@ function ReaderShell({
   originalColors,
   cacheBytes,
   zoomSetting,
+  trimSetting,
 }: {
   initialUrl: string | null;
   originalColors: boolean;
   cacheBytes: number;
   zoomSetting: PageSettings['zoom'];
+  trimSetting: PageSettings['trimMargins'];
 }) {
   const platform = usePlatform();
   const repos = useRepos();
@@ -233,6 +236,7 @@ function ReaderShell({
         originalColors={originalColors}
         cacheBytes={cacheBytes}
         zoomSetting={zoomSetting}
+        trim={trimSetting}
       />
     );
   }

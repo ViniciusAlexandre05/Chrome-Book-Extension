@@ -1,8 +1,10 @@
 import {
   MAX_DPR,
+  NO_CROP,
   PRIORITY,
   clampZoom,
   computeLayout,
+  croppedSize,
   expandRange,
   fitPageZoom,
   fitWidthZoom,
@@ -16,6 +18,7 @@ import {
   visiblePageRect,
   visibleRange,
   wheelZoomFactor,
+  type Crop,
   type PageLayout,
   type PageSize,
   type RenderClip,
@@ -37,6 +40,8 @@ export interface ScrollerOptions {
   initialPosition?: Pick<ViewPosition, 'page' | 'pageOffset'> | null;
   /** Starting zoom; defaults to fit width. */
   initialZoom?: ZoomMode;
+  /** Trim margins (T1.1.7): the crop of each page, as fractions. Defaults to none. */
+  crop?: (page: number) => Crop;
   /** Pages to keep pre-rendered at low res (markers, Return point; §10.2). */
   bookmarkedPages?: () => readonly number[];
   /** Called (debounced) when the reader's place changes; also on destroy. */
@@ -56,7 +61,9 @@ interface Detail {
 
 interface Slot {
   page: number;
+  /** Clips to the (cropped) page; `sheet` inside holds the whole page, offset by the crop. */
   el: HTMLDivElement;
+  sheet: HTMLDivElement;
   canvas: HTMLCanvasElement;
   /** Width of the bitmap currently drawn (0 = blank placeholder). */
   drawnWidth: number;
@@ -93,6 +100,9 @@ export class PageScroller {
   private readonly padding: number;
   private readonly opts: ScrollerOptions;
   private sizes: readonly PageSize[];
+  private cropOf: (page: number) => Crop;
+  /** Page sizes as displayed: cropped when trimming. */
+  private shown: PageSize[] = [];
   private mode: ZoomMode;
   private layout: PageLayout;
   private contentWidth = 0;
@@ -126,6 +136,8 @@ export class PageScroller {
     this.gap = options.gap ?? 12;
     this.padding = options.padding ?? 16;
     this.sizes = options.sizes;
+    this.cropOf = options.crop ?? (() => NO_CROP);
+    this.shown = this.shownSizes();
     this.filter = options.filter;
     this.mode = options.initialZoom ?? { kind: 'fit-width' };
     this.content = document.createElement('div');
@@ -191,6 +203,14 @@ export class PageScroller {
   /** Page sizes changed (background measuring finished): relayout, keeping the place. */
   setSizes(sizes: readonly PageSize[]): void {
     this.sizes = sizes;
+    this.shown = this.shownSizes();
+    this.relayout({ x: 0, y: 0 });
+  }
+
+  /** Trim margins changed (measured, toggled): relayout, keeping the place. */
+  setCrop(crop: (page: number) => Crop): void {
+    this.cropOf = crop;
+    this.shown = this.shownSizes();
     this.relayout({ x: 0, y: 0 });
   }
 
@@ -235,16 +255,27 @@ export class PageScroller {
     return { x: this.container.clientWidth / 2, y: this.container.clientHeight / 2 };
   }
 
+  private shownSizes(): PageSize[] {
+    return this.sizes.map((s, i) => croppedSize(s, this.cropOf(i)));
+  }
+
+  /** The whole (uncropped) page in CSS px at the current zoom, and its crop. */
+  private sheet(page: number): { w: number; h: number; crop: Crop } {
+    const crop = this.cropOf(page);
+    const [w, h] = this.sizes[page] ?? [0, 0];
+    return { w: w * this.layout.zoom, h: h * this.layout.zoom, crop };
+  }
+
   private computeLayout(): PageLayout {
     const width = Math.max(1, this.container.clientWidth - 2 * this.padding);
     const height = Math.max(1, this.container.clientHeight - 2 * this.padding);
     const zoom =
       this.mode.kind === 'fit-width'
-        ? fitWidthZoom(this.sizes, width)
+        ? fitWidthZoom(this.shown, width)
         : this.mode.kind === 'fit-page'
-          ? fitPageZoom(this.sizes, width, height)
+          ? fitPageZoom(this.shown, width, height)
           : this.mode.zoom;
-    return computeLayout(this.sizes, {
+    return computeLayout(this.shown, {
       zoom: clampZoom(zoom),
       gap: this.gap,
       padding: this.padding,
@@ -395,20 +426,21 @@ export class PageScroller {
     return window.devicePixelRatio || 1;
   }
 
+  /** Aspect of the whole page (renders always cover the whole page; the slot crops it). */
   private aspect(page: number): number {
-    const w = this.layout.widths[page] ?? 1;
-    return (this.layout.heights[page] ?? w) / (w || 1);
+    const [w, h] = this.sizes[page] ?? [1, 1];
+    return h / (w || 1);
   }
 
   private fullWidth = (page: number): number =>
-    renderWidth(this.layout.widths[page] ?? 0, this.aspect(page), this.dpr(), 'full');
+    renderWidth(this.sheet(page).w, this.aspect(page), this.dpr(), 'full');
 
   private lowWidth = (page: number): number =>
-    renderWidth(this.layout.widths[page] ?? 0, this.aspect(page), this.dpr(), 'low');
+    renderWidth(this.sheet(page).w, this.aspect(page), this.dpr(), 'low');
 
   /** Uncapped device width at full sharpness (what the 16 MP cap may cut down). */
   private idealWidth(page: number): number {
-    const css = this.layout.widths[page] ?? 0;
+    const css = this.sheet(page).w;
     return Math.round(css * Math.min(MAX_DPR, Math.max(1, this.dpr())));
   }
 
@@ -424,13 +456,15 @@ export class PageScroller {
   private detailFor(page: number): { width: number; clip: RenderClip; scale: number } | null {
     const ideal = this.idealWidth(page);
     if (ideal <= this.fullWidth(page) * 1.05) return null;
-    const css = this.layout.widths[page] ?? 0;
+    // Rects are in whole-page (sheet) coordinates; the crop only shifts where the sheet sits.
+    const sh = this.sheet(page);
+    const css = sh.w;
     const rect = visiblePageRect(
       {
-        x: this.slotX(page),
-        y: this.layout.tops[page] ?? 0,
-        width: css,
-        height: this.layout.heights[page] ?? 0,
+        x: this.slotX(page) - sh.crop[0] * sh.w,
+        y: (this.layout.tops[page] ?? 0) - sh.crop[1] * sh.h,
+        width: sh.w,
+        height: sh.h,
       },
       {
         x: this.container.scrollLeft,
@@ -513,10 +547,13 @@ export class PageScroller {
     const el = document.createElement('div');
     el.className = 'page-scroller__page';
     el.dataset.page = String(page);
+    const sheet = document.createElement('div');
+    sheet.className = 'page-scroller__sheet';
     const canvas = document.createElement('canvas');
     canvas.dataset.page = String(page);
-    el.append(canvas);
-    const slot: Slot = { page, el, canvas, drawnWidth: 0, detail: null };
+    sheet.append(canvas);
+    el.append(sheet);
+    const slot: Slot = { page, el, sheet, canvas, drawnWidth: 0, detail: null };
     this.placeSlot(slot);
     this.content.append(el);
     this.slots.set(page, slot);
@@ -531,6 +568,10 @@ export class PageScroller {
     slot.el.style.transform = `translate(${this.slotX(slot.page)}px, ${y}px)`;
     slot.el.style.width = `${w}px`;
     slot.el.style.height = `${h}px`;
+    const sh = this.sheet(slot.page);
+    slot.sheet.style.width = `${sh.w}px`;
+    slot.sheet.style.height = `${sh.h}px`;
+    slot.sheet.style.transform = `translate(${-sh.crop[0] * sh.w}px, ${-sh.crop[1] * sh.h}px)`;
     // A detail overlay belongs to one zoom; it's re-requested for the new layout.
     if (slot.detail) slot.detail.key = '';
   }
@@ -578,7 +619,7 @@ export class PageScroller {
     if (!slot.detail) {
       const canvas = document.createElement('canvas');
       canvas.className = 'page-scroller__detail';
-      slot.el.append(canvas);
+      slot.sheet.append(canvas);
       slot.detail = { canvas, key: '' };
     }
     const { canvas } = slot.detail;

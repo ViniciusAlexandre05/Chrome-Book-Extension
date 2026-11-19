@@ -80,7 +80,14 @@
   contain: strict;
 }
 
-.page-scroller__page canvas {
+/* The whole page inside a (possibly cropped) slot; the slot's paint containment clips it. */
+.page-scroller__sheet {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.page-scroller__sheet > canvas[data-page] {
   display: block;
   width: 100%;
   height: 100%;

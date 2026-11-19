@@ -42,6 +42,11 @@ export interface Book extends BaseRecord {
   handleKey: string | null;
   /** Where the book was left, restored on open (T1.1.5). */
   lastPosition: ViewPosition | null;
+  /**
+   * Trim margins (T1.1.7): measured ink box per page index, `[x0, y0, x1, y1]` fractions, null for
+   * blank pages. Optional: absent on records written before T1.1.7 (not indexed, no migration).
+   */
+  contentBoxes?: Record<number, readonly [number, number, number, number] | null>;
 }
 
 export interface ViewPosition {
