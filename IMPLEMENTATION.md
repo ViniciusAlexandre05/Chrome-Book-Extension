@@ -156,7 +156,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
 
 - [ ] **T1.1.6 Reading themes** 🧪⚡ (split 2026-11-19)
   - [x] **T1.1.6a** settings store: global + book levels persisted, live, journaled
-    - _Done 2026-11-19 · HASH · Stored settings load before the first render (no light flash for dark themes); changes journal to localStorage synchronously and save to IndexedDB after 500 ms._
+    - _Done 2026-11-19 · 661b252 · Stored settings load before the first render (no light flash for dark themes); changes journal to localStorage synchronously and save to IndexedDB after 500 ms._
   - [ ] **T1.1.6b** appearance menu (presets, original colors, warm filter, extra dim, schedules) + overlays + ⚡ theme-switch / scroll-1000 in Night
   - Spec: §10.1.
   - Theme presets apply to UI tokens and to pages via the page-recolor matrix, applied as a GPU filter when cached bitmaps are drawn (T1.1.2 decision; no re-render on theme change).
