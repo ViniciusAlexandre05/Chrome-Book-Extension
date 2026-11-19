@@ -37,6 +37,8 @@ export interface PageSettings {
   /** Gap between pages in CSS px at 100% zoom, 0–64. */
   gap: number;
   trimMargins: 'off' | 'auto' | 'manual';
+  /** Manual trim (T1.1.7b): `[x0, y0, x1, y1]` fractions of the page, same for every page. */
+  manualCrop: [number, number, number, number];
   zoom: 'fit-width' | 'fit-page' | 'remembered';
   /** Page image adjustments, applied in the render pass. 1 = unchanged. */
   brightness: number;

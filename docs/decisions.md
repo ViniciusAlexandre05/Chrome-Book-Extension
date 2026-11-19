@@ -165,3 +165,8 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **`Book.contentBoxes`** (page → box or null) is an optional, non-indexed field: older records simply lack it, so no Dexie version bump or migration was needed (only indexed fields are schema).
 - **Layout:** the layout uses the cropped sizes (fit width therefore zooms in); each slot clips a "sheet" holding the whole page, shifted by the crop, so whole-page renders, the cache and high-zoom detail renders work unchanged.
 - **Setting:** "Trim margins (this book)" in the Appearance menu writes `page.trimMargins` at the book level. Manual trim (dragging the edges) is T1.1.7b.
+
+## 2026-11-19 · T1.1.7b · Manual trim
+- **One crop for every page** (`page.manualCrop`, `[x0, y0, x1, y1]` fractions), as the task says; validated in core (clamped to the page, at least 20% each way, malformed values ignored). Choosing it sets `trimMargins: 'manual'` at the book level.
+- **The editor shows the page whole at fit-page** while it's open, then restores the previous zoom and position: the e2e found that on a fit-width page taller than the window, the side handles (at mid-height) and the top or bottom edge were off screen. The view switch happens synchronously before the editor mounts, because it measures the page position on mount (child effects run before the parent's).
+- **Dragging moves DOM nodes directly** (refs, pointer capture); React only mounts/unmounts the editor. Each edge is a focusable button the arrow keys nudge by 0.5% (keyboard access); Enter/Done saves, Esc/Cancel discards.

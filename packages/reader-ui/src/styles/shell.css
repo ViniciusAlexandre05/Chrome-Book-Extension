@@ -371,3 +371,95 @@
 .appearance__range input {
   accent-color: var(--color-accent);
 }
+
+.appearance__link {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Manual trim editor (T1.1.7b): a crop box over the uncropped page, edges draggable. */
+.trim-editor {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-palette);
+}
+
+.trim-editor__box {
+  position: fixed;
+  border: 2px solid var(--color-accent);
+  /* Dims everything outside the crop. */
+  box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--color-ui-bg) 60%, transparent);
+}
+
+.trim-editor__handle {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent);
+  touch-action: none;
+}
+
+.trim-editor__handle--top,
+.trim-editor__handle--bottom {
+  left: 50%;
+  width: 48px;
+  height: 10px;
+  margin-left: -24px;
+  cursor: ns-resize;
+}
+
+.trim-editor__handle--left,
+.trim-editor__handle--right {
+  top: 50%;
+  width: 10px;
+  height: 48px;
+  margin-top: -24px;
+  cursor: ew-resize;
+}
+
+.trim-editor__handle--top {
+  top: -6px;
+}
+.trim-editor__handle--bottom {
+  bottom: -6px;
+}
+.trim-editor__handle--left {
+  left: -6px;
+}
+.trim-editor__handle--right {
+  right: -6px;
+}
+
+.trim-editor__bar {
+  position: fixed;
+  left: 50%;
+  bottom: var(--space-6);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-window);
+}
+
+.trim-editor__bar button {
+  height: var(--control-height);
+  padding: 0 var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-ui-bg);
+  color: var(--color-text);
+  font: inherit;
+}

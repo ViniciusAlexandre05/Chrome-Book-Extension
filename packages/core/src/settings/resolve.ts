@@ -89,6 +89,19 @@ function checkLeaf(path: string, fallback: unknown, value: unknown): unknown {
   }
 }
 
+/** A crop rectangle in page fractions, reasonable size (≥ 20% each way), else the fallback. */
+function manualCrop(fallback: number[], value: unknown): number[] {
+  if (!Array.isArray(value) || value.length !== 4) return fallback;
+  if (!value.every((v) => typeof v === 'number' && Number.isFinite(v))) return fallback;
+  const [x0, y0, x1, y1] = (value as number[]).map((v) => Math.min(1, Math.max(0, v))) as [
+    number,
+    number,
+    number,
+    number,
+  ];
+  return x1 - x0 >= 0.2 && y1 - y0 >= 0.2 ? [x0, y0, x1, y1] : fallback;
+}
+
 function inkPresets(fallback: InkPreset[], value: unknown): InkPreset[] {
   if (!Array.isArray(value) || value.length === 0 || value.length > 8) return fallback;
   const ok = value.every(
@@ -113,6 +126,7 @@ function mergeLevel(base: unknown, patch: unknown, path: string): unknown {
     for (const [k, v] of Object.entries(patch)) if (typeof v === 'string' && v) out[k] = v;
     return out;
   }
+  if (path === 'page.manualCrop') return manualCrop(base as number[], patch);
   if (Array.isArray(base)) return inkPresets(base as InkPreset[], patch);
   if (isPlainObject(base)) {
     if (!isPlainObject(patch)) return base;

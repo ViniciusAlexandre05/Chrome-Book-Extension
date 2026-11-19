@@ -202,3 +202,27 @@ describe('mergePatch / unsetPath', () => {
     expect(unsetPath(undefined, 'a')).toEqual({});
   });
 });
+
+describe('page.manualCrop', () => {
+  it('defaults to the whole page and accepts a sensible crop', () => {
+    expect(resolveSettings().page.manualCrop).toEqual([0, 0, 1, 1]);
+    expect(
+      resolveSettings({ page: { manualCrop: [0.1, 0.05, 0.9, 0.95] } }).page.manualCrop,
+    ).toEqual([0.1, 0.05, 0.9, 0.95]);
+  });
+
+  it('clamps to the page and rejects degenerate or malformed crops', () => {
+    expect(resolveSettings({ page: { manualCrop: [-0.2, 0, 1.4, 1] } }).page.manualCrop).toEqual([
+      0, 0, 1, 1,
+    ]);
+    for (const bad of [
+      [0.5, 0.5, 0.55, 0.9],
+      [0.9, 0, 0.1, 1],
+      [0, 0, 1],
+      'all',
+      [0, 0, 1, Number.NaN],
+    ]) {
+      expect(resolveSettings({ page: { manualCrop: bad } }).page.manualCrop).toEqual([0, 0, 1, 1]);
+    }
+  });
+});

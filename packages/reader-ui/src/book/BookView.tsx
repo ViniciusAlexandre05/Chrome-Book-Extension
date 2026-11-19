@@ -8,6 +8,8 @@ import {
   type ZoomMode,
 } from '@reader/core';
 import { TrimMeasurer } from '../pdf/trim-measurer';
+import { useSettingsStore } from '../app-context';
+import { TrimEditor, type CropBox } from './TrimEditor';
 import { runAutoTrim, type ContentBoxes } from './auto-trim';
 import { useRepos, useTheme } from '../app-context';
 import { createPdfRenderBackend } from '../pdf/pdf-render-backend';
@@ -45,6 +47,7 @@ export function BookView({
   cacheBytes,
   zoomSetting,
   trim,
+  manualCrop,
 }: {
   session: BookSession;
   originalColors: boolean;
@@ -52,7 +55,15 @@ export function BookView({
   cacheBytes: number;
   zoomSetting: PageSettings['zoom'];
   trim: PageSettings['trimMargins'];
+  manualCrop: PageSettings['manualCrop'];
 }) {
+  const settingsStore = useSettingsStore();
+  const [editingTrim, setEditingTrim] = useState(false);
+  /** View to return to after the trim editor (it shows the whole page at fit-page). */
+  const restoreAfterTrim = useRef<{
+    mode: ZoomMode;
+    pos: { page: number; pageOffset: number };
+  } | null>(null);
   const theme = useTheme();
   const repos = useRepos();
   const pagesRef = useRef<HTMLDivElement>(null);
@@ -158,10 +169,26 @@ export function BookView({
   useEffect(() => {
     const scroller = scrollerRef.current;
     if (!scroller) return;
-    if (trim !== 'auto') {
+    // While the trim editor is open the page is shown whole, so its edges can be seen.
+    const restore = () => {
+      const r = restoreAfterTrim.current;
+      if (!r || editingTrim) return;
+      restoreAfterTrim.current = null;
+      scroller.setZoomMode(r.mode);
+      scroller.scrollToPosition(r.pos);
+    };
+    if (editingTrim || trim === 'off') {
       scroller.setCrop(() => NO_CROP);
+      restore();
       return;
     }
+    if (trim === 'manual') {
+      const crop = [...manualCrop] as const;
+      scroller.setCrop(() => crop);
+      restore();
+      return;
+    }
+    restore();
     const ac = new AbortController();
     const measurer = new TrimMeasurer();
     const bookId = session.book.id;
@@ -184,7 +211,9 @@ export function BookView({
       ac.abort();
       measurer.destroy();
     };
-  }, [session, repos, trim]);
+    // manualCrop is compared by value (a new array each render).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session, repos, trim, manualCrop.join(','), editingTrim]);
 
   // Book shortcuts (listed in shortcuts.ts until the registry, T1.7.4).
   useEffect(() => {
@@ -223,6 +252,21 @@ export function BookView({
     );
   }
 
+  /**
+   * Shows the page under the middle of the view whole (uncropped, fit-page), so all four crop
+   * edges are on screen, before the editor mounts and measures it.
+   */
+  function openTrimEditor() {
+    const s = scrollerRef.current;
+    if (!s) return;
+    const page = s.centerPage();
+    restoreAfterTrim.current = { mode: s.zoomMode(), pos: s.position() };
+    s.setCrop(() => NO_CROP);
+    s.setZoomMode({ kind: 'fit-page' });
+    s.scrollToPosition({ page, pageOffset: 0 });
+    setEditingTrim(true);
+  }
+
   function zoomStep(dir: 1 | -1) {
     const s = scrollerRef.current;
     if (s) s.setZoomMode({ kind: 'custom', zoom: stepZoom(s.zoom(), dir) });
@@ -247,7 +291,7 @@ export function BookView({
           onGoTo={(page) => scrollerRef.current?.scrollToPosition({ page, pageOffset: 0 })}
           onDone={() => pagesRef.current?.focus({ preventScroll: true })}
         />
-        <AppearanceMenu />
+        <AppearanceMenu onAdjustTrim={openTrimEditor} />
         <ZoomControls
           ref={zoomBox}
           onMode={(mode) => scrollerRef.current?.setZoomMode(mode)}
@@ -268,6 +312,26 @@ export function BookView({
           aria-label="Pages"
         />
       </div>
+      {editingTrim && (
+        <TrimEditor
+          initial={[...manualCrop] as CropBox}
+          pageRect={() => {
+            const s = scrollerRef.current;
+            return s
+              ? s.pageRect(s.centerPage())
+              : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+          }}
+          onDone={(crop) => {
+            settingsStore.update('book', { page: { trimMargins: 'manual', manualCrop: crop } });
+            setEditingTrim(false);
+            pagesRef.current?.focus({ preventScroll: true });
+          }}
+          onCancel={() => {
+            setEditingTrim(false);
+            pagesRef.current?.focus({ preventScroll: true });
+          }}
+        />
+      )}
     </main>
   );
 }

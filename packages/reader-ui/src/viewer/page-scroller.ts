@@ -225,6 +225,23 @@ export class PageScroller {
     }
   }
 
+  /** The page under the middle of the view (0-based). */
+  centerPage(): number {
+    return positionAt(this.layout, this.container.scrollTop + this.container.clientHeight / 2).page;
+  }
+
+  /** Where the whole (uncropped) page `page` is on screen, in client coordinates. */
+  pageRect(page: number): { left: number; top: number; width: number; height: number } {
+    const box = this.container.getBoundingClientRect();
+    const sh = this.sheet(page);
+    return {
+      left: box.left + this.slotX(page) - sh.crop[0] * sh.w - this.container.scrollLeft,
+      top: box.top + (this.layout.tops[page] ?? 0) - sh.crop[1] * sh.h - this.container.scrollTop,
+      width: sh.w,
+      height: sh.h,
+    };
+  }
+
   /** Live page slots (for tests: virtualization must keep this small). */
   slotCount(): number {
     return this.slots.size;

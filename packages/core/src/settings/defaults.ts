@@ -25,6 +25,7 @@ export const DEFAULT_SETTINGS: Settings = {
     spread: 'none',
     gap: 12,
     trimMargins: 'off',
+    manualCrop: [0, 0, 1, 1],
     zoom: 'fit-width',
     brightness: 1,
     contrast: 1,

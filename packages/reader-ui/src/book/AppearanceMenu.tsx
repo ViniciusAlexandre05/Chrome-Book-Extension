@@ -6,7 +6,7 @@ import { useSettings, useSettingsStore } from '../app-context';
  * Appearance popover (§10.1): theme presets, this book's original colors, warm filter, extra dim,
  * and when dark themes apply. Every control previews live; the store saves.
  */
-export function AppearanceMenu() {
+export function AppearanceMenu({ onAdjustTrim }: { onAdjustTrim?: () => void }) {
   const store = useSettingsStore();
   const settings = useSettings();
   const [open, setOpen] = useState(false);
@@ -113,6 +113,18 @@ export function AppearanceMenu() {
             />
             Trim margins (this book)
           </label>
+          {onAdjustTrim && (
+            <button
+              type="button"
+              className="appearance__link"
+              onClick={() => {
+                setOpen(false);
+                onAdjustTrim();
+              }}
+            >
+              Adjust trim…
+            </button>
+          )}
 
           <label className="appearance__range">
             <span>Warm filter</span>
