@@ -11,3 +11,4 @@ export * from './render/index.ts';
 export * from './layout/zoom.ts';
 export * from './layout/destination.ts';
 export * from './layout/trim.ts';
+export * from './windows/index.ts';

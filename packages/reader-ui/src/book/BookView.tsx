@@ -8,7 +8,9 @@ import {
   cropRequest,
   entryPosition,
   resolveLabel,
+  windowId,
   type EquationEntry,
+  type EquationWindowState,
   type IndexSnapshot,
   type PageSettings,
   type ZoomMode,
@@ -18,6 +20,8 @@ import { makeThumbnail } from '../pdf/thumbnail';
 import { Indexer } from '../indexer/indexer';
 import { useSettings, useSettingsStore } from '../app-context';
 import { EquationPopup } from './EquationPopup';
+import { EquationWindow } from './EquationWindow';
+import { useEquationWindows } from './use-equation-windows';
 import { TrimEditor, type CropBox } from './TrimEditor';
 import { runAutoTrim, type ContentBoxes } from './auto-trim';
 import { useRepos, useTheme } from '../app-context';
@@ -99,6 +103,19 @@ export function BookView({
     entry: EquationEntry;
     anchor: { left: number; top: number; bottom: number };
   } | null>(null);
+  const eqWindows = useEquationWindows({
+    bookId: session.book.id,
+    repos,
+    max: settings.equations.maxPinnedWindows,
+    position: () => scrollerRef.current?.position(),
+  });
+  /** Latest window opener, for scroller callbacks created once. */
+  const pinRef = useRef<(entry: EquationEntry) => void>(() => {});
+  pinRef.current = (entry) => {
+    setPreview(null);
+    eqWindows.open(entry);
+  };
+  const overlaysRef = useRef({ palette: false, trim: false });
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const overPopup = useRef(false);
   /** The latest prefetch function, for effects and scroller callbacks (it reads refs only). */
@@ -167,8 +184,9 @@ export function BookView({
         }, hoverDelay.current);
       },
       onLink: (label, fromPage) => {
+        // §13.2: a click pins the equation as a floating window ("Go to" in it jumps).
         const entry = resolveLabel(entriesRef.current, label, fromPage);
-        if (entry) goToEquation(entry);
+        if (entry) pinRef.current(entry);
       },
       onPageChange: (page) => {
         pageBox.current?.setPage(page);
@@ -363,6 +381,17 @@ export function BookView({
       ['zoom-fit-width', () => scrollerRef.current?.setZoomMode({ kind: 'fit-width' })],
     ];
     const onKey = (e: KeyboardEvent) => {
+      if (
+        e.key === 'Escape' &&
+        !e.defaultPrevented &&
+        !overlaysRef.current.palette &&
+        !overlaysRef.current.trim &&
+        eqWindows.count() > 0
+      ) {
+        e.preventDefault();
+        eqWindows.closeTopmost();
+        return;
+      }
       if (isTypingTarget(e.target)) return;
       for (const [id, run] of actions) {
         const s = shortcut(id);
@@ -375,7 +404,10 @@ export function BookView({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
+    // eqWindows' methods only read refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  overlaysRef.current = { palette: paletteOpen, trim: editingTrim };
 
   /**
    * Renders the crops of equations referenced around the reader in advance (priority 4, §10.2
@@ -411,6 +443,16 @@ export function BookView({
     const height = session.pageSizes()[entry.page]?.[1] ?? 0;
     scrollerRef.current?.scrollToPosition(entryPosition(entry, height));
     pagesRef.current?.focus({ preventScroll: true });
+  }
+
+  /** The index entry a window shows (its exact definition, else the label's best match). */
+  function windowEntry(w: EquationWindowState): EquationEntry | null {
+    const entries = index?.snapshot.entries ?? [];
+    return (
+      entries.find((e) => e.label === w.label && e.page === w.page) ??
+      resolveLabel(entries, w.label, w.page ?? 0) ??
+      null
+    );
   }
 
   function goToOutline(node: OutlineNode) {
@@ -509,6 +551,7 @@ export function BookView({
           pageSize={session.pageSizes()[preview.entry.page] ?? [612, 792]}
           scheduler={schedulerRef.current}
           filter={pageColorsFilter(matrix)}
+          filterKey={matrixKey}
           anchor={preview.anchor}
           onPointerEnter={() => {
             overPopup.current = true;
@@ -517,7 +560,34 @@ export function BookView({
             overPopup.current = false;
             setPreview(null);
           }}
+          onPin={() => pinRef.current(preview.entry)}
         />
+      )}
+      {schedulerRef.current && eqWindows.windows.length > 0 && (
+        <div className="eq-windows">
+          {eqWindows.windows.map((w) => {
+            const id = windowId(w);
+            const entry = windowEntry(w);
+            const scheduler = schedulerRef.current;
+            if (!scheduler) return null;
+            return (
+              <EquationWindow
+                key={id}
+                win={w}
+                entry={entry}
+                pageSize={session.pageSizes()[entry?.page ?? 0] ?? [612, 792]}
+                scheduler={scheduler}
+                filter={pageColorsFilter(matrix)}
+                filterKey={matrixKey}
+                onRaise={() => eqWindows.raise(id)}
+                onMove={(x, y) => eqWindows.move(id, x, y)}
+                onResize={(width, height) => eqWindows.resize(id, width, height)}
+                onClose={() => eqWindows.close(id)}
+                onGoTo={() => entry && goToEquation(entry)}
+              />
+            );
+          })}
+        </div>
       )}
       {paletteOpen && (
         <EquationPalette
@@ -526,10 +596,10 @@ export function BookView({
             setPaletteOpen(false);
             goToEquation(entry);
           }}
-          // Equation windows arrive with T1.3.2; until then Shift+Enter also jumps.
           onOpenWindow={(entry) => {
             setPaletteOpen(false);
-            goToEquation(entry);
+            pinRef.current(entry);
+            pagesRef.current?.focus({ preventScroll: true });
           }}
           onClose={() => {
             setPaletteOpen(false);

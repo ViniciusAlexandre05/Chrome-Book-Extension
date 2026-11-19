@@ -150,6 +150,11 @@ export interface PaneState {
 
 export interface EquationWindowState {
   label: string;
+  /**
+   * Page of the definition shown (labels can repeat, §3.4). Optional: absent in workspaces saved
+   * before T1.3.2 (then resolved by label).
+   */
+  page?: number;
   x: number;
   y: number;
   width: number;

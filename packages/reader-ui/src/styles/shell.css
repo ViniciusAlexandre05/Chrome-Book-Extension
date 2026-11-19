@@ -711,7 +711,7 @@
 /* Equation hover preview (§13.2). */
 .eq-popup {
   position: fixed;
-  z-index: var(--z-window);
+  z-index: calc(var(--z-window) + 1); /* above pinned windows */
   padding: var(--space-2);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
@@ -720,7 +720,7 @@
   animation: eq-popup-in var(--duration-fast) var(--easing);
 }
 
-.eq-popup__crop {
+.eq-crop {
   display: block;
 }
 
@@ -735,4 +735,82 @@
   from {
     opacity: 0;
   }
+}
+
+/* Pinned equation windows (T1.3.2): one stacking layer above the pages; windows order by z. */
+.eq-windows {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-window);
+  pointer-events: none;
+}
+
+.eq-window {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-page-bg);
+  box-shadow: var(--shadow-window);
+  pointer-events: auto;
+  animation: eq-popup-in var(--duration-fast) var(--easing);
+}
+
+.eq-window__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-surface);
+  border-bottom: var(--border-width) solid var(--color-border);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.eq-window__title {
+  flex: 1;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.eq-window__body {
+  flex: 1;
+  overflow: auto;
+  padding: var(--space-2);
+}
+
+.eq-window__missing {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.eq-window__resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
+  touch-action: none;
+  background: linear-gradient(
+    135deg,
+    transparent 50%,
+    var(--color-border) 50%,
+    var(--color-border) 60%,
+    transparent 60%,
+    transparent 75%,
+    var(--color-border) 75%,
+    var(--color-border) 85%,
+    transparent 85%
+  );
 }

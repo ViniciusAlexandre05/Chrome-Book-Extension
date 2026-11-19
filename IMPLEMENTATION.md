@@ -269,7 +269,8 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - Prefetches crops for references on visible pages (priority 4 in the scheduler).
   - Acceptance: ⚡ `eq-popup` ≤ 100 ms from hover-delay end to visible.
 
-- [ ] **T1.3.2 Window manager**
+- [x] **T1.3.2 Window manager**
+  - _Done 2026-11-19 · HASH · A reference click now pins (no longer jumps); the window's "Go to" jumps. Windows are journaled to localStorage on every change and saved to `Workspace` after 400 ms. Found: crops in open windows kept the old colors after a live theme switch (constant filter url) → redraw keyed on the matrix._
   - Hover preview (configurable delay, default 300 ms); click pins it.
   - Pinned windows can be dragged and resized, are clamped to the viewport, and have a z-order. `Esc` closes the topmost one.
   - There's a maximum number of pinned windows; when it's exceeded, the oldest closes.
