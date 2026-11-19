@@ -242,7 +242,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - [x] **T1.2.5a** indexer worker for digital books: text → labels, boxes, references; outward from the current page; batched writes; jump reprioritizes; cancel on close; ⚡ index-nearby
     - _Done 2026-11-19 · 3a62d5e · index-nearby 192 ms (budget 1 s), 0 long tasks; a complete index of the current version loads from IndexedDB on reopen._
   - [x] **T1.2.5b** scanned books: blobs + label OCR + ink boxes in the indexer; private golden ≥95% recall, ≥90% boxes
-    - _Done 2026-11-19 · HASH · Private chapter: recall 98/98 (incl. the 6 labels missing from the OCR layer), boxes 92/98 IoU ≥ 0.8, 0 false positives, 14 OCR runs. Browser e2e finds (2.40) (absent from the text layer) on the real book._
+    - _Done 2026-11-19 · 7ae18ab · Private chapter: recall 98/98 (incl. the 6 labels missing from the OCR layer), boxes 92/98 IoU ≥ 0.8, 0 false positives, 14 OCR runs. Browser e2e finds (2.40) (absent from the text layer) on the real book._
   - Spec: §3.5.
   - A dedicated worker indexes from the current page outward and writes to `equationIndex` in batches. It reprioritizes when the user jumps, is cancelled when the book closes, and stores `indexVersion`.
   - Acceptance:
