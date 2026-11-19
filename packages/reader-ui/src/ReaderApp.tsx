@@ -120,6 +120,9 @@ export function ReaderApp({ platform, settings, initialUrl, repos }: ReaderAppPr
   return (
     <PlatformProvider platform={platform}>
       <AppProviders repos={db} theme={theme} settings={store}>
+        {/* Comfort overlays (§10.1): amber warm filter and extra dim, over everything. */}
+        <div className="comfort-overlay comfort-overlay--warm" aria-hidden="true" />
+        <div className="comfort-overlay comfort-overlay--dim" aria-hidden="true" />
         <ReaderShell
           initialUrl={initialUrl ?? null}
           originalColors={resolved.theme.originalColors}

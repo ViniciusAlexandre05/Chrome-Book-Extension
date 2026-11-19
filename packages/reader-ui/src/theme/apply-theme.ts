@@ -23,4 +23,7 @@ export function applyUiSettings(root: HTMLElement, ui: UiSettings): void {
 export function applyComfortOverlays(root: HTMLElement, warm: number, dim: number): void {
   root.style.setProperty('--warm-filter-opacity', String(warm));
   root.style.setProperty('--dim-opacity', String(dim));
+  // Off overlays are display:none: a full-screen blend layer costs compositing on every frame.
+  root.dataset.warmFilter = warm > 0 ? 'on' : 'off';
+  root.dataset.extraDim = dim > 0 ? 'on' : 'off';
 }

@@ -4,63 +4,151 @@
     "placeholder": {
       "spec": "T1.0.6 dummy budget: proves the harness end to end",
       "metrics": {
-        "mark:app-ready": { "max": 2000 },
-        "frameP95Ms": { "max": 50 },
-        "frameCount": { "min": 50 },
-        "longTaskCount": { "max": 3 },
-        "heapUsedMB": { "max": 100 }
+        "mark:app-ready": {
+          "max": 2000
+        },
+        "frameP95Ms": {
+          "max": 50
+        },
+        "frameCount": {
+          "min": 50
+        },
+        "longTaskCount": {
+          "max": 3
+        },
+        "heapUsedMB": {
+          "max": 100
+        }
       }
     },
     "open-cold": {
       "spec": "§10.2 Open a book (first open of the 1,000-page synthetic book), T1.1.2",
-      "metrics": { "mark:first-page-rendered": { "max": 1000 }, "longTaskCount": { "max": 0 } }
+      "metrics": {
+        "mark:first-page-rendered": {
+          "max": 1000
+        },
+        "longTaskCount": {
+          "max": 0
+        }
+      }
     },
     "open-warm": {
       "spec": "§10.2 Open a book you've read before: ≤ 1 s on PC, straight to the last page, T1.1.2",
-      "metrics": { "mark:first-page-rendered": { "max": 1000 }, "longTaskCount": { "max": 0 } }
+      "metrics": {
+        "mark:first-page-rendered": {
+          "max": 1000
+        },
+        "longTaskCount": {
+          "max": 0
+        }
+      }
     },
     "scroll-1000": {
       "spec": "§4/§5.4 60 fps scrolling end to end through the 1,000-page book; render cache within budget, T1.1.4",
       "metrics": {
-        "frameP95Ms": { "max": 17.5 },
-        "longTaskCount": { "max": 0 },
-        "heapUsedMB": { "max": 300 }
+        "frameP95Ms": {
+          "max": 17.5
+        },
+        "longTaskCount": {
+          "max": 0
+        },
+        "heapUsedMB": {
+          "max": 300
+        }
       }
     },
     "theme-switch": {
       "spec": "§10.2 Switch theme ≤ 200 ms to visible pages re-colored, T1.1.6",
-      "metrics": { "themeSwitchMs": { "max": 200 }, "longTaskCount": { "max": 0 } }
+      "metrics": {
+        "themeSwitchMs": {
+          "max": 200
+        },
+        "longTaskCount": {
+          "max": 0
+        }
+      }
     },
     "index-nearby": {
       "spec": "§3.5 Links for the current chapter within 1 s, no long tasks while indexing, T1.2.5",
-      "metrics": { "nearbyIndexedMs": { "max": 1000 }, "longTaskCount": { "max": 0 } }
+      "metrics": {
+        "nearbyIndexedMs": {
+          "max": 1000
+        },
+        "longTaskCount": {
+          "max": 0
+        }
+      }
     },
     "eq-popup": {
       "spec": "§10.2 Equation popup ≤ 100 ms from hover-delay end to visible, T1.3.1",
-      "metrics": { "popupVisibleMs": { "max": 100 } }
+      "metrics": {
+        "popupVisibleMs": {
+          "max": 100
+        }
+      }
     },
     "scroll-split-2": {
       "spec": "§4 Two panes scrolling, shared cache, T1.4.1",
       "metrics": {
-        "frameP95Ms": { "max": 17.5 },
-        "longTaskCount": { "max": 0 },
-        "heapUsedMB": { "max": 300 }
+        "frameP95Ms": {
+          "max": 17.5
+        },
+        "longTaskCount": {
+          "max": 0
+        },
+        "heapUsedMB": {
+          "max": 300
+        }
       }
     },
     "marker-jump": {
       "spec": "§10.2 Jump to marker / Return: ≤ 100 ms usable, ≤ 300 ms sharp, T1.4.3",
-      "metrics": { "usableMs": { "max": 100 }, "sharpMs": { "max": 300 } }
+      "metrics": {
+        "usableMs": {
+          "max": 100
+        },
+        "sharpMs": {
+          "max": 300
+        }
+      }
     },
     "ink-latency": {
       "spec": "§10.2 Pen down → ink on screen ≤ 1 frame beyond hardware latency, T1.5.4",
-      "metrics": { "frameP95Ms": { "max": 17.5 }, "longTaskCount": { "max": 0 } }
+      "metrics": {
+        "frameP95Ms": {
+          "max": 17.5
+        },
+        "longTaskCount": {
+          "max": 0
+        }
+      }
     },
     "scroll-1000-inked": {
       "spec": "§5.4 Scrolling holds 60 fps with ink on 200 pages, T1.5.4",
       "metrics": {
-        "frameP95Ms": { "max": 17.5 },
-        "longTaskCount": { "max": 0 },
-        "heapUsedMB": { "max": 300 }
+        "frameP95Ms": {
+          "max": 17.5
+        },
+        "longTaskCount": {
+          "max": 0
+        },
+        "heapUsedMB": {
+          "max": 300
+        }
+      }
+    },
+    "scroll-1000-night": {
+      "spec": "T1.1.6: scroll-1000 budgets hold in the Night theme",
+      "metrics": {
+        "frameP95Ms": {
+          "max": 17.5
+        },
+        "longTaskCount": {
+          "max": 0
+        },
+        "heapUsedMB": {
+          "max": 300
+        }
       }
     }
   }

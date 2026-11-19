@@ -7,6 +7,7 @@ import { SHORTCUTS, isTypingTarget, matchesShortcut } from '../shortcuts';
 import { pageColorsFilter } from '../theme/page-colors-filter';
 import { PageScroller } from '../viewer/page-scroller';
 import { resolveDestination, type OutlineNode } from '../pdf/outline';
+import { AppearanceMenu } from './AppearanceMenu';
 import { BookSidebar } from './BookSidebar';
 import type { BookSession } from './open-book';
 import { PageNumberBox, type PageNumberBoxHandle } from './PageNumberBox';
@@ -50,8 +51,12 @@ export function BookView({
   const [error, setError] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   // The filter at creation time; later theme changes go through setFilter (no re-creation).
-  const filter = pageColorsFilter(themePageRecolor(theme, originalColors));
-  const initialFilter = useRef(filter);
+  // The filter is one shared SVG element whose url never changes; what changes is its matrix.
+  // So redraws are keyed on the matrix, not on the filter string.
+  const matrix = themePageRecolor(theme, originalColors);
+  const matrixKey = matrix ? matrix.join(',') : 'none';
+  const initialFilter = useRef<string | null>(null);
+  initialFilter.current ??= pageColorsFilter(matrix);
 
   useEffect(() => {
     const container = pagesRef.current;
@@ -79,7 +84,7 @@ export function BookView({
     const scroller = new PageScroller(container, {
       sizes: session.pageSizes(),
       scheduler,
-      filter: initialFilter.current,
+      filter: initialFilter.current ?? 'none',
       initialPosition: startPosition,
       initialZoom: initialZoom(zoomSetting, startPosition?.zoom),
       onZoomChange: (mode, zoom) => zoomBox.current?.setZoom(mode, zoom),
@@ -126,8 +131,16 @@ export function BookView({
   }, [session, repos]);
 
   useEffect(() => {
-    scrollerRef.current?.setFilter(filter);
-  }, [filter]);
+    // Update the shared SVG matrix first, then redraw the visible pages through it.
+    scrollerRef.current?.setFilter(pageColorsFilter(matrix));
+    // bench/: visible pages are recolored now (§10.2 "Switch theme ≤ 200 ms").
+    if (performance.getEntriesByName('theme-switch-start', 'mark').length > 0) {
+      performance.clearMarks('theme-applied');
+      performance.mark('theme-applied');
+    }
+    // `matrix` is fully described by `matrixKey`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [matrixKey]);
 
   // Book shortcuts (listed in shortcuts.ts until the registry, T1.7.4).
   useEffect(() => {
@@ -190,6 +203,7 @@ export function BookView({
           onGoTo={(page) => scrollerRef.current?.scrollToPosition({ page, pageOffset: 0 })}
           onDone={() => pagesRef.current?.focus({ preventScroll: true })}
         />
+        <AppearanceMenu />
         <ZoomControls
           ref={zoomBox}
           onMode={(mode) => scrollerRef.current?.setZoomMode(mode)}
