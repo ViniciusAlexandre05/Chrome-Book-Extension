@@ -158,7 +158,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - [x] **T1.1.6a** settings store: global + book levels persisted, live, journaled
     - _Done 2026-11-19 · 661b252 · Stored settings load before the first render (no light flash for dark themes); changes journal to localStorage synchronously and save to IndexedDB after 500 ms._
   - [x] **T1.1.6b** appearance menu (presets, original colors, warm filter, extra dim, schedules) + overlays + ⚡ theme-switch / scroll-1000 in Night
-    - _Done 2026-11-19 · HASH · theme-switch 2.8 ms (budget 200), scroll-1000-night p95 16.7 ms. Found and fixed: live theme changes didn't redraw (the shared filter's url never changes)._
+    - _Done 2026-11-19 · f021bde · theme-switch 2.8 ms (budget 200), scroll-1000-night p95 16.7 ms. Found and fixed: live theme changes didn't redraw (the shared filter's url never changes)._
   - Spec: §10.1.
   - Theme presets apply to UI tokens and to pages via the page-recolor matrix, applied as a GPU filter when cached bitmaps are drawn (T1.1.2 decision; no re-render on theme change).
   - Per-book "Original colors" switch.
