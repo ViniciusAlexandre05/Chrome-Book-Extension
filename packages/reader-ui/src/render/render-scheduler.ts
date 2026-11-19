@@ -65,7 +65,36 @@ export class RenderScheduler {
 
   /** The renders that should exist now, in priority order. Replaces the previous set. */
   setWanted(wanted: readonly WantedRender[]): void {
+    this.primary = wanted;
+    this.apply();
+  }
+
+  /**
+   * Renders another consumer needs (equation popups, crop prefetch), kept across the scroller's
+   * per-frame `setWanted`; replaces that owner's previous list. Merged by priority.
+   */
+  setExtra(owner: string, wanted: readonly WantedRender[]): void {
+    if (wanted.length) this.extras.set(owner, wanted);
+    else this.extras.delete(owner);
+    this.apply();
+  }
+
+  /** Cached bitmap for an exact request (page, width, optional clip), or null. */
+  exact(page: number, width: number, clip?: RenderClip): ImageBitmap | null {
+    return this.cache.get(renderKey(page, width, clip)) ?? null;
+  }
+
+  private primary: readonly WantedRender[] = [];
+  private readonly extras = new Map<string, readonly WantedRender[]>();
+
+  private apply(): void {
     if (this.destroyed) return;
+    // Stable merge by priority: the scroller's order within a priority is kept.
+    const wanted = [this.primary, ...this.extras.values()]
+      .flat()
+      .map((w, i) => ({ w, i }))
+      .sort((a, b) => a.w.priority - b.w.priority || a.i - b.i)
+      .map((x) => x.w);
     const keys = new Set(wanted.map((w) => renderKey(w.page, w.width, w.clip)));
     this.cache.setPinned(keys);
     for (const [key, job] of this.running) {

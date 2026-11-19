@@ -262,7 +262,8 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
 
 ## Phase 1.3 — Equation windows & notes
 
-- [ ] **T1.3.1 Equation crop renderer** 🧪⚡
+- [x] **T1.3.1 Equation crop renderer** 🧪⚡
+  - _Done 2026-11-19 · HASH · eq-popup 2–6 ms from the hover delay to the crop on screen (budget 100 ms), thanks to crop prefetch for references around the reader. Includes the hover preview itself; pinning/dragging is T1.3.2._
   - Spec: §3.5.
   - Renders a crop at 2–3× scale in the current theme's colors, cached per label and theme.
   - Prefetches crops for references on visible pages (priority 4 in the scheduler).

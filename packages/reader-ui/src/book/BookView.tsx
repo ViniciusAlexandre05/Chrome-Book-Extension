@@ -4,6 +4,8 @@ import {
   cropForPage,
   stepZoom,
   themePageRecolor,
+  PRIORITY,
+  cropRequest,
   entryPosition,
   resolveLabel,
   type EquationEntry,
@@ -14,7 +16,8 @@ import {
 import { TrimMeasurer } from '../pdf/trim-measurer';
 import { makeThumbnail } from '../pdf/thumbnail';
 import { Indexer } from '../indexer/indexer';
-import { useSettingsStore } from '../app-context';
+import { useSettings, useSettingsStore } from '../app-context';
+import { EquationPopup } from './EquationPopup';
 import { TrimEditor, type CropBox } from './TrimEditor';
 import { runAutoTrim, type ContentBoxes } from './auto-trim';
 import { useRepos, useTheme } from '../app-context';
@@ -86,6 +89,20 @@ export function BookView({
   const [paletteOpen, setPaletteOpen] = useState(false);
   /** Latest index entries, for link clicks handled outside React (the scroller). */
   const entriesRef = useRef<readonly EquationEntry[]>([]);
+  const referencesRef = useRef<IndexSnapshot['references']>([]);
+  const schedulerRef = useRef<RenderScheduler | null>(null);
+  const settings = useSettings();
+  const hoverDelay = useRef(settings.equations.hoverDelayMs);
+  hoverDelay.current = settings.equations.hoverDelayMs;
+  /** The equation preview under the pointer (set once per hover, not per frame). */
+  const [preview, setPreview] = useState<{
+    entry: EquationEntry;
+    anchor: { left: number; top: number; bottom: number };
+  } | null>(null);
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const overPopup = useRef(false);
+  /** The latest prefetch function, for effects and scroller callbacks (it reads refs only). */
+  const prefetchRef = useRef<(page: number) => void>(() => {});
   const [index, setIndex] = useState<{ snapshot: IndexSnapshot; complete: boolean } | null>(null);
   const indexerRef = useRef<Indexer | null>(null);
   /** Starts the indexer; set by the indexing effect, called once the first page is on screen. */
@@ -104,6 +121,7 @@ export function BookView({
     if (!container) return;
     const bookId = session.book.id;
     const scheduler = new RenderScheduler(createPdfRenderBackend(session.doc), cacheBytes);
+    schedulerRef.current = scheduler;
     scheduler.onError = (err) => {
       if (import.meta.env.DEV) console.error(err);
       setError('Some pages couldn’t be displayed.');
@@ -130,12 +148,31 @@ export function BookView({
       initialZoom: initialZoom(zoomSetting, startPosition?.zoom),
       onZoomChange: (mode, zoom) => zoomBox.current?.setZoom(mode, zoom),
       onPosition: (pos) => saver.update(pos),
+      onLinkHover: (label, fromPage, rect) => {
+        if (hoverTimer.current) clearTimeout(hoverTimer.current);
+        if (!rect) {
+          // Leaving the link: close unless the pointer moved onto the preview.
+          hoverTimer.current = setTimeout(() => {
+            if (!overPopup.current) setPreview(null);
+          }, 150);
+          return;
+        }
+        const entry = resolveLabel(entriesRef.current, label, fromPage);
+        if (!entry) return;
+        const anchor = { left: rect.left, top: rect.top, bottom: rect.bottom };
+        hoverTimer.current = setTimeout(() => {
+          performance.clearMarks('eq-hover-delay-end');
+          performance.mark('eq-hover-delay-end');
+          setPreview({ entry, anchor });
+        }, hoverDelay.current);
+      },
       onLink: (label, fromPage) => {
         const entry = resolveLabel(entriesRef.current, label, fromPage);
         if (entry) goToEquation(entry);
       },
       onPageChange: (page) => {
         pageBox.current?.setPage(page);
+        prefetchRef.current(page);
         // A jump (not reading on): index around the new place next.
         if (Math.abs(page - indexCenter.current) > 10) {
           indexCenter.current = page;
@@ -177,6 +214,7 @@ export function BookView({
       flushNow();
       scroller.destroy();
       scheduler.destroy();
+      schedulerRef.current = null;
       scrollerRef.current = null;
     };
     // The cache budget is fixed for a session; a change applies on the next open.
@@ -283,6 +321,8 @@ export function BookView({
     const snapshot = index?.snapshot;
     if (!scroller || !snapshot) return;
     entriesRef.current = snapshot.entries;
+    referencesRef.current = snapshot.references;
+    prefetchRef.current(scroller.position().page);
     const known = new Set(snapshot.entries.map((e) => e.label));
     const byPage = new Map<number, { label: string; rect: [number, number, number, number] }[]>();
     for (const r of snapshot.references) {
@@ -336,6 +376,35 @@ export function BookView({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
+  /**
+   * Renders the crops of equations referenced around the reader in advance (priority 4, §10.2
+   * "pre-crop equations referenced on visible pages"), so previews are usually instant.
+   */
+  function prefetchCrops(page: number) {
+    const scheduler = schedulerRef.current;
+    if (!scheduler) return;
+    const sizes = session.pageSizes();
+    const wanted = new Map<string, Parameters<RenderScheduler['setExtra']>[1][number]>();
+    for (const r of referencesRef.current) {
+      if (Math.abs(r.page - page) > 1) continue;
+      for (const span of r.spans) {
+        const entry = resolveLabel(entriesRef.current, span.label, r.page);
+        const size = entry && sizes[entry.page];
+        if (!entry || !size) continue;
+        const c = cropRequest(entry, size[0], size[1], window.devicePixelRatio);
+        wanted.set(`${entry.page}:${entry.label}`, {
+          page: c.page,
+          width: c.width,
+          clip: c.clip,
+          priority: PRIORITY.crop,
+        });
+      }
+    }
+    scheduler.setExtra('prefetch', [...wanted.values()]);
+  }
+
+  prefetchRef.current = prefetchCrops;
 
   /** Jumps to an equation (a little above it). */
   function goToEquation(entry: EquationEntry) {
@@ -434,6 +503,22 @@ export function BookView({
           aria-label="Pages"
         />
       </div>
+      {preview && schedulerRef.current && (
+        <EquationPopup
+          entry={preview.entry}
+          pageSize={session.pageSizes()[preview.entry.page] ?? [612, 792]}
+          scheduler={schedulerRef.current}
+          filter={pageColorsFilter(matrix)}
+          anchor={preview.anchor}
+          onPointerEnter={() => {
+            overPopup.current = true;
+          }}
+          onPointerLeave={() => {
+            overPopup.current = false;
+            setPreview(null);
+          }}
+        />
+      )}
       {paletteOpen && (
         <EquationPalette
           entries={index?.snapshot.entries ?? []}

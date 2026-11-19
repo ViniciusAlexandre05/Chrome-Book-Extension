@@ -54,6 +54,8 @@ export interface ScrollerOptions {
   links?: (page: number) => readonly PageLink[];
   /** A hotspot was activated (click or Enter). */
   onLink?: (label: string, page: number) => void;
+  /** The pointer entered (rect) or left (null) a hotspot: equation previews (§13.2). */
+  onLinkHover?: (label: string, page: number, rect: DOMRect | null) => void;
   /** Called when the zoom (mode or value) changes. */
   onZoomChange?: (mode: ZoomMode, zoom: number) => void;
 }
@@ -616,8 +618,13 @@ export class PageScroller {
    * rebuilds them. Real links: focusable, Enter activates (keyboard access).
    */
   private buildLinks(slot: Slot): void {
-    slot.sheet.querySelector('.page-scroller__links')?.remove();
     const links = this.linksOf(slot.page);
+    // Index snapshots arrive every few pages: keep the anchors (and a hover on them) when the
+    // links didn't change.
+    const key = links.map((l) => `${l.label}@${l.rect.join(',')}`).join('|');
+    if (slot.el.dataset.links === key) return;
+    slot.el.dataset.links = key;
+    slot.sheet.querySelector('.page-scroller__links')?.remove();
     if (links.length === 0) return;
     const [w, h] = this.sizes[slot.page] ?? [1, 1];
     const layer = document.createElement('div');
@@ -633,6 +640,10 @@ export class PageScroller {
       a.style.top = `${(y0 / h) * 100}%`;
       a.style.width = `${((x1 - x0) / w) * 100}%`;
       a.style.height = `${((y1 - y0) / h) * 100}%`;
+      a.addEventListener('mouseenter', () =>
+        this.opts.onLinkHover?.(link.label, slot.page, a.getBoundingClientRect()),
+      );
+      a.addEventListener('mouseleave', () => this.opts.onLinkHover?.(link.label, slot.page, null));
       a.addEventListener('click', (e) => {
         e.preventDefault();
         this.opts.onLink?.(link.label, slot.page);

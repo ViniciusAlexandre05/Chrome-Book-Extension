@@ -189,3 +189,21 @@ describe('RenderScheduler', () => {
     expect(f.cleaned).toContain(1);
   });
 });
+
+describe('RenderScheduler: extra channels', () => {
+  it('keeps extra renders across setWanted and merges them by priority', async () => {
+    const f = fakeBackend();
+    const s = new RenderScheduler(f.backend, bytesFor(10));
+    s.setWanted([want(1), want(2)]);
+    s.setExtra('popup', [want(9, 100, PRIORITY.crop)]);
+    expect(f.pending.map((p) => p.page)).toEqual([1, 2]); // visible first
+    await f.finish(1);
+    await f.finish(2);
+    expect(f.pending.map((p) => p.page)).toEqual([9]);
+    s.setWanted([want(3)]); // a new frame doesn't drop the popup's render
+    expect(f.pending.map((p) => p.page)).toEqual([9, 3]);
+    await f.finish(9);
+    expect(s.exact(9, 100)).not.toBeNull();
+    s.setExtra('popup', []);
+  });
+});

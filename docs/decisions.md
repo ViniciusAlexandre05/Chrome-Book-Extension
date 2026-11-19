@@ -225,3 +225,10 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **Duplicate labels (§3.4):** `resolveLabel` takes the definition closest before the reference's page (same chapter or exercise section), else the nearest after.
 - **Equations tab:** `searchLabels` (exact match first, then prefix matches in label order; ignores parentheses and an "Eq." prefix) over a virtualized list (`VirtualList`: fixed rows, re-renders only when the first visible row changes).
 - **Ctrl+E** is registered in `shortcuts.ts` and prevented from reaching the browser.
+
+## 2026-11-19 · T1.3.1 · Equation crops and the hover preview
+- **Crops are clipped renders of the whole page** (`cropRequest`: the equation box + 4 pt, at 1.5 CSS px/pt × DPR ≤ 2, i.e. ~3× on 2× screens), so they live in the same budgeted cache as pages and are theme-independent: "cached per label and theme" (task text) needs no per-theme copies, the theme filter is applied when drawn.
+- **Scheduler channels:** the scroller's per-frame `setWanted` would drop anyone else's requests, so the scheduler gained `setExtra(owner, renders)` (merged by priority, pinned like the rest) and `exact()` for cache lookups. Owners so far: `popup` (visible priority) and `prefetch`.
+- **Prefetch (§10.2):** crops of equations referenced on the pages around the reader (±1) are requested at priority 4 whenever the page or the index changes, so a preview is usually drawn from cache: 2–6 ms from the end of the hover delay to visible in `bench eq-popup`.
+- **Hover preview** (the minimal part of T1.3.2 needed to measure the budget): after `equations.hoverDelayMs` (default 300) over a link, a preview shows the crop and "(label) · p. N" below the link (above if there's no room), kept inside the window; moving onto it keeps it open. React state changes once per hover, never per frame.
+- **Link layers are only rebuilt when a page's links change** (index snapshots arrive every 25 pages): rebuilding them replaced anchors under the pointer mid-hover (found by the e2e).
