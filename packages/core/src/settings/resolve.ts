@@ -129,10 +129,42 @@ function mergeLevel(base: unknown, patch: unknown, path: string): unknown {
  * Effective settings: defaults ← global ← folder ← book. Levels are `unknown` because they come
  * from storage; invalid parts are ignored, never thrown on, so a bad record can't break reading.
  */
-export function resolveSettings(global?: unknown, folder?: unknown, book?: unknown): Settings {
+export function resolveSettings(
+  global?: unknown,
+  folder?: unknown,
+  book?: unknown,
+  ...overrides: unknown[]
+): Settings {
   // A fresh copy: unset branches are returned by reference, and callers may mutate the result.
   // (JSON, not structuredClone: core has no DOM/Node lib, and the defaults are plain data.)
   let out: unknown = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
-  for (const level of [global, folder, book]) out = mergeLevel(out, level, '');
+  // `overrides`: temporary levels above the book (e.g. a test harness's ?theme=).
+  for (const level of [global, folder, book, ...overrides]) out = mergeLevel(out, level, '');
   return out as Settings;
+}
+
+/**
+ * A stored level with `patch` merged in (deep for objects, whole for arrays and leaves). This is
+ * what the settings UI writes; validation happens in `resolveSettings`, never here, so data the
+ * current version doesn't understand (from a newer one) is kept, not dropped.
+ */
+export function mergePatch(level: unknown, patch: unknown): Record<string, unknown> {
+  const base: Record<string, unknown> = isPlainObject(level) ? { ...level } : {};
+  if (!isPlainObject(patch)) return base;
+  for (const [k, v] of Object.entries(patch)) {
+    base[k] = isPlainObject(v) && isPlainObject(base[k]) ? mergePatch(base[k], v) : v;
+  }
+  return base;
+}
+
+/** A level without `path` (`'theme.preset'`): the setting falls back to the less specific level. */
+export function unsetPath(level: unknown, path: string): Record<string, unknown> {
+  const base: Record<string, unknown> = isPlainObject(level) ? { ...level } : {};
+  const [head, ...rest] = path.split('.');
+  if (!head || !(head in base)) return base;
+  const without = (key: string) =>
+    Object.fromEntries(Object.entries(base).filter(([k]) => k !== key));
+  if (rest.length === 0) return without(head);
+  const child = unsetPath(base[head], rest.join('.'));
+  return Object.keys(child).length === 0 ? without(head) : { ...base, [head]: child };
 }

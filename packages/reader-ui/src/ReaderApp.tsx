@@ -1,9 +1,8 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   APP_NAME,
   AUTO_RENDER_CACHE_MB,
   PDF_FILE_OPTIONS,
-  resolveSettings,
   resolveTheme,
   warmFilterIntensity,
   type OpenedFile,
@@ -12,7 +11,9 @@ import {
   type UrlAccess,
 } from '@reader/core';
 import { createRepositories, ReaderDB, type Repositories } from '@reader/storage';
-import { AppProviders, useRepos } from './app-context';
+import { AppProviders, useRepos, useSettingsStore } from './app-context';
+import { browserJournalStore } from './book/position-journal';
+import { SettingsStore } from './settings/settings-store';
 import { BookView } from './book/BookView';
 import { openBook, type BookSession } from './book/open-book';
 import { PlatformProvider, usePlatform } from './platform-context';
@@ -24,8 +25,8 @@ import './styles/shell.css';
 export interface ReaderAppProps {
   platform: Platform;
   /**
-   * Global settings level, as stored (validated by resolveSettings). Until the settings screen
-   * (T1.7.1) hosts pass it directly; the web harness reads `?theme=` for tests and the bench.
+   * Settings applied above everything stored (validated by core), e.g. the web harness's
+   * `?theme=` for tests and the bench. Never saved.
    */
   settings?: unknown;
   /** Open this URL at start (`viewer.html?file=<url>`, §13.1). */
@@ -39,17 +40,69 @@ function minutesNow(): number {
   return now.getHours() * 60 + now.getMinutes();
 }
 
+/** Re-evaluated once a minute, so time schedules (dark theme, warm filter) switch on time. */
+function useMinuteClock(): number {
+  const [minutes, setMinutes] = useState(minutesNow);
+  useEffect(() => {
+    const id = setInterval(() => setMinutes(minutesNow()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  return minutes;
+}
+
+function useSystemDark(): boolean {
+  const query = '(prefers-color-scheme: dark)';
+  const [dark, setDark] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const on = () => setDark(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return dark;
+}
+
 export function ReaderApp({ platform, settings, initialUrl, repos }: ReaderAppProps) {
-  const resolved = useMemo(() => resolveSettings(settings), [settings]);
-  const theme = useMemo(
-    () =>
-      resolveTheme(resolved.theme, {
-        systemDark: window.matchMedia('(prefers-color-scheme: dark)').matches,
-        minutesOfDay: minutesNow(),
-      }),
-    [resolved],
-  );
   const db = useMemo(() => repos ?? createRepositories(new ReaderDB()), [repos]);
+  const store = useMemo(
+    () => new SettingsStore(db.settings, browserJournalStore(), settings ? [settings] : []),
+    [db, settings],
+  );
+  const [ready, setReady] = useState(false);
+
+  // Stored settings first (a few ms), so a dark theme never flashes light.
+  useEffect(() => {
+    let cancelled = false;
+    store.onError = (err) => {
+      if (import.meta.env.DEV) console.error(err);
+    };
+    store.loadGlobal().then(
+      () => !cancelled && setReady(true),
+      (err: unknown) => {
+        if (import.meta.env.DEV) console.error(err);
+        if (!cancelled) setReady(true); // defaults are better than no app
+      },
+    );
+    // Never lose a change: save when the page is hidden or goes away.
+    const flush = () => void store.flush();
+    const onVisibility = () => document.visibilityState === 'hidden' && flush();
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onVisibility);
+      flush();
+    };
+  }, [store]);
+
+  const resolved = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  const minutes = useMinuteClock();
+  const systemDark = useSystemDark();
+  const theme = useMemo(
+    () => resolveTheme(resolved.theme, { systemDark, minutesOfDay: minutes }),
+    [resolved, systemDark, minutes],
+  );
 
   // Layout effect: the theme must be on :root before the first paint, or dark themes flash light.
   useLayoutEffect(() => {
@@ -58,14 +111,15 @@ export function ReaderApp({ platform, settings, initialUrl, repos }: ReaderAppPr
     applyUiSettings(root, resolved.ui);
     applyComfortOverlays(
       root,
-      warmFilterIntensity(resolved.theme, minutesNow()),
+      warmFilterIntensity(resolved.theme, minutes),
       resolved.theme.extraDim,
     );
-  }, [theme, resolved]);
+  }, [theme, resolved, minutes]);
 
+  if (!ready) return null;
   return (
     <PlatformProvider platform={platform}>
-      <AppProviders repos={db} theme={theme}>
+      <AppProviders repos={db} theme={theme} settings={store}>
         <ReaderShell
           initialUrl={initialUrl ?? null}
           originalColors={resolved.theme.originalColors}
@@ -104,6 +158,7 @@ function ReaderShell({
 }) {
   const platform = usePlatform();
   const repos = useRepos();
+  const settingsStore = useSettingsStore();
   const [state, setState] = useState<ShellState>({ kind: 'start', message: '' });
   const sessionRef = useRef<BookSession | null>(null);
 
@@ -131,6 +186,8 @@ function ReaderShell({
       setState({ kind: 'opening', name: file.name });
       performance.clearMarks('first-page-rendered');
       const session = await openBook(file, { platform, repos });
+      // This book's own settings (e.g. original colors) before its first frame.
+      await settingsStore.openBook(session.book.id);
       await sessionRef.current?.close();
       sessionRef.current = session;
       setState({ kind: 'open', session });

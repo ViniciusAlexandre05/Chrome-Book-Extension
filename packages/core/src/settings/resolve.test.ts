@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS } from './defaults.ts';
-import { resolveSettings } from './resolve.ts';
+import { mergePatch, resolveSettings, unsetPath } from './resolve.ts';
 import type { SettingsPatch } from './types.ts';
 
 describe('resolveSettings', () => {
@@ -142,5 +142,63 @@ describe('memory settings', () => {
     expect(resolveSettings().memory.renderCacheMB).toBe(0);
     expect(resolveSettings({ memory: { renderCacheMB: 99999 } }).memory.renderCacheMB).toBe(2048);
     expect(resolveSettings({ memory: { renderCacheMB: 80.6 } }).memory.renderCacheMB).toBe(81);
+  });
+});
+
+describe('override levels', () => {
+  it('apply above the book level', () => {
+    const s = resolveSettings(
+      { theme: { preset: 'sepia' } },
+      undefined,
+      { theme: { preset: 'dusk' } },
+      {
+        theme: { preset: 'night' },
+      },
+    );
+    expect(s.theme.preset).toBe('night');
+  });
+});
+
+describe('mergePatch / unsetPath', () => {
+  it('deep-merges objects and replaces arrays and leaves', () => {
+    const level = {
+      theme: { preset: 'sepia', warmFilter: { intensity: 0.2 } },
+      ink: { penPresets: [1] },
+    };
+    const out = mergePatch(level, {
+      theme: { warmFilter: { intensity: 0.4 } },
+      ink: { penPresets: [2, 3] },
+    });
+    expect(out).toEqual({
+      theme: { preset: 'sepia', warmFilter: { intensity: 0.4 } },
+      ink: { penPresets: [2, 3] },
+    });
+    expect(level.theme.warmFilter.intensity).toBe(0.2); // not mutated
+  });
+
+  it('keeps keys it does not know (written by a newer version)', () => {
+    expect(mergePatch({ future: { x: 1 } }, { theme: { preset: 'night' } })).toEqual({
+      future: { x: 1 },
+      theme: { preset: 'night' },
+    });
+  });
+
+  it('starts from nothing for missing or junk levels', () => {
+    expect(mergePatch(undefined, { a: 1 })).toEqual({ a: 1 });
+    expect(mergePatch(42, { a: 1 })).toEqual({ a: 1 });
+    expect(mergePatch({ a: 1 }, null)).toEqual({ a: 1 });
+  });
+
+  it('unsets a path and prunes empty parents', () => {
+    const level = { theme: { originalColors: true }, page: { gap: 4, zoom: 'fit-page' } };
+    expect(unsetPath(level, 'theme.originalColors')).toEqual({
+      page: { gap: 4, zoom: 'fit-page' },
+    });
+    expect(unsetPath(level, 'page.gap')).toEqual({
+      theme: { originalColors: true },
+      page: { zoom: 'fit-page' },
+    });
+    expect(unsetPath(level, 'nope.x')).toEqual(level);
+    expect(unsetPath(undefined, 'a')).toEqual({});
   });
 });

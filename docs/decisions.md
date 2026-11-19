@@ -144,3 +144,9 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **Destinations → positions in core** (`layout/destination.ts`): XYZ/FitH/FitBH/FitR use their top coordinate relative to the page's view box (so cropped pages work), with 8 pt of room above; whole-page fits and bad coordinates go to the page top.
 - **Lazy everywhere:** the outline loads when the sidebar first opens, entries resolve their page only when clicked, and sub-levels render only when expanded, so big outlines cost nothing at open.
 - **Sidebar shell** follows §13.2; only the Contents tab exists until Equations/Notes/Markers land. Outline jumps will count as jumps for Return once jump history exists (T1.4.2).
+
+## 2026-11-19 · T1.1.6a · Settings store
+- **`SettingsStore`** (reader-ui) owns the global level and the open book's level, plus override levels (the harness's `?theme=`, never saved), resolves them with core and notifies React through `useSyncExternalStore` (re-renders only on change, never per frame). `resolveSettings` gained trailing override levels; `mergePatch`/`unsetPath` in core edit stored levels without validating, so values a newer version wrote are kept.
+- **Load before render:** the app renders nothing until the global level is read (a few ms), so a dark theme never flashes light; opening a book loads its level before its first frame.
+- **Saving:** changes apply at once, save after 500 ms, and flush on `pagehide`/hide/close and when switching books. Like the reading position, every change is first journaled synchronously in `localStorage` (`reader.settings.<scope>.<id>`), cleared once IndexedDB has it; an entry found on load wins and is persisted.
+- **Time-based settings** (dark schedule, warm filter schedule) re-evaluate once a minute; following the system theme listens to `prefers-color-scheme` changes.
