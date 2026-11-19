@@ -8,6 +8,7 @@ import {
   type ZoomMode,
 } from '@reader/core';
 import { TrimMeasurer } from '../pdf/trim-measurer';
+import { makeThumbnail } from '../pdf/thumbnail';
 import { useSettingsStore } from '../app-context';
 import { TrimEditor, type CropBox } from './TrimEditor';
 import { runAutoTrim, type ContentBoxes } from './auto-trim';
@@ -48,6 +49,7 @@ export function BookView({
   zoomSetting,
   trim,
   manualCrop,
+  onClose,
 }: {
   session: BookSession;
   originalColors: boolean;
@@ -56,6 +58,8 @@ export function BookView({
   zoomSetting: PageSettings['zoom'];
   trim: PageSettings['trimMargins'];
   manualCrop: PageSettings['manualCrop'];
+  /** Back to the Library. */
+  onClose: () => void;
 }) {
   const settingsStore = useSettingsStore();
   const [editingTrim, setEditingTrim] = useState(false);
@@ -215,6 +219,23 @@ export function BookView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session, repos, trim, manualCrop.join(','), editingTrim]);
 
+  // Library thumbnail, once per book, after the reader has settled in (never competes with open).
+  useEffect(() => {
+    if (session.book.thumbnail) return;
+    const ac = new AbortController();
+    const timer = setTimeout(() => {
+      makeThumbnail(createPdfRenderBackend(session.doc), ac.signal)
+        .then((thumbnail) => repos.books.update(session.book.id, { thumbnail }))
+        .catch((err: unknown) => {
+          if (!ac.signal.aborted && import.meta.env.DEV) console.error(err);
+        });
+    }, 2000);
+    return () => {
+      clearTimeout(timer);
+      ac.abort();
+    };
+  }, [session, repos]);
+
   // Book shortcuts (listed in shortcuts.ts until the registry, T1.7.4).
   useEffect(() => {
     const actions: [string, () => void][] = [
@@ -275,6 +296,9 @@ export function BookView({
   return (
     <main className="book-view" aria-label={session.book.title}>
       <header className="book-view__bar">
+        <button type="button" className="book-view__toggle" onClick={onClose}>
+          Library
+        </button>
         <button
           type="button"
           className="book-view__toggle"

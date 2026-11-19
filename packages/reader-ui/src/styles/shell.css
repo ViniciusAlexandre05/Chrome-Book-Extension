@@ -463,3 +463,84 @@
   color: var(--color-text);
   font: inherit;
 }
+
+/* Library (start screen): recent books. */
+.library {
+  margin-top: var(--space-6);
+}
+
+.library h2 {
+  margin: 0 0 var(--space-4);
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+}
+
+.library__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(150px * var(--ui-scale)), 1fr));
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reader-shell .library__book {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+  width: 100%;
+  height: auto;
+  padding: var(--space-2);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-lg);
+  background: none;
+  text-align: left;
+}
+
+.reader-shell .library__book:hover {
+  border-color: var(--color-border);
+  opacity: 1;
+}
+
+.library__thumb {
+  display: block;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--color-page-bg);
+  box-shadow: var(--shadow-window);
+}
+
+.library__thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+.library__title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.library__meta {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* Drag-and-drop target, over everything while a file is dragged in. */
+.drop-overlay {
+  position: fixed;
+  inset: var(--space-4);
+  z-index: var(--z-palette);
+  display: grid;
+  place-items: center;
+  border: 3px dashed var(--color-accent);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--color-surface) 85%, transparent);
+  color: var(--color-text);
+  font-size: var(--font-size-xl);
+  pointer-events: none;
+}

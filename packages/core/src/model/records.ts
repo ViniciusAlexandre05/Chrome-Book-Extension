@@ -14,6 +14,16 @@ export interface BaseRecord {
   deleted: boolean;
 }
 
+/**
+ * Binary data stored in IndexedDB (a DOM `Blob` in the app). Structural, because core has no DOM
+ * types; a `Blob` satisfies it.
+ */
+export interface StoredBlob {
+  readonly size: number;
+  readonly type: string;
+  arrayBuffer(): Promise<ArrayBuffer>;
+}
+
 /** `[x0, y0, x1, y1]` in PDF points, top-left origin. */
 export type Rect = [x0: number, y0: number, x1: number, y1: number];
 
@@ -47,6 +57,8 @@ export interface Book extends BaseRecord {
    * blank pages. Optional: absent on records written before T1.1.7 (not indexed, no migration).
    */
   contentBoxes?: Record<number, readonly [number, number, number, number] | null>;
+  /** Library thumbnail (T1.1.8b): first page, small WebP, original colors. Optional, not indexed. */
+  thumbnail?: StoredBlob;
 }
 
 export interface ViewPosition {

@@ -184,7 +184,10 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - When a URL can't be read, `Platform.urlAccess` says why: local file access off → card with "Open extension settings" + "Try again"; a site blocking cross-origin reads → "Allow access to <site>" (one-site permission request).
   - Acceptance: e2e opens a web PDF and a local PDF in the extension, and shows both cards.
 
-- [ ] **T1.1.8 Extension integration** (remaining after T1.1.8a: DNR redirect of PDF navigations, per-site opt-out, drag-and-drop, Library page)
+- [x] **T1.1.8b Library + drag-and-drop**
+  - _Done 2026-11-19 · HASH · Recent books with themed thumbnails and "p. X of N"; reopen through saved handles (picker/drop handles, web URLs, and file:// URLs in the extension), else a calm "choose it again"; Library button in the book bar; drop a PDF anywhere._
+
+- [ ] **T1.1.8 Extension integration** (remaining: DNR redirect of PDF navigations + per-site opt-out — needs the user's approval for new permissions)
   - Spec: §13.1.
   - **Manifest:**
     - permissions: `storage`, `unlimitedStorage`, `declarativeNetRequest`

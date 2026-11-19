@@ -39,10 +39,41 @@ function fileNameOf(url: string): string {
   return decodeURIComponent(last) || 'document.pdf';
 }
 
+/** Handle keys for local files opened by URL: the URL itself is what reopens them. */
+const FILE_URL_KEY = 'fileurl:';
+
 export function createPlatform(): Platform {
   const web = createWebPlatform(browserEnv('chrome-ext'));
+  /** Opened file id → the file:// URL it came from (to persist it for the Library). */
+  const fileUrls = new Map<string, string>();
   return {
     ...web,
+
+    async persistHandle(file) {
+      const url = fileUrls.get(file.id);
+      return url ? FILE_URL_KEY + url : web.persistHandle(file);
+    },
+
+    async restoreHandle(key, options) {
+      if (!key.startsWith(FILE_URL_KEY)) return web.restoreHandle(key, options);
+      try {
+        return { status: 'ok', file: await this.openUrl(key.slice(FILE_URL_KEY.length)) };
+      } catch (err) {
+        if (err instanceof PlatformError && err.code === 'permission-denied') {
+          return { status: 'needs-permission' };
+        }
+        return { status: 'missing' };
+      }
+    },
+
+    async forgetHandle(key) {
+      if (!key.startsWith(FILE_URL_KEY)) await web.forgetHandle(key);
+    },
+
+    closeFile(file) {
+      fileUrls.delete(file.id);
+      web.closeFile(file);
+    },
 
     async openUrl(url) {
       if (!url.startsWith('file:')) return web.openUrl(url);
@@ -51,7 +82,11 @@ export function createPlatform(): Platform {
       }
       const bytes = await readLocalFile(url);
       const name = fileNameOf(url);
-      return web.adoptFile({ file: new File([bytes], name, { type: 'application/pdf' }) });
+      const file = await web.adoptFile({
+        file: new File([bytes], name, { type: 'application/pdf' }),
+      });
+      fileUrls.set(file.id, url);
+      return file;
     },
 
     async urlAccess(url): Promise<UrlAccess> {

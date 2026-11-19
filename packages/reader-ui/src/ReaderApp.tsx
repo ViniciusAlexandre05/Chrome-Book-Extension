@@ -5,6 +5,7 @@ import {
   PDF_FILE_OPTIONS,
   resolveTheme,
   warmFilterIntensity,
+  type Book,
   type OpenedFile,
   type PageSettings,
   type Platform,
@@ -18,6 +19,7 @@ import { BookView } from './book/BookView';
 import { openBook, type BookSession } from './book/open-book';
 import { PlatformProvider, usePlatform } from './platform-context';
 import { AccessCard } from './start/AccessCard';
+import { Library } from './start/Library';
 import { applyComfortOverlays, applyTheme, applyUiSettings } from './theme/apply-theme';
 import './styles/tokens.css';
 import './styles/shell.css';
@@ -146,7 +148,7 @@ type BlockedUrl = {
 };
 
 type ShellState =
-  | { kind: 'start'; message: string; blocked?: BlockedUrl }
+  | { kind: 'start'; message: string; blocked?: BlockedUrl; choose?: string }
   | { kind: 'opening'; name: string }
   | { kind: 'open'; session: BookSession };
 
@@ -170,6 +172,7 @@ function ReaderShell({
   const settingsStore = useSettingsStore();
   const [state, setState] = useState<ShellState>({ kind: 'start', message: '' });
   const sessionRef = useRef<BookSession | null>(null);
+  const [dragging, setDragging] = useState(false);
 
   // Startup budget (§10.2): bench/ reads this mark. Guarded because StrictMode runs effects twice.
   useEffect(() => {
@@ -222,6 +225,87 @@ function ReaderShell({
     }
   }
 
+  /** Back to the Library: close the book (saving its place and settings first). */
+  async function closeBook() {
+    const session = sessionRef.current;
+    sessionRef.current = null;
+    setState({ kind: 'start', message: '' });
+    await settingsStore.closeBook();
+    await session?.close();
+  }
+
+  /** Reopens a Library book through its saved handle, or asks for the file again. */
+  async function reopen(book: Book) {
+    const choose = (message: string) => setState({ kind: 'start', message, choose: book.fileName });
+    if (!book.handleKey) {
+      choose(`Choose “${book.fileName}” again to reopen it: the browser didn’t keep access to it.`);
+      return;
+    }
+    try {
+      // This click is the user gesture Chrome needs to re-grant file permission.
+      const restored = await platform.restoreHandle(book.handleKey, { requestPermission: true });
+      if (restored.status === 'ok') {
+        await open(async () => restored.file);
+      } else if (restored.status === 'needs-permission') {
+        choose(
+          `The reader needs permission to read “${book.fileName}”. Choose it again to reopen it.`,
+        );
+      } else {
+        choose(`“${book.fileName}” was moved or deleted. Choose it again to reopen it.`);
+      }
+    } catch (e) {
+      if (import.meta.env.DEV) console.error(e);
+      choose(`Couldn’t reopen “${book.fileName}”. Choose it again to reopen it.`);
+    }
+  }
+
+  // Drag and drop a PDF anywhere (§13.1). Chrome also hands over a file handle, which keeps the
+  // book reopenable from the Library.
+  useEffect(() => {
+    const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
+    const onOver = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      setDragging(true);
+    };
+    const onLeave = (e: DragEvent) => {
+      // Only when leaving the window (relatedTarget null), not when crossing child elements.
+      if (!e.relatedTarget) setDragging(false);
+    };
+    const onDrop = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      setDragging(false);
+      const items = [...(e.dataTransfer?.items ?? [])].filter((i) => i.kind === 'file');
+      const item = items.find((i) => i.type === 'application/pdf') ?? items[0];
+      const file = item?.getAsFile();
+      if (!item || !file) return;
+      // Must be called during the event; it resolves later.
+      const handle = (
+        item as DataTransferItem & { getAsFileSystemHandle?: () => Promise<unknown> }
+      ).getAsFileSystemHandle?.();
+      void open(async () =>
+        platform.adoptFile({ file, handle: (await handle?.catch(() => undefined)) ?? undefined }),
+      );
+    };
+    window.addEventListener('dragover', onOver);
+    window.addEventListener('dragleave', onLeave);
+    window.addEventListener('drop', onDrop);
+    return () => {
+      window.removeEventListener('dragover', onOver);
+      window.removeEventListener('dragleave', onLeave);
+      window.removeEventListener('drop', onDrop);
+    };
+    // open() is recreated each render but only uses stable values.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const dropOverlay = dragging && (
+    <div className="drop-overlay" aria-hidden="true">
+      Drop the PDF to open it
+    </div>
+  );
+
   // `?file=` from the host: open once (StrictMode runs effects twice in dev).
   const openedInitial = useRef(false);
   useEffect(() => {
@@ -234,14 +318,18 @@ function ReaderShell({
 
   if (state.kind === 'open') {
     return (
-      <BookView
-        session={state.session}
-        originalColors={originalColors}
-        cacheBytes={cacheBytes}
-        zoomSetting={zoomSetting}
-        trim={trimSetting}
-        manualCrop={manualCrop}
-      />
+      <>
+        {dropOverlay}
+        <BookView
+          onClose={() => void closeBook()}
+          session={state.session}
+          originalColors={originalColors}
+          cacheBytes={cacheBytes}
+          zoomSetting={zoomSetting}
+          trim={trimSetting}
+          manualCrop={manualCrop}
+        />
+      </>
     );
   }
   return (
@@ -267,6 +355,13 @@ function ReaderShell({
       <p role="status" data-device-class={platform.getDeviceClass()}>
         {state.kind === 'opening' ? `Opening ${state.name}…` : state.message}
       </p>
+      {state.kind === 'start' && state.choose && (
+        <button type="button" onClick={() => void open(() => platform.openFile(PDF_FILE_OPTIONS))}>
+          Choose “{state.choose}”…
+        </button>
+      )}
+      {state.kind !== 'opening' && <Library onOpen={(b) => void reopen(b)} />}
+      {dropOverlay}
     </main>
   );
 }

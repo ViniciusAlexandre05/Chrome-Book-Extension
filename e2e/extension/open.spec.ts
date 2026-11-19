@@ -56,3 +56,18 @@ test('a site that blocks cross-origin reads offers to allow that one site', asyn
   await page.goto(viewer(extensionId, 'https://strict.test/book.pdf'));
   await expect(page.getByRole('button', { name: 'Allow access to strict.test' })).toBeVisible();
 });
+
+test('a local PDF opened in the extension can be reopened from the Library', async ({
+  context,
+  extensionId,
+}) => {
+  const page = await context.newPage();
+  const local = pathToFileURL(path.join(FIXTURES, 'references.pdf')).href;
+  await page.goto(viewer(extensionId, local));
+  await expect.poll(() => firstPagePainted(page)).toBe(true);
+  await page.waitForTimeout(500); // the handle key is saved in the background
+  await page.goto(`chrome-extension://${extensionId}/viewer.html`);
+  await page.getByRole('button', { name: /references/ }).click();
+  await expect(page.getByRole('heading', { name: 'references' })).toBeVisible();
+  await expect.poll(() => firstPagePainted(page)).toBe(true);
+});
