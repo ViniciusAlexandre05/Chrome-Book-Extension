@@ -185,7 +185,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - Acceptance: e2e opens a web PDF and a local PDF in the extension, and shows both cards.
 
 - [x] **T1.1.8b Library + drag-and-drop**
-  - _Done 2026-11-19 · HASH · Recent books with themed thumbnails and "p. X of N"; reopen through saved handles (picker/drop handles, web URLs, and file:// URLs in the extension), else a calm "choose it again"; Library button in the book bar; drop a PDF anywhere._
+  - _Done 2026-11-19 · 97aeeb7 · Recent books with themed thumbnails and "p. X of N"; reopen through saved handles (picker/drop handles, web URLs, and file:// URLs in the extension), else a calm "choose it again"; Library button in the book bar; drop a PDF anywhere._
 
 - [ ] **T1.1.8 Extension integration** (remaining: DNR redirect of PDF navigations + per-site opt-out — needs the user's approval for new permissions)
   - Spec: §13.1.
