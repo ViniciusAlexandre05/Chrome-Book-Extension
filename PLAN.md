@@ -366,13 +366,13 @@ Rough v2 total: **~10–13 weeks part-time.**
 
 ### 13.1 Chrome extension specifics
 - **Own viewer page:** the extension uses MV3. Chrome's built-in PDF viewer **cannot be scripted**, so the extension provides its own `viewer.html`.
-- **Redirecting PDFs:** a `declarativeNetRequest` rule sends top-level `*.pdf` navigations (and `Content-Type: application/pdf` responses, where DNR header matching is supported) to `viewer.html?file=<url>`. Each site gets an "open in Chrome's viewer instead" option.
+- **Opening PDFs:** the toolbar button opens the current tab's PDF in the reader (`viewer.html?file=<url>`, using `activeTab`). Automatic redirection with `declarativeNetRequest` was considered and declined by the user (2026-11-19): it needs host access to all sites and its install warning.
 - **Local files:**
   - The user enables "Allow access to file URLs"; we detect when it's off and explain how to turn it on.
   - Drag-and-drop and "Open file…" work too.
 - **Library page:** lists recent books. File handles are kept via the File System Access API.
 - **Permissions:**
-  - manifest: `storage`, `unlimitedStorage`, `declarativeNetRequest`, plus host permissions for PDF URLs
+  - manifest: `activeTab`, `host_permissions: ["file:///*"]` (local PDFs), and optional per-site host access asked at runtime; no broad host access at install
   - Web Bluetooth (v2) needs no manifest permission; it asks the user at runtime
 - **CSP:** `extension_pages` allows `'wasm-unsafe-eval'` (for PDF.js decoders and hash-wasm). No remote code.
 

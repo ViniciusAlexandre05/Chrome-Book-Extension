@@ -177,3 +177,7 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **"Library" button** in the book bar closes the book (flushing its settings and position) and returns to the start screen.
 - **Drag-and-drop** works anywhere, on the start screen and over an open book (replacing it), with a full-window drop overlay.
 - **Still open in T1.1.8:** redirecting PDF navigations with `declarativeNetRequest` (+ per-site opt-out) needs `declarativeNetRequest` and broad host permissions, which CLAUDE.md requires the user to approve.
+
+## 2026-11-19 · T1.1.8 · No automatic PDF redirect (user decision)
+- The user chose **not** to add `declarativeNetRequest` + host access to all sites (needed to redirect PDF links into the reader automatically), to avoid the "Read and change all your data on all websites" install warning. PDFs open through the toolbar button (`activeTab`), drag-and-drop, "Open file…" and the Library. PLAN §13.1 updated; T1.1.8 is closed with T1.1.8a/b.
+- Permissions stay: `activeTab`, `host_permissions: ["file:///*"]`, `optional_host_permissions: ["<all_urls>"]` (asked one site at a time, only when a site blocks reading its PDF). `storage`/`unlimitedStorage` aren't needed: the reader uses IndexedDB and localStorage, which extension pages have without them; revisit if quota becomes an issue with large books.
