@@ -175,3 +175,34 @@ describe('nameLabels', () => {
     expect([a?.confidence, b?.confidence, c?.confidence]).toEqual([1, 0.9, 0.6]);
   });
 });
+
+describe('nameLabels: garbled text-layer readings', () => {
+  const names = (blobs: Parameters<typeof nameLabels>[0]) =>
+    nameLabels(blobs).map((n) => (n ? `${n.label}:${n.source}` : null));
+
+  it('restores lost parentheses and dots when the reading fits', () => {
+    expect(
+      names([{ text: '(2.42)' }, { garbled: '243' }, { garbled: '2.44' }, { text: '(2.45)' }]),
+    ).toEqual(['2.42:text', '2.43:garbled', '2.44:garbled', '2.45:text']);
+  });
+
+  it('drops a garbled reading that does not fit, and never guesses one', () => {
+    // "43" could be a page number in the label column: no chapter prefix, so not a label.
+    expect(names([{ text: '(2.42)' }, { garbled: '43' }, { text: '(2.43)' }])).toEqual([
+      '2.42:text',
+      null,
+      '2.43:text',
+    ]);
+    expect(names([{ text: '(2.42)' }, { garbled: '299' }, { text: '(2.44)' }])).toEqual([
+      '2.42:text',
+      null,
+      '2.44:text',
+    ]);
+  });
+
+  it('prefers our OCR over a garbled reading of the same blob', () => {
+    expect(
+      names([{ text: '(2.42)' }, { ocr: '(2.43)', garbled: '2A3' }, { text: '(2.44)' }]),
+    ).toEqual(['2.42:text', '2.43:ocr', '2.44:text']);
+  });
+});

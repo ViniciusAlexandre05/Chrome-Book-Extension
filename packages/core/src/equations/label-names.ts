@@ -57,25 +57,34 @@ function restarts(prev: ParsedLabel | null, next: ParsedLabel | null): boolean {
   return c !== null && c <= 0;
 }
 
-export type LabelSource = 'text' | 'ocr' | 'sequence';
+export type LabelSource = 'text' | 'garbled' | 'ocr' | 'sequence';
 
 export interface LabelEvidence {
   /** Clean label read from the text layer at the blob, if any. */
   text?: string | null;
   /** Raw OCR output for the blob's crop, if OCR ran. */
   ocr?: string | null;
+  /**
+   * A scan's own OCR layer reading at a label position that isn't a clean label: parentheses
+   * and/or the dot lost (`243`, `2.44`). Accepted only when it fits the numbering, never guessed.
+   */
+  garbled?: string | null;
 }
 
 export interface NamedLabel {
   label: string;
   source: LabelSource;
-  /** 1 = text layer, 0.9 = OCR that fits the sequence, 0.6 = inferred from the sequence. */
+  /**
+   * 1 = clean text layer, 0.9 = our OCR fitting the sequence, 0.8 = a garbled text-layer reading
+   * fitting it, 0.6 = inferred from the sequence.
+   */
   confidence: number;
 }
 
 export const LABEL_CONFIDENCE: Readonly<Record<LabelSource, number>> = {
   text: 1,
   ocr: 0.9,
+  garbled: 0.8,
   sequence: 0.6,
 };
 
@@ -94,6 +103,8 @@ export function nameLabels(blobs: readonly LabelEvidence[]): (NamedLabel | null)
    * reading that isn't a label, like a year `(1981)` or a heading number `4.2`, rules it out.
    */
   const sequenceOk: boolean[] = blobs.map((b) => {
+    // A garbled text reading isn't a confirmed label (no blob saw ink there): never guess it.
+    if (b.garbled && !b.ocr) return false;
     const read = b.ocr?.trim();
     if (!read) return true;
     return /[()]/.test(read) && parseLabel(read) !== null;
@@ -140,6 +151,19 @@ export function nameLabels(blobs: readonly LabelEvidence[]): (NamedLabel | null)
     if (l && fits(l, prev, next)) {
       anchors[i] = l;
       out[i] = { label: formatLabel(l), source: 'ocr', confidence: LABEL_CONFIDENCE.ocr };
+    }
+  });
+
+  // Pass 2b: garbled text-layer readings. Parentheses are often what the scan's OCR lost, so they
+  // aren't required; the dot is restored after the chapter, and the result must fit.
+  blobs.forEach((b, i) => {
+    if (out[i] || !b.garbled) return;
+    const prev = prevAnchor(i);
+    const next = nextAnchor(i);
+    const l = labelFromOcr(b.garbled, prev?.chapter ?? next?.chapter);
+    if (l && fits(l, prev, next)) {
+      anchors[i] = l;
+      out[i] = { label: formatLabel(l), source: 'garbled', confidence: LABEL_CONFIDENCE.garbled };
     }
   });
 

@@ -220,7 +220,8 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - Spec: §3.2 step 1. `core/equations/lines.ts` merges PDF.js text items into lines (baseline tolerance 0.3 × font height) and joins split runs.
   - Acceptance: unit tests with recorded text-item JSON from synthetic and private fixtures.
 
-- [ ] **T1.2.2 Label detector + style learner** 🧪
+- [x] **T1.2.2 Label detector + style learner** 🧪
+  - _Done 2026-11-19 · HASH · Synthetic: exactly the expected labels in all fixtures incl. the 1,000-page book (2,000 labels, 3 s), no distractors. Private chapter: 92/92 from text (84 clean + 8 garbled recovered), 0 false positives; the 6 labels missing from the OCR layer are for the image+OCR path (T1.2.0) in the indexer._
   - Spec: §3.2 steps 2–3 and 6. Includes the regex, the margin/gap rules, dominant-style learning after about 20 pages, and OCR-garbled label recovery for scans.
   - For scans, wire in T1.2.0: the learned label column gives `findLabelBlobs` its text edge; blobs without a clean text label go to `LabelOcr`; names come from `nameLabels`.
   - Acceptance:

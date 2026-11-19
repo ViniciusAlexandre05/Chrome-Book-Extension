@@ -67,7 +67,7 @@ describe.skipIf(fixtures.length === 0)('private scanned books: label recovery', 
           const isLabel = fx.equations.some((e) => e.page === f.page && near(f.box, e.labelBox));
           if (!isLabel && f.named) problems.push(`p${f.page}: non-label named ${f.named.label}`);
         }
-        const bySource = { text: 0, ocr: 0, sequence: 0 };
+        const bySource = { text: 0, garbled: 0, ocr: 0, sequence: 0 };
         for (const f of found) if (f.named) bySource[f.named.source]++;
         console.log(`${fx.fixture}: ${JSON.stringify(bySource)}, ${found.length} blobs`);
         expect(problems).toEqual([]);
