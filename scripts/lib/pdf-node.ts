@@ -6,7 +6,11 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { grayFromRgba, type GrayBitmap } from '../../packages/core/src/index.ts';
+import {
+  grayFromRgba,
+  type GrayBitmap,
+  type PdfJsTextItem,
+} from '../../packages/core/src/index.ts';
 
 interface NodeCanvasFactory {
   create(
@@ -33,6 +37,8 @@ export interface NodePdf {
   doc: PDFDocumentProxy;
   render(page: number, scale: number): Promise<GrayBitmap>;
   text(page: number): Promise<TextItem[]>;
+  /** Raw PDF.js text items and the page height (for core's `textRuns`). */
+  items(page: number): Promise<{ items: PdfJsTextItem[]; height: number }>;
   close(): Promise<void>;
 }
 
@@ -77,6 +83,25 @@ export async function openPdf(file: string): Promise<NodePdf> {
             ]
           : [],
       );
+    },
+    async items(p) {
+      const page = await doc.getPage(p + 1);
+      const { items } = await page.getTextContent();
+      return {
+        items: items.flatMap((it) =>
+          'str' in it
+            ? [
+                {
+                  str: it.str,
+                  transform: it.transform as number[],
+                  width: it.width,
+                  height: it.height,
+                },
+              ]
+            : [],
+        ),
+        height: page.view[3] ?? 0,
+      };
     },
     close: () => task.destroy(),
   };
