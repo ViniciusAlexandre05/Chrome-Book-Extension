@@ -41,6 +41,13 @@ function sortKey(label: string): [number, number, string] {
   return [chapter, p.number, p.suffix];
 }
 
+/** Book order of labels: 1.2 < 1.10 < 2.1 < A.1; 3.6 < 3.6a. */
+export function compareLabels(a: string, b: string): number {
+  const ka = sortKey(a);
+  const kb = sortKey(b);
+  return ka[0] - kb[0] || ka[1] - kb[1] || ka[2].localeCompare(kb[2]);
+}
+
 /**
  * Equations matching what the reader typed (`3.6`, `(3.6`, `3.`), best first: exact label,
  * then labels starting with it, in label order. For the Ctrl+E palette and the sidebar search.
@@ -55,9 +62,7 @@ export function searchLabels(
   return matches
     .sort((a, b) => {
       if ((a.label === q) !== (b.label === q)) return a.label === q ? -1 : 1;
-      const ka = sortKey(a.label);
-      const kb = sortKey(b.label);
-      return ka[0] - kb[0] || ka[1] - kb[1] || ka[2].localeCompare(kb[2]) || a.page - b.page;
+      return compareLabels(a.label, b.label) || a.page - b.page;
     })
     .slice(0, limit);
 }

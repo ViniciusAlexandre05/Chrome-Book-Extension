@@ -3,6 +3,7 @@ import { MIN_WINDOW, type EquationEntry, type EquationWindowState, type Rect } f
 import type { RenderScheduler } from '../render/render-scheduler';
 import { CropCanvas } from './CropCanvas';
 import { CropAdjuster, adjusterSize } from './CropAdjuster';
+import { NoteField } from './NoteField';
 
 /**
  * A pinned equation window (§13.2, T1.3.2): drag by the title bar, resize from the corner,
@@ -24,6 +25,7 @@ export function EquationWindow({
   overridden,
   onSaveCrop,
   onResetCrop,
+  note,
 }: {
   win: EquationWindowState;
   entry: EquationEntry | null;
@@ -40,6 +42,8 @@ export function EquationWindow({
   overridden: boolean;
   onSaveCrop: (bbox: Rect) => void;
   onResetCrop: () => void;
+  /** The note field (T1.3.4); null until the book's notes are loaded. */
+  note: { initial: string; onChange: (text: string) => void; onFlush: () => void } | null;
 }) {
   const el = useRef<HTMLDivElement>(null);
   const [adjusting, setAdjusting] = useState(false);
@@ -163,6 +167,14 @@ export function EquationWindow({
           <p className="eq-window__missing">This equation isn’t in the index (yet).</p>
         )}
       </div>
+      {note && !adjusting && (
+        <NoteField
+          label={win.label}
+          initial={note.initial}
+          onChange={note.onChange}
+          onFlush={note.onFlush}
+        />
+      )}
       <div className="eq-window__resize" aria-hidden="true" onPointerDown={drag('resize')} />
     </div>
   );

@@ -11,6 +11,7 @@ import {
   windowId,
   applyOverrides,
   type CropOverride,
+  type NoteRow,
   type Rect,
   type EquationEntry,
   type EquationWindowState,
@@ -25,6 +26,7 @@ import { useSettings, useSettingsStore } from '../app-context';
 import { EquationPopup } from './EquationPopup';
 import { EquationWindow } from './EquationWindow';
 import { ManualEquationOverlay } from './ManualEquationOverlay';
+import { NoteSaver } from './note-saver';
 import { useEquationWindows } from './use-equation-windows';
 import { TrimEditor, type CropBox } from './TrimEditor';
 import { runAutoTrim, type ContentBoxes } from './auto-trim';
@@ -123,6 +125,10 @@ export function BookView({
   /** Crop fixes and manual equations (T1.3.3), laid over every index snapshot. */
   const [overrides, setOverrides] = useState<CropOverride[]>([]);
   const [adding, setAdding] = useState(false);
+  /** Equation notes by label (T1.3.4); null while loading. */
+  const [notes, setNotes] = useState<ReadonlyMap<string, NoteRow> | null>(null);
+  const noteSaver = useRef<NoteSaver | null>(null);
+  const noteRows = useMemo(() => (notes ? [...notes.values()] : []), [notes]);
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const overPopup = useRef(false);
   /** The latest prefetch function, for effects and scroller callbacks (it reads refs only). */
@@ -367,6 +373,58 @@ export function BookView({
     scroller.setLinks((page) => byPage.get(page) ?? []);
   }, [index, entries]);
 
+  // Equation notes (T1.3.4): loaded once, autosaved per keystroke pause, flushed on hide/close.
+  useEffect(() => {
+    const bookId = session.book.id;
+    let cancelled = false;
+    const remember = (label: string, text: string, updatedAt: number) =>
+      setNotes((m) => new Map(m ?? []).set(label, { label, text, updatedAt }));
+    const saver = new NoteSaver(
+      async (label, text) => {
+        const rec = await repos.equationNotes.saveText(bookId, label, text);
+        if (!cancelled) remember(label, rec.text, rec.updatedAt);
+      },
+      browserJournalStore(),
+      bookId,
+      (err) => {
+        if (import.meta.env.DEV) console.error(err);
+        setError('A note couldn’t be saved yet; it’s kept and will be retried.');
+      },
+    );
+    noteSaver.current = saver;
+    repos.equationNotes.forBook(bookId).then(
+      (rows) => {
+        if (cancelled) return;
+        const map = new Map<string, NoteRow>();
+        for (const r of rows)
+          map.set(r.label, { label: r.label, text: r.text, updatedAt: r.updatedAt });
+        // Drafts an unload cut off are newer than what IndexedDB has.
+        for (const [label, text] of Object.entries(saver.recover())) {
+          map.set(label, { label, text, updatedAt: Date.now() });
+        }
+        setNotes(map);
+      },
+      (err: unknown) => {
+        if (import.meta.env.DEV) console.error(err);
+        if (!cancelled) setNotes(new Map());
+      },
+    );
+    const flush = () => void saver.flush();
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onVisibility);
+      flush();
+      noteSaver.current = null;
+      setNotes(null);
+    };
+  }, [session, repos]);
+
   // Crop overrides of this book (T1.3.3).
   useEffect(() => {
     let cancelled = false;
@@ -583,6 +641,18 @@ export function BookView({
               onSelectOutline={goToOutline}
               equations={entries}
               onAddEquation={() => setAdding(true)}
+              notes={noteRows}
+              notePage={(label) =>
+                resolveLabel(entries, label, scrollerRef.current?.position().page ?? 0)?.page
+              }
+              onSelectNote={(label) => {
+                const entry = resolveLabel(
+                  entries,
+                  label,
+                  scrollerRef.current?.position().page ?? 0,
+                );
+                if (entry) pinRef.current(entry);
+              }}
               equationsComplete={index?.complete ?? false}
               onSelectEquation={goToEquation}
             />
@@ -639,6 +709,15 @@ export function BookView({
                 }
                 onSaveCrop={(bbox) => entry && saveCrop(entry.label, entry.page, bbox)}
                 onResetCrop={() => entry && resetCrop(entry.label, entry.page)}
+                note={
+                  notes && noteSaver.current
+                    ? {
+                        initial: noteSaver.current.draft(w.label) ?? notes.get(w.label)?.text ?? '',
+                        onChange: (text) => noteSaver.current?.update(w.label, text),
+                        onFlush: () => void noteSaver.current?.flush(w.label),
+                      }
+                    : null
+                }
               />
             );
           })}

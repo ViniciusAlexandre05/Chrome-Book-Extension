@@ -284,7 +284,8 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - Overrides take precedence over the index.
   - Acceptance: an adjusted crop persists and survives re-indexing.
 
-- [ ] **T1.3.4 Text notes**
+- [x] **T1.3.4 Text notes**
+  - _Done 2026-11-23 · HASH · e2e: a note typed and closed before the 500 ms autosave is there on reopen; an edit followed by an immediate reload is listed in the Notes tab (journal recovery). Phase 1.3 complete._
   - A plain textarea per equation, autosaved (debounced 500 ms; also flushed on blur and when the window closes).
   - Notes sidebar tab: all notes for the book, sortable by label or by date.
   - Acceptance: e2e test — type a note, close the window, reopen it, and the text is there.

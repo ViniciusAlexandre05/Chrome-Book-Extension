@@ -21,8 +21,10 @@ import { JsonJournal } from './json-journal';
 import { cropCssSize } from './CropCanvas';
 
 const viewport = (): Viewport => ({ width: window.innerWidth, height: window.innerHeight });
-/** Title bar + body padding around the crop. */
-const CHROME = { width: 24, height: 52 };
+/** The note field under the crop (T1.3.4), CSS px. */
+const NOTE_HEIGHT = 72;
+/** Title bar, body padding and note field around the crop. */
+const CHROME = { width: 24, height: 52 + NOTE_HEIGHT };
 const SAVE_DELAY_MS = 400;
 
 /**

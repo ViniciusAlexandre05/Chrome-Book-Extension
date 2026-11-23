@@ -179,6 +179,44 @@ test('add an equation manually: draw its box, type its label', async ({ page }) 
   await expect(page.getByText('2001 equations', { exact: true })).toBeVisible({ timeout: 90_000 });
 });
 
+test('type a note, close the window, reopen it: the text is there', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openIndexedLongBook(page);
+  const pin = async (label: string) => {
+    await page.keyboard.press('Control+e');
+    await page.keyboard.type(label);
+    await expect(
+      page.getByRole('dialog', { name: 'Go to equation' }).getByRole('option').first(),
+    ).toContainText(`(${label})`);
+    await page.keyboard.press('Shift+Enter');
+    return page.getByRole('dialog', { name: `Equation (${label})` });
+  };
+  let win = await pin('4.43');
+  const note = win.getByLabel('Note for (4.43)');
+  await note.click();
+  // Typing in the note doesn't trigger book shortcuts ("g" = go to page).
+  await page.keyboard.type('angular velocity, used in 5.2');
+  await expect(page.getByLabel('Page number')).not.toBeFocused();
+  // Closed right away: before the 500 ms autosave fired.
+  await win.getByRole('button', { name: 'Close equation (4.43)' }).click();
+  await expect(win).toHaveCount(0);
+  win = await pin('4.43');
+  await expect(win.getByLabel('Note for (4.43)')).toHaveValue('angular velocity, used in 5.2');
+  // And it's stored: listed in the Notes tab after a reload.
+  await win.getByLabel('Note for (4.43)').fill('edited, then reloaded at once');
+  await page.reload();
+  await page.getByRole('button', { name: 'Contents' }).click();
+  await page.getByRole('tab', { name: 'Notes' }).click();
+  const list = page.getByRole('list', { name: 'Notes' });
+  await expect(list.getByRole('button', { name: /(4.43)/ })).toContainText(
+    'edited, then reloaded at once',
+  );
+  await list.getByRole('button', { name: /(4.43)/ }).click();
+  await expect(
+    page.getByRole('dialog', { name: 'Equation (4.43)' }).getByLabel('Note for (4.43)'),
+  ).toHaveValue('edited, then reloaded at once');
+});
+
 test('the Equations tab lists, searches and jumps', async ({ page }) => {
   test.setTimeout(120_000);
   await openIndexedLongBook(page);

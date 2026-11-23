@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
-import type { EquationEntry } from '@reader/core';
+import type { EquationEntry, NoteRow } from '@reader/core';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { loadOutline, type OutlineNode } from '../pdf/outline';
 import { EquationList } from './EquationList';
+import { NotesList } from './NotesList';
 import { OutlineTree } from './OutlineTree';
 
-export type SidebarTab = 'contents' | 'equations';
+export type SidebarTab = 'contents' | 'equations' | 'notes';
 
 const TABS: { id: SidebarTab; name: string }[] = [
   { id: 'contents', name: 'Contents' },
   { id: 'equations', name: 'Equations' },
+  { id: 'notes', name: 'Notes' },
 ];
 
 /**
@@ -25,6 +27,9 @@ export function BookSidebar({
   equationsComplete,
   onSelectEquation,
   onAddEquation,
+  notes,
+  notePage,
+  onSelectNote,
 }: {
   doc: PDFDocumentProxy;
   tab: SidebarTab;
@@ -35,6 +40,9 @@ export function BookSidebar({
   onSelectEquation: (entry: EquationEntry) => void;
   /** "Add equation manually" (T1.3.3): draw its box on the page. */
   onAddEquation: () => void;
+  notes: readonly NoteRow[];
+  notePage: (label: string) => number | undefined;
+  onSelectNote: (label: string) => void;
 }) {
   const [outline, setOutline] = useState<OutlineNode[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -72,7 +80,9 @@ export function BookSidebar({
           </button>
         ))}
       </div>
-      {tab === 'equations' ? (
+      {tab === 'notes' ? (
+        <NotesList notes={notes} pageOf={notePage} onSelect={onSelectNote} />
+      ) : tab === 'equations' ? (
         <>
           <button type="button" className="book-sidebar__action" onClick={onAddEquation}>
             Add equation manually…

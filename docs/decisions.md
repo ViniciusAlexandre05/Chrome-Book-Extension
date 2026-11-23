@@ -245,3 +245,9 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **Storage:** `equationOverrides.saveCrop` upserts by (book, label, page), reviving a tombstone; "Reset" tombstones it (`removeCrop`). No schema change (the `[bookId+label]` index already exists).
 - **Adjust UI:** inside the pinned window ("Adjust"): the crop plus 36×24 pt of page around it, a box with four edge handles (pointer drag, or arrow keys, 1 pt / Shift 5 pt), Save / Reset / Cancel; Esc cancels adjusting without closing the window. The window grows (and slides back on screen) to fit.
 - **Manual add entry point:** "Add equation manually…" at the top of the Equations tab: a full-screen overlay where the wheel still scrolls the book; drag a box, type the label (`parseLabelInput` accepts `3.6`, `(3.6)`, a missing paren; rejects anything else with an inline message). The new equation opens as a window.
+
+## T1.3.4 Text notes (2026-11-23)
+- **Autosave with a draft journal** (`reader-ui/book/note-saver.ts`): each keystroke writes the unsaved drafts of the book to localStorage (`reader.notes.<bookId>`) synchronously, then saves to IndexedDB after a 500 ms pause, on blur, when the window closes (field unmount), and on pagehide/hidden. A draft leaves the journal only if the saved text is still the latest; drafts found on open are shown and saved again. A failed save keeps the draft and shows a calm message.
+- **The note field is uncontrolled**: typing never re-renders the window. It stops key events from reaching the book's shortcuts (except Esc, which closes the topmost window as everywhere).
+- **One note per label** (the `EquationNote` model): a label defined twice in the book (exercises, appendices) shares its note. Rare enough to leave as specified; revisit if it confuses.
+- **Notes tab:** non-empty notes, by label (book order, `compareLabels`) or last edited; a click opens the equation's window.
