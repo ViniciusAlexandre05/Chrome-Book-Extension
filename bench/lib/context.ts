@@ -32,11 +32,15 @@ export class BenchContext {
     return frameStats(frames);
   }
 
-  /** Long tasks since the page loaded (all are ≥ 50 ms). */
-  async longTasks(): Promise<{ longTaskCount: number; longTaskMaxMs: number }> {
-    const tasks = await this.page.evaluate(
+  /**
+   * Long tasks (all are ≥ 50 ms) since the page loaded, or since `since` (a page
+   * `performance.now()` time) for scenarios that budget only one phase.
+   */
+  async longTasks(since = 0): Promise<{ longTaskCount: number; longTaskMaxMs: number }> {
+    const all = await this.page.evaluate(
       () => (globalThis as unknown as { __bench: ProbeState }).__bench.longTasks,
     );
+    const tasks = all.filter((t) => t.start >= since);
     return {
       longTaskCount: tasks.length,
       longTaskMaxMs: tasks.reduce((m, t) => Math.max(m, t.duration), 0),

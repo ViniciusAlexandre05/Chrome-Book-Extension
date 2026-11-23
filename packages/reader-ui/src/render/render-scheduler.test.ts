@@ -207,3 +207,34 @@ describe('RenderScheduler: extra channels', () => {
     s.setExtra('popup', []);
   });
 });
+
+describe('RenderScheduler: several scrollers (split panes)', () => {
+  it("keeps each pane's renders across the other's frames", async () => {
+    const f = fakeBackend();
+    const s = new RenderScheduler(f.backend, bytesFor(10));
+    s.setWanted([want(1), want(2)], 'pane-a');
+    s.setWanted([want(50)], 'pane-b');
+    expect(f.pending.map((p) => p.page)).toEqual([1, 2]); // two at a time
+    await f.finish(1);
+    expect(f.pending.map((p) => p.page)).toEqual([2, 50]);
+    s.setWanted([want(1)], 'pane-a'); // A's next frame doesn't drop B's render
+    expect(f.pending.some((p) => p.page === 50 && !p.signal.aborted)).toBe(true);
+    s.setWanted([], 'pane-b'); // B closed: its render is cancelled
+    expect(f.pending.find((p) => p.page === 50)?.signal.aborted).toBe(true);
+  });
+
+  it("sums the panes' canvases against the budget", async () => {
+    const f = fakeBackend();
+    const s = new RenderScheduler(f.backend, bytesFor(3));
+    s.setWanted([want(1)]);
+    await f.finish(1);
+    s.setWanted([]);
+    s.setExternalPixels(12_500, 'pane-a');
+    s.setExternalPixels(12_500, 'pane-b');
+    expect(f.bitmaps[0]!.closed).toBe(false); // 1 + 1 + 1 bitmap = the budget
+    s.setExternalPixels(12_500 * 2, 'pane-b');
+    expect(f.bitmaps[0]!.closed).toBe(true);
+    s.setExternalPixels(0, 'pane-b'); // pane closed
+    expect(s.cachedBytes()).toBe(0);
+  });
+});

@@ -12,6 +12,10 @@ import {
   applyOverrides,
   type CropOverride,
   type NoteRow,
+  PANE_COUNT,
+  DEFAULT_SPLIT,
+  type PaneLayout,
+  type Split,
   type Rect,
   type EquationEntry,
   type EquationWindowState,
@@ -36,6 +40,9 @@ import { RenderScheduler } from '../render/render-scheduler';
 import { SHORTCUTS, isTypingTarget, matchesShortcut } from '../shortcuts';
 import { pageColorsFilter } from '../theme/page-colors-filter';
 import { PageScroller } from '../viewer/page-scroller';
+import { PaneSet } from '../viewer/pane-set';
+import { PaneGrid } from './PaneGrid';
+import { LayoutPicker } from './LayoutPicker';
 import { resolveDestination, type OutlineNode } from '../pdf/outline';
 import { AppearanceMenu } from './AppearanceMenu';
 import { BookSidebar, type SidebarTab } from './BookSidebar';
@@ -89,8 +96,35 @@ export function BookView({
   } | null>(null);
   const theme = useTheme();
   const repos = useRepos();
-  const pagesRef = useRef<HTMLDivElement>(null);
-  const scrollerRef = useRef<PageScroller | null>(null);
+  const panesRef = useRef<PaneSet | null>(null);
+  // Navigation (go to, outline, palette, zoom, trim) acts on the focused pane (§13.2).
+  const scrollerRef = useMemo(
+    () => ({
+      get current() {
+        return panesRef.current?.focused() ?? null;
+      },
+    }),
+    [],
+  );
+  const pagesRef = useMemo(
+    () => ({
+      get current() {
+        return panesRef.current?.focusedContainer() ?? null;
+      },
+    }),
+    [],
+  );
+  /** Pane containers by index, set by PaneGrid. */
+  const paneEls = useRef<(HTMLDivElement | null)[]>([]);
+  const [layout, setLayout] = useState<PaneLayout>('1');
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
+  const [split, setSplit] = useState<Split>(DEFAULT_SPLIT);
+  const [focusedPane, setFocusedPane] = useState(0);
+  const paneContainers = () =>
+    paneEls.current
+      .slice(0, PANE_COUNT[layoutRef.current])
+      .filter((el): el is HTMLDivElement => el !== null);
   const pageBox = useRef<PageNumberBoxHandle>(null);
   const zoomBox = useRef<ZoomControlsHandle>(null);
   const [error, setError] = useState<string | null>(null);
@@ -151,8 +185,6 @@ export function BookView({
   initialFilter.current ??= pageColorsFilter(matrix);
 
   useEffect(() => {
-    const container = pagesRef.current;
-    if (!container) return;
     const bookId = session.book.id;
     const scheduler = new RenderScheduler(createPdfRenderBackend(session.doc), cacheBytes);
     schedulerRef.current = scheduler;
@@ -174,63 +206,76 @@ export function BookView({
         if (import.meta.env.DEV) console.error(err);
       },
     );
-    const scroller = new PageScroller(container, {
-      sizes: session.pageSizes(),
-      scheduler,
-      filter: initialFilter.current ?? 'none',
-      initialPosition: startPosition,
-      initialZoom: initialZoom(zoomSetting, startPosition?.zoom),
-      onZoomChange: (mode, zoom) => zoomBox.current?.setZoom(mode, zoom),
-      onPosition: (pos) => saver.update(pos),
-      onLinkHover: (label, fromPage, rect) => {
-        if (hoverTimer.current) clearTimeout(hoverTimer.current);
-        if (!rect) {
-          // Leaving the link: close unless the pointer moved onto the preview.
+    const panes: PaneSet = new PaneSet((container, index, from) => {
+      const focused = () => panes.isFocused(index);
+      return new PageScroller(container, {
+        sizes: session.pageSizes(),
+        scheduler,
+        owner: `pane-${index}`,
+        filter: initialFilter.current ?? 'none',
+        initialPosition: from?.position ?? startPosition,
+        initialZoom: from?.zoom ?? initialZoom(zoomSetting, startPosition?.zoom),
+        onZoomChange: (mode, zoom) => {
+          if (focused()) zoomBox.current?.setZoom(mode, zoom);
+        },
+        // The book's reading position is the focused pane's.
+        onPosition: (pos) => {
+          if (focused()) saver.update(pos);
+        },
+        onLinkHover: (label, fromPage, rect) => {
+          if (hoverTimer.current) clearTimeout(hoverTimer.current);
+          if (!rect) {
+            // Leaving the link: close unless the pointer moved onto the preview.
+            hoverTimer.current = setTimeout(() => {
+              if (!overPopup.current) setPreview(null);
+            }, 150);
+            return;
+          }
+          const entry = resolveLabel(entriesRef.current, label, fromPage);
+          if (!entry) return;
+          const anchor = { left: rect.left, top: rect.top, bottom: rect.bottom };
           hoverTimer.current = setTimeout(() => {
-            if (!overPopup.current) setPreview(null);
-          }, 150);
-          return;
-        }
-        const entry = resolveLabel(entriesRef.current, label, fromPage);
-        if (!entry) return;
-        const anchor = { left: rect.left, top: rect.top, bottom: rect.bottom };
-        hoverTimer.current = setTimeout(() => {
-          performance.clearMarks('eq-hover-delay-end');
-          performance.mark('eq-hover-delay-end');
-          setPreview({ entry, anchor });
-        }, hoverDelay.current);
-      },
-      onLink: (label, fromPage) => {
-        // §13.2: a click pins the equation as a floating window ("Go to" in it jumps).
-        const entry = resolveLabel(entriesRef.current, label, fromPage);
-        if (entry) pinRef.current(entry);
-      },
-      onPageChange: (page) => {
-        pageBox.current?.setPage(page);
-        prefetchRef.current(page);
-        // A jump (not reading on): index around the new place next.
-        if (Math.abs(page - indexCenter.current) > 10) {
-          indexCenter.current = page;
-          indexerRef.current?.jumpTo(page);
-        }
-      },
-      onFirstPaint: () => {
-        if (performance.getEntriesByName('first-page-rendered', 'mark').length === 0) {
-          performance.mark('first-page-rendered');
-        }
-        startIndexing.current?.();
-      },
+            performance.clearMarks('eq-hover-delay-end');
+            performance.mark('eq-hover-delay-end');
+            setPreview({ entry, anchor });
+          }, hoverDelay.current);
+        },
+        onLink: (label, fromPage) => {
+          // §13.2: a click pins the equation as a floating window ("Go to" in it jumps).
+          const entry = resolveLabel(entriesRef.current, label, fromPage);
+          if (entry) pinRef.current(entry);
+        },
+        onPageChange: (page) => {
+          if (focused()) {
+            pageBox.current?.setPage(page);
+            prefetchRef.current(page);
+          }
+          // A jump (not reading on): index around the new place next.
+          if (Math.abs(page - indexCenter.current) > 10) {
+            indexCenter.current = page;
+            indexerRef.current?.jumpTo(page);
+          }
+        },
+        onFirstPaint: () => {
+          if (performance.getEntriesByName('first-page-rendered', 'mark').length === 0) {
+            performance.mark('first-page-rendered');
+          }
+          startIndexing.current?.();
+        },
+      });
     });
-    scrollerRef.current = scroller;
+    panesRef.current = panes;
+    panes.sync(paneContainers());
     // Keyboard scrolling (arrows, PgUp/PgDn, Space, Home/End) is native on the focused list.
-    container.focus({ preventScroll: true });
+    panes.focusedContainer()?.focus({ preventScroll: true });
 
     if (journaled) saver.update(journaled); // persist what the journal recovered
 
     // Never lose the place: when the tab is hidden or the page goes away, journal it
     // synchronously (survives unload), then save to IndexedDB.
     const flushNow = () => {
-      const pos = scroller.position();
+      const pos = panes.focused()?.position();
+      if (!pos) return;
       journal.write(bookId, pos);
       saver.update(pos);
       void saver.flush();
@@ -241,24 +286,38 @@ export function BookView({
     window.addEventListener('pagehide', flushNow);
     document.addEventListener('visibilitychange', onVisibility);
 
-    const unsubscribe = session.onPageSizes((sizes) => scroller.setSizes(sizes));
+    const unsubscribe = session.onPageSizes((sizes) => panes.setSizes(sizes));
     return () => {
       window.removeEventListener('pagehide', flushNow);
       document.removeEventListener('visibilitychange', onVisibility);
       unsubscribe();
       flushNow();
-      scroller.destroy();
+      panes.destroy();
       scheduler.destroy();
       schedulerRef.current = null;
-      scrollerRef.current = null;
+      panesRef.current = null;
     };
     // The cache budget is fixed for a session; a change applies on the next open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session, repos]);
 
+  // Split view (T1.4.1): open or close pane views to match the layout.
+  useEffect(() => {
+    const panes = panesRef.current;
+    if (!panes) return;
+    panes.sync(paneContainers());
+    setFocusedPane(panes.focusedIndex());
+    // The focused pane may have closed: show the page and zoom of the one that has focus now.
+    const view = panes.focused();
+    if (view) {
+      pageBox.current?.setPage(view.position().page);
+      zoomBox.current?.setZoom(view.zoomMode(), view.zoom());
+    }
+  }, [layout, session]);
+
   useEffect(() => {
     // Update the shared SVG matrix first, then redraw the visible pages through it.
-    scrollerRef.current?.setFilter(pageColorsFilter(matrix));
+    panesRef.current?.setFilter(pageColorsFilter(matrix));
     // bench/: visible pages are recolored now (§10.2 "Switch theme ≤ 200 ms").
     if (performance.getEntriesByName('theme-switch-start', 'mark').length > 0) {
       performance.clearMarks('theme-applied');
@@ -272,7 +331,8 @@ export function BookView({
   const boxesRef = useRef<ContentBoxes>(session.book.contentBoxes ?? {});
   useEffect(() => {
     const scroller = scrollerRef.current;
-    if (!scroller) return;
+    const panes = panesRef.current;
+    if (!scroller || !panes) return;
     // While the trim editor is open the page is shown whole, so its edges can be seen.
     const restore = () => {
       const r = restoreAfterTrim.current;
@@ -282,13 +342,13 @@ export function BookView({
       scroller.scrollToPosition(r.pos);
     };
     if (editingTrim || trim === 'off') {
-      scroller.setCrop(() => NO_CROP);
+      panes.setCrop(() => NO_CROP);
       restore();
       return;
     }
     if (trim === 'manual') {
       const crop = [...manualCrop] as const;
-      scroller.setCrop(() => crop);
+      panes.setCrop(() => crop);
       restore();
       return;
     }
@@ -306,7 +366,7 @@ export function BookView({
         boxesRef.current = boxes;
         await repos.books.update(bookId, { contentBoxes: boxes });
       },
-      onCrops: (crops) => scroller.setCrop((page) => cropForPage(crops, page)),
+      onCrops: (crops) => panes.setCrop((page) => cropForPage(crops, page)),
       signal: ac.signal,
     }).catch((err: unknown) => {
       if (!ac.signal.aborted && import.meta.env.DEV) console.error(err);
@@ -348,7 +408,7 @@ export function BookView({
       indexer?.destroy();
       indexerRef.current = null;
     };
-  }, [session, repos]);
+  }, [session, repos, scrollerRef]);
 
   // Reference hotspots (§3.3): only labels the index knows become links.
   useEffect(() => {
@@ -370,8 +430,8 @@ export function BookView({
         byPage.set(r.page, list);
       }
     }
-    scroller.setLinks((page) => byPage.get(page) ?? []);
-  }, [index, entries]);
+    panesRef.current?.setLinks((page) => byPage.get(page) ?? []);
+  }, [index, entries, scrollerRef]);
 
   // Equation notes (T1.3.4): loaded once, autosaved per keystroke pause, flushed on hide/close.
   useEffect(() => {
@@ -562,6 +622,18 @@ export function BookView({
     });
   }
 
+  /** Makes pane `index` the one navigation acts on, and shows its page and zoom. */
+  function focusPane(index: number) {
+    const panes = panesRef.current;
+    if (!panes?.focus(index)) return;
+    setFocusedPane(index);
+    const view = panes.focused();
+    if (!view) return;
+    pageBox.current?.setPage(view.position().page);
+    zoomBox.current?.setZoom(view.zoomMode(), view.zoom());
+    prefetchRef.current(view.position().page);
+  }
+
   function goToOutline(node: OutlineNode) {
     resolveDestination(session.doc, node.dest).then(
       (pos) => {
@@ -619,6 +691,7 @@ export function BookView({
           onDone={() => pagesRef.current?.focus({ preventScroll: true })}
         />
         <AppearanceMenu onAdjustTrim={openTrimEditor} />
+        <LayoutPicker layout={layout} onLayout={setLayout} />
         <ZoomControls
           ref={zoomBox}
           onMode={(mode) => scrollerRef.current?.setZoomMode(mode)}
@@ -658,11 +731,15 @@ export function BookView({
             />
           </div>
         )}
-        <div
-          ref={pagesRef}
-          className="book-view__pages page-scroller"
-          tabIndex={0}
-          aria-label="Pages"
+        <PaneGrid
+          layout={layout}
+          split={split}
+          focused={focusedPane}
+          paneRef={(i, el) => {
+            paneEls.current[i] = el;
+          }}
+          onFocusPane={focusPane}
+          onSplit={setSplit}
         />
       </div>
       {preview && schedulerRef.current && (

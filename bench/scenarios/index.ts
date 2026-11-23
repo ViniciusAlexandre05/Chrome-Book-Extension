@@ -5,6 +5,7 @@ import { scroll1000, scroll1000Night } from './scroll.ts';
 import { themeSwitch } from './theme.ts';
 import { indexNearby } from './index-nearby.ts';
 import { eqPopup } from './eq-popup.ts';
+import { scrollSplit2 } from './split.ts';
 
 /** Every scenario `pnpm bench` runs, in order. Add new ones here and budget them in budgets.json. */
 export const scenarios: Scenario[] = [
@@ -16,4 +17,5 @@ export const scenarios: Scenario[] = [
   themeSwitch,
   indexNearby,
   eqPopup,
+  scrollSplit2,
 ];

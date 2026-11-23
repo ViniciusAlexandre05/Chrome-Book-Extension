@@ -292,7 +292,8 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
 
 ## Phase 1.4 — Split view & markers
 
-- [ ] **T1.4.1 Pane manager**
+- [x] **T1.4.1 Pane manager**
+  - _Done 2026-11-23 · HASH · ⚡ scroll-split-2: p95 16.7 ms, 0 long tasks while two panes scroll together, heap 9 MB. Switching to 2 panes takes ~55 ms to its first frame in headless Chrome (software GPU), reported not budgeted: Playwright input waits for that frame inside the click task, which showed up as a 61 ms "long task" with no script running (traced). Layout persists across reloads with T1.4.4._
   - Spec: §2 "Built in v1", §13.2.
   - A generic `DocumentView` interface; `PdfView` is the v1 implementation.
   - Layouts: `1`, `2h`, `2v`, `4`, with draggable dividers.

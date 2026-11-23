@@ -64,8 +64,13 @@ export class RenderScheduler {
   }
 
   /** The renders that should exist now, in priority order. Replaces the previous set. */
-  setWanted(wanted: readonly WantedRender[]): void {
-    this.primary = wanted;
+  /**
+   * What a page scroller wants this frame; replaces that scroller's previous list. With split
+   * panes (T1.4.1) each scroller is its own `owner` and the lists are merged by priority.
+   */
+  setWanted(wanted: readonly WantedRender[], owner = 'primary'): void {
+    if (wanted.length) this.primary.set(owner, wanted);
+    else this.primary.delete(owner);
     this.apply();
   }
 
@@ -84,13 +89,14 @@ export class RenderScheduler {
     return this.cache.get(renderKey(page, width, clip)) ?? null;
   }
 
-  private primary: readonly WantedRender[] = [];
+  private readonly primary = new Map<string, readonly WantedRender[]>();
+  private readonly external = new Map<string, number>();
   private readonly extras = new Map<string, readonly WantedRender[]>();
 
   private apply(): void {
     if (this.destroyed) return;
     // Stable merge by priority: the scroller's order within a priority is kept.
-    const wanted = [this.primary, ...this.extras.values()]
+    const wanted = [...this.primary.values(), ...this.extras.values()]
       .flat()
       .map((w, i) => ({ w, i }))
       .sort((a, b) => a.w.priority - b.w.priority || a.i - b.i)
@@ -126,8 +132,12 @@ export class RenderScheduler {
   }
 
   /** Pixels held outside the cache that share its budget (the visible page canvases). */
-  setExternalPixels(pixels: number): void {
-    this.cache.setExternalUsage(pixels);
+  setExternalPixels(pixels: number, owner = 'primary'): void {
+    if (pixels > 0) this.external.set(owner, pixels);
+    else this.external.delete(owner);
+    let total = 0;
+    for (const px of this.external.values()) total += px;
+    this.cache.setExternalUsage(total);
   }
 
   /** Bytes held by cached bitmaps (for the bench and dev overlay). */

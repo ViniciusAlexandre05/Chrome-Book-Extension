@@ -31,6 +31,8 @@ import type { RenderScheduler } from '../render/render-scheduler';
 export interface ScrollerOptions {
   sizes: readonly PageSize[];
   scheduler: RenderScheduler;
+  /** This scroller's name in the shared scheduler (split panes, T1.4.1). Default 'primary'. */
+  owner?: string;
   /** Canvas `filter` for drawing pages (theme recolor), see theme/page-colors-filter. */
   filter: string;
   /** CSS px between pages and around the book. */
@@ -283,6 +285,9 @@ export class PageScroller {
     this.unsubscribeReady();
     for (const page of [...this.slots.keys()]) this.removeSlot(page);
     this.content.remove();
+    // Another pane may live on: release this one's renders and canvas pixels.
+    this.scheduler.setWanted([], this.opts.owner);
+    this.scheduler.setExternalPixels(0, this.opts.owner);
   }
 
   // ---- layout ----
@@ -560,7 +565,7 @@ export class PageScroller {
       const afterVisible = wanted.findIndex((w) => w.priority !== PRIORITY.visible);
       wanted.splice(afterVisible < 0 ? wanted.length : afterVisible, 0, ...details);
     }
-    this.scheduler.setWanted(wanted);
+    this.scheduler.setWanted(wanted, this.opts.owner);
     for (const slot of this.slots.values()) {
       this.refresh(slot);
       this.refreshDetail(slot);
@@ -724,7 +729,7 @@ export class PageScroller {
       px += s.canvas.width * s.canvas.height;
       if (s.detail) px += s.detail.canvas.width * s.detail.canvas.height;
     }
-    this.scheduler.setExternalPixels(px);
+    this.scheduler.setExternalPixels(px, this.opts.owner);
   }
 
   private removeSlot(page: number): void {
