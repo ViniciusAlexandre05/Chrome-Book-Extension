@@ -278,7 +278,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - Acceptance: e2e test — pin 3 windows, reload, and all 3 are restored.
 
 - [x] **T1.3.3 Crop adjust, overrides, manual add** 🧪
-  - _Done 2026-11-23 · HASH · e2e: a crop narrowed by 20 pt is still narrowed after the index is wiped and rebuilt; Reset restores it. Manual add draws a box on the page, the label is validated, and the new equation is pinned, linked and counted. Edges also move with arrow keys (Shift: 5 pt)._
+  - _Done 2026-11-23 · faa65be · e2e: a crop narrowed by 20 pt is still narrowed after the index is wiped and rebuilt; Reset restores it. Manual add draws a box on the page, the label is validated, and the new equation is pinned, linked and counted. Edges also move with arrow keys (Shift: 5 pt)._
   - Edge handles on the crop write to `equationOverrides`.
   - "Add equation manually": draw a box and type the label.
   - Overrides take precedence over the index.
