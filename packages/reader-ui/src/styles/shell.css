@@ -814,3 +814,130 @@
     transparent 85%
   );
 }
+
+/* Crop adjust (T1.3.3): the equation with page context, its box with four edge handles. */
+/* overflow clips the box's dimming shadow to the shown context. */
+.crop-adjust__stage {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+}
+
+.crop-adjust__box {
+  position: absolute;
+  border: 2px solid var(--color-accent);
+  box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--color-ui-bg) 45%, transparent);
+  pointer-events: none;
+}
+
+.crop-adjust__edge {
+  position: absolute;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.crop-adjust__edge:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.crop-adjust__edge--top,
+.crop-adjust__edge--bottom {
+  left: 50%;
+  width: 36px;
+  height: 8px;
+  margin-left: -18px;
+  cursor: ns-resize;
+}
+
+.crop-adjust__edge--left,
+.crop-adjust__edge--right {
+  top: 50%;
+  width: 8px;
+  height: 36px;
+  margin-top: -18px;
+  cursor: ew-resize;
+}
+
+.crop-adjust__edge--top {
+  top: -5px;
+}
+.crop-adjust__edge--bottom {
+  bottom: -5px;
+}
+.crop-adjust__edge--left {
+  left: -5px;
+}
+.crop-adjust__edge--right {
+  right: -5px;
+}
+
+.crop-adjust__actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+/* Add equation manually (T1.3.3): rubber band over the pages, then a label field. */
+.manual-eq {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-palette);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.manual-eq__hint {
+  position: fixed;
+  top: var(--space-3);
+  left: 50%;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  transform: translateX(-50%);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-window);
+  pointer-events: none;
+}
+
+.manual-eq__band {
+  position: fixed;
+  top: 0;
+  left: 0;
+  border: 2px solid var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  pointer-events: none;
+}
+
+.manual-eq__form {
+  position: fixed;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-window);
+  cursor: auto;
+}
+
+.manual-eq__form input {
+  width: 6em;
+}
+
+.manual-eq__error {
+  flex-basis: 100%;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.book-sidebar__action {
+  margin: var(--space-2) var(--space-2) 0;
+}

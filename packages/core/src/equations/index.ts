@@ -11,3 +11,4 @@ export * from './book-index.ts';
 export * from './scan-page.ts';
 export * from './resolve.ts';
 export * from './crop.ts';
+export * from './overrides.ts';

@@ -1,7 +1,8 @@
-import { useRef, type PointerEvent as ReactPointerEvent } from 'react';
-import { MIN_WINDOW, type EquationEntry, type EquationWindowState } from '@reader/core';
+import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { MIN_WINDOW, type EquationEntry, type EquationWindowState, type Rect } from '@reader/core';
 import type { RenderScheduler } from '../render/render-scheduler';
 import { CropCanvas } from './CropCanvas';
+import { CropAdjuster, adjusterSize } from './CropAdjuster';
 
 /**
  * A pinned equation window (§13.2, T1.3.2): drag by the title bar, resize from the corner,
@@ -20,6 +21,9 @@ export function EquationWindow({
   onResize,
   onClose,
   onGoTo,
+  overridden,
+  onSaveCrop,
+  onResetCrop,
 }: {
   win: EquationWindowState;
   entry: EquationEntry | null;
@@ -32,8 +36,27 @@ export function EquationWindow({
   onResize: (width: number, height: number) => void;
   onClose: () => void;
   onGoTo: () => void;
+  /** This equation's crop is a saved override. */
+  overridden: boolean;
+  onSaveCrop: (bbox: Rect) => void;
+  onResetCrop: () => void;
 }) {
   const el = useRef<HTMLDivElement>(null);
+  const [adjusting, setAdjusting] = useState(false);
+
+  function startAdjust() {
+    if (!entry) return;
+    // Grow the window to show the whole adjuster (the stack clamps it to the viewport).
+    const need = adjusterSize(entry, pageSize);
+    const width = Math.max(win.width, need.width + 24);
+    const height = Math.max(win.height, need.height + 92);
+    if (width !== win.width || height !== win.height) onResize(width, height);
+    // Growing right or down may push it off screen: slide it back in whole.
+    const x = Math.max(0, Math.min(win.x, window.innerWidth - width - 8));
+    const y = Math.max(0, Math.min(win.y, window.innerHeight - height - 8));
+    if (x !== win.x || y !== win.y) onMove(x, y);
+    setAdjusting(true);
+  }
 
   const drag =
     (mode: 'move' | 'resize') =>
@@ -96,12 +119,38 @@ export function EquationWindow({
         <button type="button" onClick={onGoTo} disabled={!entry}>
           Go to
         </button>
+        <button
+          type="button"
+          aria-pressed={adjusting}
+          onClick={() => (adjusting ? setAdjusting(false) : startAdjust())}
+          disabled={!entry}
+        >
+          Adjust
+        </button>
         <button type="button" aria-label={`Close equation (${win.label})`} onClick={onClose}>
           ×
         </button>
       </div>
       <div className="eq-window__body">
-        {entry ? (
+        {entry && adjusting ? (
+          <CropAdjuster
+            entry={entry}
+            pageSize={pageSize}
+            scheduler={scheduler}
+            filter={filter}
+            filterKey={filterKey}
+            overridden={overridden}
+            onSave={(bbox) => {
+              setAdjusting(false);
+              onSaveCrop(bbox);
+            }}
+            onReset={() => {
+              setAdjusting(false);
+              onResetCrop();
+            }}
+            onCancel={() => setAdjusting(false)}
+          />
+        ) : entry ? (
           <CropCanvas
             entry={entry}
             pageSize={pageSize}

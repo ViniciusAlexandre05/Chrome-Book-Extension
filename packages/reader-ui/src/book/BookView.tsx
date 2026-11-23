@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   NO_CROP,
   cropForPage,
@@ -9,6 +9,9 @@ import {
   entryPosition,
   resolveLabel,
   windowId,
+  applyOverrides,
+  type CropOverride,
+  type Rect,
   type EquationEntry,
   type EquationWindowState,
   type IndexSnapshot,
@@ -21,6 +24,7 @@ import { Indexer } from '../indexer/indexer';
 import { useSettings, useSettingsStore } from '../app-context';
 import { EquationPopup } from './EquationPopup';
 import { EquationWindow } from './EquationWindow';
+import { ManualEquationOverlay } from './ManualEquationOverlay';
 import { useEquationWindows } from './use-equation-windows';
 import { TrimEditor, type CropBox } from './TrimEditor';
 import { runAutoTrim, type ContentBoxes } from './auto-trim';
@@ -115,12 +119,19 @@ export function BookView({
     setPreview(null);
     eqWindows.open(entry);
   };
-  const overlaysRef = useRef({ palette: false, trim: false });
+  const overlaysRef = useRef({ palette: false, trim: false, adding: false });
+  /** Crop fixes and manual equations (T1.3.3), laid over every index snapshot. */
+  const [overrides, setOverrides] = useState<CropOverride[]>([]);
+  const [adding, setAdding] = useState(false);
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const overPopup = useRef(false);
   /** The latest prefetch function, for effects and scroller callbacks (it reads refs only). */
   const prefetchRef = useRef<(page: number) => void>(() => {});
   const [index, setIndex] = useState<{ snapshot: IndexSnapshot; complete: boolean } | null>(null);
+  const entries = useMemo(
+    () => applyOverrides(index?.snapshot.entries ?? [], overrides),
+    [index, overrides],
+  );
   const indexerRef = useRef<Indexer | null>(null);
   /** Starts the indexer; set by the indexing effect, called once the first page is on screen. */
   const startIndexing = useRef<(() => void) | null>(null);
@@ -337,13 +348,15 @@ export function BookView({
   useEffect(() => {
     const scroller = scrollerRef.current;
     const snapshot = index?.snapshot;
-    if (!scroller || !snapshot) return;
-    entriesRef.current = snapshot.entries;
-    referencesRef.current = snapshot.references;
+    entriesRef.current = entries;
+    if (!scroller) return;
+    if (!snapshot && entries.length === 0) return;
+    const references = snapshot?.references ?? [];
+    referencesRef.current = references;
     prefetchRef.current(scroller.position().page);
-    const known = new Set(snapshot.entries.map((e) => e.label));
+    const known = new Set(entries.map((e) => e.label));
     const byPage = new Map<number, { label: string; rect: [number, number, number, number] }[]>();
-    for (const r of snapshot.references) {
+    for (const r of references) {
       for (const span of r.spans) {
         if (!known.has(span.label)) continue;
         const list = byPage.get(r.page) ?? [];
@@ -352,7 +365,23 @@ export function BookView({
       }
     }
     scroller.setLinks((page) => byPage.get(page) ?? []);
-  }, [index]);
+  }, [index, entries]);
+
+  // Crop overrides of this book (T1.3.3).
+  useEffect(() => {
+    let cancelled = false;
+    repos.equationOverrides.forBook(session.book.id).then(
+      (rows) => {
+        if (!cancelled) setOverrides(rows.map(({ label, page, bbox }) => ({ label, page, bbox })));
+      },
+      (err: unknown) => {
+        if (import.meta.env.DEV) console.error(err);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [session, repos]);
 
   // Library thumbnail, once per book, after the reader has settled in (never competes with open).
   useEffect(() => {
@@ -386,6 +415,7 @@ export function BookView({
         !e.defaultPrevented &&
         !overlaysRef.current.palette &&
         !overlaysRef.current.trim &&
+        !overlaysRef.current.adding &&
         eqWindows.count() > 0
       ) {
         e.preventDefault();
@@ -407,7 +437,7 @@ export function BookView({
     // eqWindows' methods only read refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  overlaysRef.current = { palette: paletteOpen, trim: editingTrim };
+  overlaysRef.current = { palette: paletteOpen, trim: editingTrim, adding };
 
   /**
    * Renders the crops of equations referenced around the reader in advance (priority 4, §10.2
@@ -447,12 +477,31 @@ export function BookView({
 
   /** The index entry a window shows (its exact definition, else the label's best match). */
   function windowEntry(w: EquationWindowState): EquationEntry | null {
-    const entries = index?.snapshot.entries ?? [];
     return (
       entries.find((e) => e.label === w.label && e.page === w.page) ??
       resolveLabel(entries, w.label, w.page ?? 0) ??
       null
     );
+  }
+
+  /** Saves a crop fix or a manual equation; shown at once, stored in the background. */
+  function saveCrop(label: string, page: number, bbox: Rect) {
+    setOverrides((list) => [
+      ...list.filter((o) => !(o.label === label && o.page === page)),
+      { label, page, bbox },
+    ]);
+    repos.equationOverrides.saveCrop(session.book.id, label, page, bbox).catch((err: unknown) => {
+      if (import.meta.env.DEV) console.error(err);
+      setError('The crop couldn’t be saved.');
+    });
+  }
+
+  function resetCrop(label: string, page: number) {
+    setOverrides((list) => list.filter((o) => !(o.label === label && o.page === page)));
+    repos.equationOverrides.removeCrop(session.book.id, label, page).catch((err: unknown) => {
+      if (import.meta.env.DEV) console.error(err);
+      setError('The crop couldn’t be reset.');
+    });
   }
 
   function goToOutline(node: OutlineNode) {
@@ -519,7 +568,7 @@ export function BookView({
         />
         {index && (
           <span className="book-view__index" aria-live="polite">
-            {index.snapshot.entries.length} equations{index.complete ? '' : '…'}
+            {entries.length} equations{index.complete ? '' : '…'}
           </span>
         )}
         {error && <span role="status">{error}</span>}
@@ -532,7 +581,8 @@ export function BookView({
               tab={sidebarTab}
               onTab={setSidebarTab}
               onSelectOutline={goToOutline}
-              equations={index?.snapshot.entries ?? []}
+              equations={entries}
+              onAddEquation={() => setAdding(true)}
               equationsComplete={index?.complete ?? false}
               onSelectEquation={goToEquation}
             />
@@ -584,14 +634,42 @@ export function BookView({
                 onResize={(width, height) => eqWindows.resize(id, width, height)}
                 onClose={() => eqWindows.close(id)}
                 onGoTo={() => entry && goToEquation(entry)}
+                overridden={
+                  !!entry && overrides.some((o) => o.label === entry.label && o.page === entry.page)
+                }
+                onSaveCrop={(bbox) => entry && saveCrop(entry.label, entry.page, bbox)}
+                onResetCrop={() => entry && resetCrop(entry.label, entry.page)}
               />
             );
           })}
         </div>
       )}
+      {adding && (
+        <ManualEquationOverlay
+          pages={() => {
+            const c = scrollerRef.current?.centerPage() ?? 0;
+            return [c, c - 1, c + 1, c - 2, c + 2].filter((p) => p >= 0 && p < session.pageCount);
+          }}
+          pageRect={(page) =>
+            scrollerRef.current?.pageRect(page) ?? { left: 0, top: 0, width: 0, height: 0 }
+          }
+          pageSize={(page) => session.pageSizes()[page]}
+          onScroll={(dx, dy) => pagesRef.current?.scrollBy(dx, dy)}
+          onAdd={(label, page, bbox) => {
+            setAdding(false);
+            saveCrop(label, page, bbox);
+            pinRef.current({ label, page, bbox, confidence: 1 });
+            pagesRef.current?.focus({ preventScroll: true });
+          }}
+          onCancel={() => {
+            setAdding(false);
+            pagesRef.current?.focus({ preventScroll: true });
+          }}
+        />
+      )}
       {paletteOpen && (
         <EquationPalette
-          entries={index?.snapshot.entries ?? []}
+          entries={entries}
           onGo={(entry) => {
             setPaletteOpen(false);
             goToEquation(entry);

@@ -5,6 +5,7 @@ import type {
   EquationIndex,
   EquationNote,
   EquationOverride,
+  Rect,
   Marker,
   PageInk,
   ReturnPoint,
@@ -164,6 +165,37 @@ export class EquationOverridesRepository extends BookScopedRepository<EquationOv
     return (await this.table.where('[bookId+label]').equals([bookId, label]).toArray()).filter(
       (r) => !r.deleted,
     );
+  }
+
+  /**
+   * Saves the crop of one equation definition (T1.3.3): one override per (book, label, page),
+   * updated in place or revived from its tombstone.
+   */
+  async saveCrop(
+    bookId: string,
+    label: string,
+    page: number,
+    bbox: Rect,
+  ): Promise<EquationOverride> {
+    return this.table.db.transaction('rw', this.table, async () => {
+      const rows = await this.table.where('[bookId+label]').equals([bookId, label]).toArray();
+      const same = rows.filter((r) => r.page === page);
+      const existing = same.find((r) => !r.deleted) ?? same[0];
+      const next = existing
+        ? revive(existing, { bbox: [...bbox] }, this.env)
+        : newRecord<EquationOverride>({ bookId, label, page, bbox: [...bbox] }, this.env);
+      await this.table.put(next);
+      return next;
+    });
+  }
+
+  /** "Reset crop": back to the detected box (or, for a manual equation, removes it). */
+  async removeCrop(bookId: string, label: string, page: number): Promise<void> {
+    await this.table.db.transaction('rw', this.table, async () => {
+      const rows = await this.table.where('[bookId+label]').equals([bookId, label]).toArray();
+      const live = rows.filter((r) => r.page === page && !r.deleted);
+      await this.table.bulkPut(live.map((r) => softDelete(r, this.env)));
+    });
   }
 }
 

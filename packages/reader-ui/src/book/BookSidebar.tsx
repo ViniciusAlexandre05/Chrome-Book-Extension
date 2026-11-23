@@ -24,6 +24,7 @@ export function BookSidebar({
   equations,
   equationsComplete,
   onSelectEquation,
+  onAddEquation,
 }: {
   doc: PDFDocumentProxy;
   tab: SidebarTab;
@@ -32,6 +33,8 @@ export function BookSidebar({
   equations: readonly EquationEntry[];
   equationsComplete: boolean;
   onSelectEquation: (entry: EquationEntry) => void;
+  /** "Add equation manually" (T1.3.3): draw its box on the page. */
+  onAddEquation: () => void;
 }) {
   const [outline, setOutline] = useState<OutlineNode[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -70,11 +73,16 @@ export function BookSidebar({
         ))}
       </div>
       {tab === 'equations' ? (
-        <EquationList
-          entries={equations}
-          complete={equationsComplete}
-          onSelect={onSelectEquation}
-        />
+        <>
+          <button type="button" className="book-sidebar__action" onClick={onAddEquation}>
+            Add equation manually…
+          </button>
+          <EquationList
+            entries={equations}
+            complete={equationsComplete}
+            onSelect={onSelectEquation}
+          />
+        </>
       ) : failed ? (
         <p className="book-sidebar__empty">The table of contents couldn&apos;t be read.</p>
       ) : outline === null ? (

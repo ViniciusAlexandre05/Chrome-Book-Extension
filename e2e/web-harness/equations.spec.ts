@@ -87,6 +87,98 @@ test('pin 3 windows, drag one, reload: all 3 restored where they were', async ({
   ).toBeVisible({ timeout: 30_000 });
 });
 
+/** Width of the crop shown in a window, CSS px. */
+async function cropWidth(page: Page, label: string): Promise<number> {
+  const canvas = page
+    .getByRole('dialog', { name: `Equation (${label})` })
+    .locator('canvas.eq-crop');
+  await expect(canvas).toBeVisible({ timeout: 30_000 });
+  return (await canvas.boundingBox())?.width ?? 0;
+}
+
+test('an adjusted crop persists and survives re-indexing', async ({ page }) => {
+  test.setTimeout(240_000);
+  await openIndexedLongBook(page);
+  await page.keyboard.press('Control+e');
+  await page.keyboard.type('4.43');
+  await page.keyboard.press('Shift+Enter');
+  const win = page.getByRole('dialog', { name: 'Equation (4.43)' });
+  const before = await cropWidth(page, '4.43');
+  await win.getByRole('button', { name: 'Adjust' }).click();
+  const right = win.getByRole('slider', { name: 'right edge' });
+  await right.focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowLeft'); // 20 pt narrower
+  await win.getByRole('button', { name: 'Save crop' }).click();
+  // 20 pt at 1.5 CSS px/pt.
+  await expect.poll(() => cropWidth(page, '4.43')).toBeCloseTo(before - 30, -1);
+  // Throw the index away: the book is indexed again from scratch on reload.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        // e2e is typed without the DOM lib: just the IndexedDB calls used here.
+        type Req<T> = { result: T; error: unknown; onsuccess: () => void; onerror: () => void };
+        type Tx = {
+          objectStore(name: string): { clear(): void };
+          oncomplete: () => void;
+          onerror: () => void;
+          error: unknown;
+        };
+        type Db = { transaction(store: string, mode: 'readwrite'): Tx; close(): void };
+        const idb = (globalThis as unknown as { indexedDB: { open(name: string): Req<Db> } })
+          .indexedDB;
+        const open = idb.open('reader');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const tx = open.result.transaction('equationIndex', 'readwrite');
+          tx.objectStore('equationIndex').clear();
+          tx.oncomplete = () => {
+            open.result.close();
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+      }),
+  );
+  await page.reload();
+  await expect.poll(() => pagePainted(page, 0)).toBe(true);
+  await expect(page.getByText('2000 equations', { exact: true })).toBeVisible({ timeout: 90_000 });
+  expect(await cropWidth(page, '4.43')).toBeCloseTo(before - 30, -1);
+  // Reset brings the detected crop back.
+  await win.getByRole('button', { name: 'Adjust' }).click();
+  await win.getByRole('button', { name: 'Reset' }).click();
+  await expect.poll(() => cropWidth(page, '4.43')).toBeCloseTo(before, -1);
+});
+
+test('add an equation manually: draw its box, type its label', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openIndexedLongBook(page);
+  await page.getByRole('button', { name: 'Contents' }).click();
+  await page.getByRole('tab', { name: 'Equations' }).click();
+  await page.getByRole('button', { name: 'Add equation manually…' }).click();
+  const overlay = page.getByRole('dialog', { name: 'Add equation' });
+  await expect(overlay).toBeVisible();
+  const r = await page.locator('.page-scroller__page[data-page="0"]').boundingBox();
+  if (!r) throw new Error('page 0 not on screen');
+  // The page is taller than the view: stay within its visible top part.
+  await page.mouse.move(r.x + r.width * 0.2, r.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(r.x + r.width * 0.7, r.y + 260, { steps: 4 });
+  await page.mouse.up();
+  const field = overlay.getByLabel('Label');
+  await expect(field).toBeFocused();
+  await field.fill('nope');
+  await page.keyboard.press('Enter');
+  await expect(overlay.getByRole('alert')).toBeVisible();
+  await field.fill('(99.1)');
+  await page.keyboard.press('Enter');
+  await expect(overlay).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Equation (99.1)' })).toBeVisible();
+  await expect(page.getByText('2001 equations', { exact: true })).toBeVisible();
+  // It's stored: still there after a reload.
+  await page.reload();
+  await expect(page.getByText('2001 equations', { exact: true })).toBeVisible({ timeout: 90_000 });
+});
+
 test('the Equations tab lists, searches and jumps', async ({ page }) => {
   test.setTimeout(120_000);
   await openIndexedLongBook(page);

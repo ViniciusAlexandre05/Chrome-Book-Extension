@@ -164,6 +164,23 @@ describe('book-scoped repositories', () => {
     expect(n3).toMatchObject({ id: n1.id, deleted: false });
   });
 
+  it('crop overrides: one per (label, page), saved in place, reset by tombstone', async () => {
+    const o1 = await repos.equationOverrides.saveCrop('a', '2.1', 30, [10, 20, 300, 60]);
+    env.advance(100);
+    const o2 = await repos.equationOverrides.saveCrop('a', '2.1', 30, [12, 20, 300, 64]);
+    expect(o2).toMatchObject({ id: o1.id, bbox: [12, 20, 300, 64] });
+    // Same label on another page (duplicate labels) is a separate override.
+    const other = await repos.equationOverrides.saveCrop('a', '2.1', 90, [0, 0, 50, 50]);
+    expect(other.id).not.toBe(o1.id);
+    expect(await repos.equationOverrides.forBook('a')).toHaveLength(2);
+    await repos.equationOverrides.removeCrop('a', '2.1', 30);
+    expect((await repos.equationOverrides.forBook('a')).map((o) => o.page)).toEqual([90]);
+    // Saving again revives the tombstone instead of adding a row.
+    const o3 = await repos.equationOverrides.saveCrop('a', '2.1', 30, [1, 1, 40, 40]);
+    expect(o3).toMatchObject({ id: o1.id, deleted: false });
+    expect(await repos.equationOverrides.allIncludingDeleted()).toHaveLength(2);
+  });
+
   it('equation overrides by label (several boxes allowed, e.g. a label on two pages)', async () => {
     await repos.equationOverrides.create({
       bookId: 'a',
