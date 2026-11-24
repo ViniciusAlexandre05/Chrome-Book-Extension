@@ -168,6 +168,8 @@ export interface Workspace extends BaseRecord {
   panes: PaneState[];
   focusedPane: number;
   openEquationWindows: EquationWindowState[];
+  /** Divider positions, fractions (T1.4.4). Optional: added after the first release. */
+  split?: { x: number; y: number };
 }
 
 /** One settings level (§10.3). `scopeId` is '' for global, else the folder or book id. */

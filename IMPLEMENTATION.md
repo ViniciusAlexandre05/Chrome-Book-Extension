@@ -316,7 +316,8 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - Marker pages and the Return point are pre-rendered at low res.
   - Acceptance: ⚡ `marker-jump` ≤ 100 ms to a usable view and ≤ 300 ms sharp. E2E test: marker → jump away → Return lands at the exact scroll position.
 
-- [ ] **T1.4.4 Workspace restore**
+- [x] **T1.4.4 Workspace restore**
+  - _Done 2026-11-24 · HASH · e2e: 2 panes (moved divider, different places, pane 2 focused) + 2 windows → reload → scroll offsets, divider, focus, page number and window boxes identical; a layout change survives an immediate reload. Found: a save before the restore was applied overwrote the saved workspace with the default one (seen under React StrictMode) → saving starts only once the restore is applied. Phase 1.4 complete._
   - Save the layout, each pane's position and the open equation windows; restore on open.
   - Acceptance: e2e test — set up 2 panes and 2 windows, reload, and everything is identical.
 

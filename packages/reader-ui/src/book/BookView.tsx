@@ -17,6 +17,7 @@ import {
   DEFAULT_SPLIT,
   type PaneLayout,
   type Split,
+  type PanesState,
   EMPTY_HISTORY,
   back as historyBack,
   canReturn,
@@ -49,7 +50,7 @@ import { EquationPopup } from './EquationPopup';
 import { EquationWindow } from './EquationWindow';
 import { ManualEquationOverlay } from './ManualEquationOverlay';
 import { NoteSaver } from './note-saver';
-import { useEquationWindows } from './use-equation-windows';
+import { useWorkspace } from './use-workspace';
 import { TrimEditor, type CropBox } from './TrimEditor';
 import { runAutoTrim, type ContentBoxes } from './auto-trim';
 import { useRepos, useTheme } from '../app-context';
@@ -139,6 +140,10 @@ export function BookView({
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
   const [split, setSplit] = useState<Split>(DEFAULT_SPLIT);
+  const zoomSettingRef = useRef(zoomSetting);
+  zoomSettingRef.current = zoomSetting;
+  const splitRef = useRef(split);
+  splitRef.current = split;
   const [focusedPane, setFocusedPane] = useState(0);
   /** Jump history per pane (§6, T1.4.2); React only hears about it to enable ↩ Return. */
   const histories = useRef(new Map<number, JumpHistory>());
@@ -182,12 +187,28 @@ export function BookView({
     entry: EquationEntry;
     anchor: { left: number; top: number; bottom: number };
   } | null>(null);
-  const eqWindows = useEquationWindows({
+  // Workspace (T1.4.4): windows, split layout, pane places and focus, saved per book.
+  const eqWindows = useWorkspace({
     bookId: session.book.id,
     repos,
     max: settings.equations.maxPinnedWindows,
-    position: () => scrollerRef.current?.position(),
+    pageCount: session.pageCount,
+    fallback: session.book.lastPosition ?? { page: 0, pageOffset: 0, zoom: 1 },
+    panes: () => ({
+      layout: layoutRef.current,
+      positions: panesRef.current?.all().map((v) => v.position()) ?? [],
+      focusedPane: panesRef.current?.focusedIndex() ?? 0,
+      split: splitRef.current,
+    }),
   });
+  const touchWorkspace = useRef(eqWindows.touch);
+  touchWorkspace.current = eqWindows.touch;
+  const workspaceApplied = useRef(eqWindows.applied);
+  workspaceApplied.current = eqWindows.applied;
+  /** The saved panes state, waiting for the layout effect to apply it (once per book). */
+  const pendingRestore = useRef<PanesState | null>(null);
+  const restoreDone = useRef(false);
+  const [restoreTick, setRestoreTick] = useState(0);
   /** Latest window opener, for scroller callbacks created once. */
   const pinRef = useRef<(entry: EquationEntry) => void>(() => {});
   pinRef.current = (entry) => {
@@ -263,6 +284,7 @@ export function BookView({
         // The book's reading position is the focused pane's.
         onPosition: (pos) => {
           if (focused()) saver.update(pos);
+          touchWorkspace.current();
         },
         onLinkHover: (label, fromPage, rect) => {
           if (hoverTimer.current) clearTimeout(hoverTimer.current);
@@ -368,13 +390,49 @@ export function BookView({
       if (i >= panes.all().length) histories.current.delete(i);
     }
     setReturnable(canReturn(histories.current.get(panes.focusedIndex()) ?? EMPTY_HISTORY));
+    // The saved workspace (T1.4.4): each pane's place and zoom, then the focus.
+    const r = pendingRestore.current;
+    if (r) {
+      pendingRestore.current = null;
+      panes.all().forEach((v, i) => {
+        const place = r.positions[i];
+        if (!place) return;
+        // The zoom follows the book's opening-zoom setting (fit width stays fit width).
+        if (zoomSettingRef.current === 'remembered') applyZoom(v, place.zoom);
+        v.scrollToPosition(place);
+      });
+      panes.focus(r.focusedPane);
+      setFocusedPane(panes.focusedIndex());
+      setReturnable(canReturn(histories.current.get(panes.focusedIndex()) ?? EMPTY_HISTORY));
+      workspaceApplied.current();
+    }
     // The focused pane may have closed: show the page and zoom of the one that has focus now.
     const view = panes.focused();
     if (view) {
       pageBox.current?.setPage(view.position().page);
       zoomBox.current?.setZoom(view.zoomMode(), view.zoom());
     }
-  }, [layout, session]);
+  }, [layout, session, restoreTick]);
+
+  // Apply the saved workspace once it's loaded (once per book).
+  useEffect(() => {
+    const r = eqWindows.restored;
+    if (!r) {
+      restoreDone.current = false;
+      return;
+    }
+    if (restoreDone.current) return;
+    restoreDone.current = true;
+    pendingRestore.current = r;
+    setSplit(r.split);
+    setLayout(r.layout);
+    setRestoreTick((t) => t + 1);
+  }, [eqWindows.restored]);
+
+  // Layout, dividers and focus are part of the saved workspace.
+  useEffect(() => {
+    touchWorkspace.current();
+  }, [layout, split, focusedPane]);
 
   useEffect(() => {
     // Update the shared SVG matrix first, then redraw the visible pages through it.
