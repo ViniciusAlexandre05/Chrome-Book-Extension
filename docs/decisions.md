@@ -267,3 +267,12 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **Jumps:** typed page numbers, contents entries, equation Go to (window, palette Enter, Equations tab); markers join in T1.4.3. Scrolling, zooming and following nothing else is recorded. Going to (nearly) the same place (same page, < 5% of a page) records nothing.
 - **Zoom:** a place keeps its zoom; it's re-applied (as a custom zoom) only when it differs by > 1%, so fit-width stays fit-width for ordinary returns.
 - **Not persisted** yet: history is per session (the ReturnPoint record and pre-rendering come with markers, T1.4.3).
+
+## T1.4.3 Markers (2026-11-24)
+- **Marker bar** under the toolbar: ↩ Return (moved here from the toolbar), one chip per marker in its theme marker color (`--color-marker-1…6` via a `--marker-color` variable, never a color), and "+ Marker". It is always shown for now; the `markers.bar: 'auto-hide'` setting takes effect with focus mode (T1.7).
+- **New markers:** auto name `p. N`, the least used color slot, end of the bar; place, scroll offset and zoom of the focused pane. Markers still being saved count when choosing color and order (two quick Alt+M got the same color otherwise).
+- **Alt+1…9** jump to the first nine chips; a marker jump is a jump (↩ Return comes back). Its zoom is re-applied only if it differs.
+- **Sidebar:** rename (inline, Enter/blur saves, Esc cancels), recolor (six swatches, a radio group), reorder by drag or ↑/↓ buttons (keyboard), delete (tombstone).
+- **Pre-rendering (§10.2):** every marker page and the focused pane's Return targets are passed to the scroller as `bookmarkedPages` (priority 3, low res), so a jump draws at once: `marker-jump` usable in 12–17 ms, sharp in ~190 ms.
+- **Writes that survive an immediate unload:** a read-then-write IndexedDB transaction started right before a reload is aborted between its two requests, so a marker delete (and rename, recolor, crop fix) could be lost (an e2e test found it). Repositories gained `putKnown(record, changes)` / `deleteKnown(record)`, which write a record the UI already holds in one request; markers and crop overrides use them (the crop override records are now kept in memory; writes per equation are serialized so a quick second save can't duplicate a row). Last write wins, as before.
+- **ReturnPoint** isn't persisted yet: jump history stays per session.

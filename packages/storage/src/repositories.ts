@@ -69,6 +69,23 @@ export class Repository<T extends BaseRecord> {
     return next;
   }
 
+  /**
+   * Writes a change to a record the caller already holds, as one request with no read first.
+   * A read-then-write transaction started just before the page unloads is aborted between its
+   * two steps; a single put issued in the same task still lands (CLAUDE.md "Never lose input").
+   * Last write wins, as with `update`.
+   */
+  async putKnown(current: T, changes: Partial<RecordData<T>>): Promise<T> {
+    const next = touch(current, changes, this.env);
+    await this.table.put(next);
+    return next;
+  }
+
+  /** Tombstones a record the caller holds, in one request (see `putKnown`). */
+  async deleteKnown(current: T): Promise<void> {
+    await this.table.put(softDelete(current, this.env));
+  }
+
   /** Tombstones the record. Deleting a missing or already deleted record is a no-op. */
   async delete(id: string): Promise<void> {
     await this.table.db.transaction('rw', this.table, async () => {
@@ -241,6 +258,18 @@ export class MarkersRepository extends BookScopedRepository<Marker> {
     return (await super.forBook(bookId)).sort(
       (a, b) => a.order - b.order || a.createdAt - b.createdAt,
     );
+  }
+
+  /**
+   * Saves a new bar order (T1.4.3): the caller's markers in their new order; only those whose
+   * `order` changes are written, in one request (see `putKnown`).
+   */
+  async saveOrder(inOrder: readonly Marker[]): Promise<Marker[]> {
+    const changed = inOrder.flatMap((m, order) =>
+      m.order !== order ? [touch(m, { order }, this.env)] : [],
+    );
+    await this.table.bulkPut(changed);
+    return changed;
   }
 }
 

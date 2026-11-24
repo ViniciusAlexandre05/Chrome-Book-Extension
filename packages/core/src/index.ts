@@ -14,3 +14,4 @@ export * from './layout/trim.ts';
 export * from './windows/index.ts';
 export * from './panes/index.ts';
 export * from './navigation/index.ts';
+export * from './markers/index.ts';

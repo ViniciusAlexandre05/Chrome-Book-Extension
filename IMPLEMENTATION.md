@@ -309,7 +309,8 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
     - Return toggles between the two positions
   - Acceptance: unit tests cover all transitions; `Alt+Backspace` and `Alt+←/→` are wired up.
 
-- [ ] **T1.4.3 Markers** 🧪⚡
+- [x] **T1.4.3 Markers** 🧪⚡
+  - _Done 2026-11-24 · HASH · ⚡ marker-jump: usable 12–17 ms, sharp ~190 ms (budgets 100/300). e2e: marker → jump away → marker → Return lands on the exact scrollTop, and flips back. Found and fixed: markers added in quick succession shared a color; and read-then-write IndexedDB transactions (marker edits/deletes, crop fixes) were lost by a reload right after the action → single-request writes (`putKnown`/`deleteKnown`)._
   - `Alt+M` creates a marker (auto name, color); the marker bar shows chips; `Alt+1…9` jumps.
   - Markers sidebar: rename, recolor, reorder (drag), delete.
   - Marker pages and the Return point are pre-rendered at low res.

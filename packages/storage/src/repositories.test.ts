@@ -164,6 +164,52 @@ describe('book-scoped repositories', () => {
     expect(n3).toMatchObject({ id: n1.id, deleted: false });
   });
 
+  it('markers: bar order saved in one go, only changed rows touched', async () => {
+    const mk = (name: string, order: number) =>
+      repos.markers.create({
+        bookId: 'a',
+        name,
+        colorSlot: 0,
+        order,
+        page: 1,
+        pageOffset: 0,
+        zoom: 1,
+      });
+    const a = await mk('a', 0);
+    const b = await mk('b', 1);
+    const c = await mk('c', 2);
+    env.advance(100);
+    const written = await repos.markers.saveOrder([c, a, b]);
+    expect(written.map((m) => m.name)).toEqual(['c', 'a', 'b']);
+    expect((await repos.markers.forBook('a')).map((m) => m.name)).toEqual(['c', 'a', 'b']);
+    const [c2, a2] = await repos.markers.forBook('a');
+    // Only what moved is written: swapping the first two leaves b alone.
+    const again = await repos.markers.saveOrder([a2!, c2!, (await repos.markers.get(b.id))!]);
+    expect(again.map((m) => m.name)).toEqual(['a', 'c']);
+  });
+
+  it('putKnown / deleteKnown write a held record in one request', async () => {
+    const m = await repos.markers.create({
+      bookId: 'a',
+      name: 'p. 3',
+      colorSlot: 0,
+      order: 0,
+      page: 2,
+      pageOffset: 0,
+      zoom: 1,
+    });
+    env.advance(50);
+    const renamed = await repos.markers.putKnown(m, { name: 'Jacobian' });
+    expect(renamed).toMatchObject({ id: m.id, name: 'Jacobian', updatedAt: m.updatedAt + 50 });
+    expect((await repos.markers.get(m.id))?.name).toBe('Jacobian');
+    await repos.markers.deleteKnown(renamed);
+    expect(await repos.markers.get(m.id)).toBeUndefined();
+    expect((await repos.markers.allIncludingDeleted())[0]).toMatchObject({
+      deleted: true,
+      name: 'Jacobian',
+    });
+  });
+
   it('crop overrides: one per (label, page), saved in place, reset by tombstone', async () => {
     const o1 = await repos.equationOverrides.saveCrop('a', '2.1', 30, [10, 20, 300, 60]);
     env.advance(100);

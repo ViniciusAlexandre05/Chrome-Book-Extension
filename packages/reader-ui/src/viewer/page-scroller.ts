@@ -48,6 +48,8 @@ export interface ScrollerOptions {
   bookmarkedPages?: () => readonly number[];
   /** Called (debounced) when the reader's place changes; also on destroy. */
   onPosition?: (position: ViewPosition) => void;
+  /** A page bitmap was drawn: `sharp` once it is at full resolution (bench: marker-jump). */
+  onPageDrawn?: (page: number, sharp: boolean) => void;
   /** Called once when the first page bitmap is on screen. */
   onFirstPaint?: () => void;
   /** Called when the page at the top of the view changes (0-based). Not per frame. */
@@ -679,6 +681,7 @@ export class PageScroller {
     if (!this.draw(slot.canvas, best.bitmap)) return;
     slot.drawnWidth = best.width;
     this.reportCanvasPixels();
+    this.opts.onPageDrawn?.(slot.page, best.width >= this.fullWidth(slot.page));
     if (!this.painted) {
       this.painted = true;
       this.opts.onFirstPaint?.();

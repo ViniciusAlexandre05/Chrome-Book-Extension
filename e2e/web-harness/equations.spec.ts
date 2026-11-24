@@ -231,3 +231,22 @@ test('the Equations tab lists, searches and jumps', async ({ page }) => {
   await expect.poll(() => pagePainted(page, 443)).toBe(true);
   await expect(page.getByLabel('Page number')).toHaveValue('444');
 });
+
+test('a crop fix survives a reload right after Save', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openIndexedLongBook(page);
+  await page.keyboard.press('Control+e');
+  await page.keyboard.type('4.43');
+  await page.keyboard.press('Shift+Enter');
+  const win = page.getByRole('dialog', { name: 'Equation (4.43)' });
+  const before = await cropWidth(page, '4.43');
+  await win.getByRole('button', { name: 'Adjust' }).click();
+  await win.getByRole('slider', { name: 'right edge' }).focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowLeft');
+  await win.getByRole('button', { name: 'Save crop' }).click();
+  await page.reload(); // no pause: the write must already be on its way
+  await expect.poll(() => pagePainted(page, 0)).toBe(true);
+  await expect
+    .poll(() => cropWidth(page, '4.43'), { timeout: 60_000 })
+    .toBeCloseTo(before - 30, -1);
+});

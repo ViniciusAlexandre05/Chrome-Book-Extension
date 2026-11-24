@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react';
-import type { EquationEntry, NoteRow } from '@reader/core';
+import type { EquationEntry, Marker, NoteRow } from '@reader/core';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { loadOutline, type OutlineNode } from '../pdf/outline';
 import { EquationList } from './EquationList';
 import { NotesList } from './NotesList';
+import { MarkersList } from './MarkersList';
 import { OutlineTree } from './OutlineTree';
 
-export type SidebarTab = 'contents' | 'equations' | 'notes';
+export type SidebarTab = 'contents' | 'equations' | 'notes' | 'markers';
 
 const TABS: { id: SidebarTab; name: string }[] = [
   { id: 'contents', name: 'Contents' },
   { id: 'equations', name: 'Equations' },
   { id: 'notes', name: 'Notes' },
+  { id: 'markers', name: 'Markers' },
 ];
 
 /**
@@ -30,6 +32,12 @@ export function BookSidebar({
   notes,
   notePage,
   onSelectNote,
+  markers,
+  onJumpMarker,
+  onRenameMarker,
+  onRecolorMarker,
+  onMoveMarker,
+  onDeleteMarker,
 }: {
   doc: PDFDocumentProxy;
   tab: SidebarTab;
@@ -43,6 +51,12 @@ export function BookSidebar({
   notes: readonly NoteRow[];
   notePage: (label: string) => number | undefined;
   onSelectNote: (label: string) => void;
+  markers: readonly Marker[];
+  onJumpMarker: (marker: Marker) => void;
+  onRenameMarker: (marker: Marker, name: string) => void;
+  onRecolorMarker: (marker: Marker, slot: number) => void;
+  onMoveMarker: (from: number, to: number) => void;
+  onDeleteMarker: (marker: Marker) => void;
 }) {
   const [outline, setOutline] = useState<OutlineNode[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -80,7 +94,16 @@ export function BookSidebar({
           </button>
         ))}
       </div>
-      {tab === 'notes' ? (
+      {tab === 'markers' ? (
+        <MarkersList
+          markers={markers}
+          onJump={onJumpMarker}
+          onRename={onRenameMarker}
+          onRecolor={onRecolorMarker}
+          onMove={onMoveMarker}
+          onDelete={onDeleteMarker}
+        />
+      ) : tab === 'notes' ? (
         <NotesList notes={notes} pageOf={notePage} onSelect={onSelectNote} />
       ) : tab === 'equations' ? (
         <>

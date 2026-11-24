@@ -26,6 +26,12 @@ export const SHORTCUTS = [
     description: 'Return to where you were before the jump',
   },
   { id: 'history-back', keys: ['Alt+ArrowLeft'], description: 'Previous place (jump history)' },
+  { id: 'marker-add', keys: ['Alt+m'], description: 'Add a marker here' },
+  {
+    id: 'marker-jump',
+    keys: ['Alt+1', 'Alt+2', 'Alt+3', 'Alt+4', 'Alt+5', 'Alt+6', 'Alt+7', 'Alt+8', 'Alt+9'],
+    description: 'Go to marker 1–9',
+  },
   { id: 'history-forward', keys: ['Alt+ArrowRight'], description: 'Next place (jump history)' },
   {
     id: 'scroll-page',

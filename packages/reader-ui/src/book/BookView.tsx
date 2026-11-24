@@ -11,6 +11,7 @@ import {
   windowId,
   applyOverrides,
   type CropOverride,
+  type EquationOverride,
   type NoteRow,
   PANE_COUNT,
   DEFAULT_SPLIT,
@@ -25,6 +26,14 @@ import {
   type JumpHistory,
   type Move,
   type Place,
+  markerForShortcut,
+  markerName,
+  nextColorSlot,
+  nextOrder,
+  prerenderPages,
+  reorderMarkers,
+  sortMarkers,
+  type Marker,
   type Rect,
   type EquationEntry,
   type EquationWindowState,
@@ -52,6 +61,7 @@ import { PageScroller } from '../viewer/page-scroller';
 import { PaneSet } from '../viewer/pane-set';
 import { PaneGrid } from './PaneGrid';
 import { LayoutPicker } from './LayoutPicker';
+import { MarkerBar } from './MarkerBar';
 import { resolveDestination, type OutlineNode } from '../pdf/outline';
 import { AppearanceMenu } from './AppearanceMenu';
 import { BookSidebar, type SidebarTab } from './BookSidebar';
@@ -133,6 +143,23 @@ export function BookView({
   /** Jump history per pane (§6, T1.4.2); React only hears about it to enable ↩ Return. */
   const histories = useRef(new Map<number, JumpHistory>());
   const [returnable, setReturnable] = useState(false);
+  /** Markers of this book in bar order (§6, T1.4.3). */
+  const [markers, setMarkers] = useState<Marker[]>([]);
+  const markersRef = useRef(markers);
+  markersRef.current = markers;
+  /** Markers created but not yet saved (their color and order are already taken). */
+  const pendingMarkers = useRef<Pick<Marker, 'colorSlot' | 'order'>[]>([]);
+  /** Pages kept pre-rendered at low res: markers and the focused pane's Return targets. */
+  const bookmarked = useRef<readonly number[]>([]);
+  {
+    const h = histories.current.get(focusedPane) ?? EMPTY_HISTORY;
+    bookmarked.current = prerenderPages(
+      markers,
+      [h.back.at(-1), h.forward.at(-1)].filter((x): x is Place => x !== undefined),
+    );
+  }
+  /** bench/: a marker jump being timed (page it lands on), see onPageDrawn. */
+  const markerProbe = useRef<{ page: number; usable: boolean } | null>(null);
   const paneContainers = () =>
     paneEls.current
       .slice(0, PANE_COUNT[layoutRef.current])
@@ -170,6 +197,9 @@ export function BookView({
   const overlaysRef = useRef({ palette: false, trim: false, adding: false });
   /** Crop fixes and manual equations (T1.3.3), laid over every index snapshot. */
   const [overrides, setOverrides] = useState<CropOverride[]>([]);
+  /** The stored override records, so a crop fix is written without reading first. */
+  const overrideRecs = useRef(new Map<string, EquationOverride>());
+  const overrideWrites = useRef(new Map<string, Promise<void>>());
   const [adding, setAdding] = useState(false);
   /** Equation notes by label (T1.3.4); null while loading. */
   const [notes, setNotes] = useState<ReadonlyMap<string, NoteRow> | null>(null);
@@ -266,6 +296,20 @@ export function BookView({
           if (Math.abs(page - indexCenter.current) > 10) {
             indexCenter.current = page;
             indexerRef.current?.jumpTo(page);
+          }
+        },
+        bookmarkedPages: () => bookmarked.current,
+        onPageDrawn: (page, sharp) => {
+          const probe = markerProbe.current;
+          if (!probe || !focused() || page !== probe.page) return;
+          // bench/: §10.2 "jump to marker: ≤ 100 ms usable, ≤ 300 ms sharp".
+          if (!probe.usable) {
+            probe.usable = true;
+            performance.mark('marker-usable');
+          }
+          if (sharp) {
+            performance.mark('marker-sharp');
+            markerProbe.current = null;
           }
         },
         onFirstPaint: () => {
@@ -502,12 +546,31 @@ export function BookView({
     };
   }, [session, repos]);
 
+  // Markers of this book (T1.4.3).
+  useEffect(() => {
+    let cancelled = false;
+    repos.markers.forBook(session.book.id).then(
+      (rows) => {
+        if (!cancelled) setMarkers(rows);
+      },
+      (err: unknown) => {
+        if (import.meta.env.DEV) console.error(err);
+      },
+    );
+    return () => {
+      cancelled = true;
+      setMarkers([]);
+    };
+  }, [session, repos]);
+
   // Crop overrides of this book (T1.3.3).
   useEffect(() => {
     let cancelled = false;
     repos.equationOverrides.forBook(session.book.id).then(
       (rows) => {
-        if (!cancelled) setOverrides(rows.map(({ label, page, bbox }) => ({ label, page, bbox })));
+        if (cancelled) return;
+        overrideRecs.current = new Map(rows.map((r) => [`${r.label}@${r.page}`, r]));
+        setOverrides(rows.map(({ label, page, bbox }) => ({ label, page, bbox })));
       },
       (err: unknown) => {
         if (import.meta.env.DEV) console.error(err);
@@ -546,8 +609,19 @@ export function BookView({
       ['return', () => navigate(returnToggle)],
       ['history-back', () => navigate(historyBack)],
       ['history-forward', () => navigate(historyForward)],
+      ['marker-add', () => addMarker()],
     ];
     const onKey = (e: KeyboardEvent) => {
+      // Alt+1…9: the first nine markers in the bar.
+      const jumpKey = shortcut('marker-jump');
+      if (jumpKey && matchesShortcut(e, jumpKey) && !isTypingTarget(e.target)) {
+        const m = markerForShortcut(markersRef.current, Number(e.key));
+        if (m) {
+          e.preventDefault();
+          goToMarker(m);
+        }
+        return;
+      }
       if (
         e.key === 'Escape' &&
         !e.defaultPrevented &&
@@ -624,10 +698,11 @@ export function BookView({
    * A jump in the focused pane (§6: equation Go to, contents, typed page, marker): goes there and
    * remembers where it came from. Scrolling never goes through here.
    */
-  function jumpTo(to: Pick<Place, 'page' | 'pageOffset'>) {
+  function jumpTo(to: Pick<Place, 'page' | 'pageOffset'>, zoom?: number) {
     const view = scrollerRef.current;
     if (!view) return;
     const from = view.position();
+    if (zoom !== undefined) applyZoom(view, zoom);
     view.scrollToPosition(to);
     const i = panesRef.current?.focusedIndex() ?? 0;
     setHistory(jump(histories.current.get(i) ?? EMPTY_HISTORY, from, view.position()));
@@ -641,11 +716,94 @@ export function BookView({
     const { history, target } = step(histories.current.get(i) ?? EMPTY_HISTORY, view.position());
     if (!target) return;
     // The place's zoom comes back too (a marker saves it); fit modes stay when it's unchanged.
-    if (Math.abs(target.zoom - view.zoom()) > view.zoom() * 0.01) {
-      view.setZoomMode({ kind: 'custom', zoom: target.zoom });
-    }
+    applyZoom(view, target.zoom);
     view.scrollToPosition(target);
     setHistory(history);
+  }
+
+  /** A saved place's zoom, re-applied only if it differs (fit modes survive ordinary jumps). */
+  function applyZoom(view: PageScroller, zoom: number) {
+    if (zoom > 0 && Math.abs(zoom - view.zoom()) > view.zoom() * 0.01) {
+      view.setZoomMode({ kind: 'custom', zoom });
+    }
+  }
+
+  /** Alt+M: a marker at the focused pane's place (auto name and color, end of the bar). */
+  function addMarker() {
+    const view = scrollerRef.current;
+    if (!view) return;
+    const pos = view.position();
+    // Markers still being saved count too: Alt+M pressed twice quickly gets two colors.
+    const list = [...markersRef.current, ...pendingMarkers.current];
+    const draft = {
+      bookId: session.book.id,
+      name: markerName(pos.page),
+      colorSlot: nextColorSlot(list),
+      order: nextOrder(list),
+      page: pos.page,
+      pageOffset: pos.pageOffset,
+      zoom: pos.zoom,
+    };
+    pendingMarkers.current.push(draft);
+    const settle = () => {
+      pendingMarkers.current = pendingMarkers.current.filter((d) => d !== draft);
+    };
+    repos.markers.create(draft).then(
+      (m) => {
+        settle();
+        setMarkers((ms) => sortMarkers([...ms, m]));
+      },
+      (err: unknown) => {
+        settle();
+        if (import.meta.env.DEV) console.error(err);
+        setError('The marker couldn’t be saved.');
+      },
+    );
+  }
+
+  function goToMarker(m: Marker) {
+    performance.clearMarks('marker-jump-start');
+    performance.clearMarks('marker-usable');
+    performance.clearMarks('marker-sharp');
+    performance.mark('marker-jump-start');
+    markerProbe.current = { page: m.page, usable: false };
+    jumpTo({ page: m.page, pageOffset: m.pageOffset }, m.zoom);
+    pagesRef.current?.focus({ preventScroll: true });
+  }
+
+  function changeMarker(m: Marker, changes: Partial<Pick<Marker, 'name' | 'colorSlot'>>) {
+    setMarkers((ms) => ms.map((x) => (x.id === m.id ? { ...x, ...changes } : x)));
+    // One request, no read first: survives a reload right after the edit.
+    repos.markers.putKnown(m, changes).catch((err: unknown) => {
+      if (import.meta.env.DEV) console.error(err);
+      setError('The marker couldn’t be saved.');
+    });
+  }
+
+  function moveMarker(from: number, to: number) {
+    const ids = reorderMarkers(
+      markersRef.current.map((m) => m.id),
+      from,
+      to,
+    );
+    const byId = new Map(markersRef.current.map((m) => [m.id, m]));
+    const inOrder = ids.flatMap((id) => {
+      const m = byId.get(id);
+      return m ? [m] : [];
+    });
+    setMarkers(inOrder.map((m, order) => ({ ...m, order })));
+    repos.markers.saveOrder(inOrder).catch((err: unknown) => {
+      if (import.meta.env.DEV) console.error(err);
+      setError('The marker order couldn’t be saved.');
+    });
+  }
+
+  function deleteMarker(m: Marker) {
+    setMarkers((ms) => ms.filter((x) => x.id !== m.id));
+    repos.markers.deleteKnown(m).catch((err: unknown) => {
+      if (import.meta.env.DEV) console.error(err);
+      setError('The marker couldn’t be deleted.');
+    });
   }
 
   /** The index entry a window shows (its exact definition, else the label's best match). */
@@ -663,18 +821,40 @@ export function BookView({
       ...list.filter((o) => !(o.label === label && o.page === page)),
       { label, page, bbox },
     ]);
-    repos.equationOverrides.saveCrop(session.book.id, label, page, bbox).catch((err: unknown) => {
-      if (import.meta.env.DEV) console.error(err);
-      setError('The crop couldn’t be saved.');
-    });
+    // One request per save (no read first), so a fix survives an immediate reload; saves of
+    // the same equation run in order, so a quick second save never creates a duplicate row.
+    writeOverride(label, page, (rec) =>
+      rec
+        ? repos.equationOverrides.putKnown(rec, { bbox: [...bbox] })
+        : repos.equationOverrides.create({ bookId: session.book.id, label, page, bbox: [...bbox] }),
+    );
   }
 
   function resetCrop(label: string, page: number) {
     setOverrides((list) => list.filter((o) => !(o.label === label && o.page === page)));
-    repos.equationOverrides.removeCrop(session.book.id, label, page).catch((err: unknown) => {
-      if (import.meta.env.DEV) console.error(err);
-      setError('The crop couldn’t be reset.');
+    writeOverride(label, page, async (rec) => {
+      if (rec) await repos.equationOverrides.deleteKnown(rec);
+      return null;
     });
+  }
+
+  function writeOverride(
+    label: string,
+    page: number,
+    write: (rec: EquationOverride | undefined) => Promise<EquationOverride | null>,
+  ) {
+    const key = `${label}@${page}`;
+    const run = () =>
+      write(overrideRecs.current.get(key)).then((rec) => {
+        if (rec) overrideRecs.current.set(key, rec);
+        else overrideRecs.current.delete(key);
+      });
+    const prev = overrideWrites.current.get(key);
+    const next = (prev ? prev.then(run) : run()).catch((err: unknown) => {
+      if (import.meta.env.DEV) console.error(err);
+      setError('The crop couldn’t be saved.');
+    });
+    overrideWrites.current.set(key, next);
   }
 
   /** Makes pane `index` the one navigation acts on, and shows its page and zoom. */
@@ -747,18 +927,6 @@ export function BookView({
           onDone={() => pagesRef.current?.focus({ preventScroll: true })}
         />
         <AppearanceMenu onAdjustTrim={openTrimEditor} />
-        <button
-          type="button"
-          className="book-view__toggle"
-          disabled={!returnable}
-          title="Return to where you were before the jump (Alt+Backspace)"
-          onClick={() => {
-            navigate(returnToggle);
-            pagesRef.current?.focus({ preventScroll: true });
-          }}
-        >
-          ↩ Return
-        </button>
         <LayoutPicker layout={layout} onLayout={setLayout} />
         <ZoomControls
           ref={zoomBox}
@@ -772,6 +940,16 @@ export function BookView({
         )}
         {error && <span role="status">{error}</span>}
       </header>
+      <MarkerBar
+        markers={markers}
+        returnable={returnable}
+        onJump={goToMarker}
+        onAdd={addMarker}
+        onReturn={() => {
+          navigate(returnToggle);
+          pagesRef.current?.focus({ preventScroll: true });
+        }}
+      />
       <div className="book-view__body">
         {sidebarOpen && (
           <div id="book-sidebar" className="book-view__sidebar">
@@ -796,6 +974,12 @@ export function BookView({
               }}
               equationsComplete={index?.complete ?? false}
               onSelectEquation={goToEquation}
+              markers={markers}
+              onJumpMarker={goToMarker}
+              onRenameMarker={(m, name) => changeMarker(m, { name })}
+              onRecolorMarker={(m, colorSlot) => changeMarker(m, { colorSlot })}
+              onMoveMarker={moveMarker}
+              onDeleteMarker={deleteMarker}
             />
           </div>
         )}
