@@ -300,7 +300,8 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - The focused pane is highlighted; all panes share one `PDFDocumentProxy` and the render cache.
   - Acceptance: ⚡ `scroll-split-2`: two panes scrolling stay within budgets; total cache memory stays within budget.
 
-- [ ] **T1.4.2 Jump history & Return** 🧪
+- [x] **T1.4.2 Jump history & Return** 🧪
+  - _Done 2026-11-24 · HASH · 9 unit tests over every transition; e2e: Return flips between the scrolled place and a typed-page jump, Alt+←/→ walk the history, each pane keeps its own. The ↩ Return button sits in the toolbar until the marker bar (T1.4.3)._
   - Spec: §6.
   - A pure state machine in `core/navigation/history.ts`, one per pane:
     - `jump(from, to)`, `return()`, `forward()`

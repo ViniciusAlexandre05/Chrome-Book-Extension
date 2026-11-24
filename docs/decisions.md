@@ -260,3 +260,10 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **Dividers** are grid tracks dragged imperatively (the panes follow through their ResizeObservers, one commit on release); arrow keys move a focused divider by 2%. No pane gets under 160 px.
 - **Bench:** `scroll-split-2` budgets long tasks from the start of the two-pane scrolling. The layout switch itself is reported as `switchFrameMs` (~55 ms): in headless Chrome the first frame of the new layout is rasterized on a software GPU, and Playwright's click waits for it inside the input task, which the long-task API then reports although no script runs (a Chrome trace shows the click's script at 9 ms and an empty remainder; an in-page `click()` gives the same 55 ms frame and no long task). Worth re-checking on real hardware in the tablet check (T1.6).
 - **Layout is per session for now;** saving it with the workspace is T1.4.4.
+
+## T1.4.2 Jump history & Return (2026-11-24)
+- **Model** (`core/navigation/history.ts`): back/forward lists per pane (50 deep) plus a `flipped` flag. ↩ Return goes back, and right after a Return goes forward instead, so it flips between two places until the next jump (§6). Alt+← / Alt+→ are plain browser-like back/forward; Alt+→ clears the flip.
+- **The place you leave is stored as you left it**, so flipping returns to exactly where you were reading at each end, not to where the jump first landed.
+- **Jumps:** typed page numbers, contents entries, equation Go to (window, palette Enter, Equations tab); markers join in T1.4.3. Scrolling, zooming and following nothing else is recorded. Going to (nearly) the same place (same page, < 5% of a page) records nothing.
+- **Zoom:** a place keeps its zoom; it's re-applied (as a custom zoom) only when it differs by > 1%, so fit-width stays fit-width for ordinary returns.
+- **Not persisted** yet: history is per session (the ReturnPoint record and pre-rendering come with markers, T1.4.3).

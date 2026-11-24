@@ -21,6 +21,13 @@ export const SHORTCUTS = [
   { id: 'zoom-out', keys: ['Ctrl+-'], description: 'Zoom out' },
   { id: 'zoom-fit-width', keys: ['Ctrl+0'], description: 'Fit width' },
   {
+    id: 'return',
+    keys: ['Alt+Backspace'],
+    description: 'Return to where you were before the jump',
+  },
+  { id: 'history-back', keys: ['Alt+ArrowLeft'], description: 'Previous place (jump history)' },
+  { id: 'history-forward', keys: ['Alt+ArrowRight'], description: 'Next place (jump history)' },
+  {
     id: 'scroll-page',
     keys: ['PageDown', 'PageUp', ' '],
     description: 'Next / previous screen',

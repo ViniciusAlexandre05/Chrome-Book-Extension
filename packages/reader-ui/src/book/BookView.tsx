@@ -16,6 +16,15 @@ import {
   DEFAULT_SPLIT,
   type PaneLayout,
   type Split,
+  EMPTY_HISTORY,
+  back as historyBack,
+  canReturn,
+  forward as historyForward,
+  jump,
+  returnToggle,
+  type JumpHistory,
+  type Move,
+  type Place,
   type Rect,
   type EquationEntry,
   type EquationWindowState,
@@ -121,6 +130,9 @@ export function BookView({
   layoutRef.current = layout;
   const [split, setSplit] = useState<Split>(DEFAULT_SPLIT);
   const [focusedPane, setFocusedPane] = useState(0);
+  /** Jump history per pane (§6, T1.4.2); React only hears about it to enable ↩ Return. */
+  const histories = useRef(new Map<number, JumpHistory>());
+  const [returnable, setReturnable] = useState(false);
   const paneContainers = () =>
     paneEls.current
       .slice(0, PANE_COUNT[layoutRef.current])
@@ -307,6 +319,11 @@ export function BookView({
     if (!panes) return;
     panes.sync(paneContainers());
     setFocusedPane(panes.focusedIndex());
+    // Closed panes take their history with them; a new pane starts with none.
+    for (const i of [...histories.current.keys()]) {
+      if (i >= panes.all().length) histories.current.delete(i);
+    }
+    setReturnable(canReturn(histories.current.get(panes.focusedIndex()) ?? EMPTY_HISTORY));
     // The focused pane may have closed: show the page and zoom of the one that has focus now.
     const view = panes.focused();
     if (view) {
@@ -526,6 +543,9 @@ export function BookView({
       ['zoom-in', () => zoomStep(1)],
       ['zoom-out', () => zoomStep(-1)],
       ['zoom-fit-width', () => scrollerRef.current?.setZoomMode({ kind: 'fit-width' })],
+      ['return', () => navigate(returnToggle)],
+      ['history-back', () => navigate(historyBack)],
+      ['history-forward', () => navigate(historyForward)],
     ];
     const onKey = (e: KeyboardEvent) => {
       if (
@@ -589,8 +609,43 @@ export function BookView({
   /** Jumps to an equation (a little above it). */
   function goToEquation(entry: EquationEntry) {
     const height = session.pageSizes()[entry.page]?.[1] ?? 0;
-    scrollerRef.current?.scrollToPosition(entryPosition(entry, height));
+    jumpTo(entryPosition(entry, height));
     pagesRef.current?.focus({ preventScroll: true });
+  }
+
+  /** The focused pane's history, updated (and ↩ Return's state with it). */
+  function setHistory(h: JumpHistory) {
+    const i = panesRef.current?.focusedIndex() ?? 0;
+    histories.current.set(i, h);
+    setReturnable(canReturn(h));
+  }
+
+  /**
+   * A jump in the focused pane (§6: equation Go to, contents, typed page, marker): goes there and
+   * remembers where it came from. Scrolling never goes through here.
+   */
+  function jumpTo(to: Pick<Place, 'page' | 'pageOffset'>) {
+    const view = scrollerRef.current;
+    if (!view) return;
+    const from = view.position();
+    view.scrollToPosition(to);
+    const i = panesRef.current?.focusedIndex() ?? 0;
+    setHistory(jump(histories.current.get(i) ?? EMPTY_HISTORY, from, view.position()));
+  }
+
+  /** ↩ Return, Alt+← or Alt+→ in the focused pane. */
+  function navigate(step: (h: JumpHistory, current: Place) => Move) {
+    const view = scrollerRef.current;
+    if (!view) return;
+    const i = panesRef.current?.focusedIndex() ?? 0;
+    const { history, target } = step(histories.current.get(i) ?? EMPTY_HISTORY, view.position());
+    if (!target) return;
+    // The place's zoom comes back too (a marker saves it); fit modes stay when it's unchanged.
+    if (Math.abs(target.zoom - view.zoom()) > view.zoom() * 0.01) {
+      view.setZoomMode({ kind: 'custom', zoom: target.zoom });
+    }
+    view.scrollToPosition(target);
+    setHistory(history);
   }
 
   /** The index entry a window shows (its exact definition, else the label's best match). */
@@ -627,6 +682,7 @@ export function BookView({
     const panes = panesRef.current;
     if (!panes?.focus(index)) return;
     setFocusedPane(index);
+    setReturnable(canReturn(histories.current.get(index) ?? EMPTY_HISTORY));
     const view = panes.focused();
     if (!view) return;
     pageBox.current?.setPage(view.position().page);
@@ -637,7 +693,7 @@ export function BookView({
   function goToOutline(node: OutlineNode) {
     resolveDestination(session.doc, node.dest).then(
       (pos) => {
-        if (pos) scrollerRef.current?.scrollToPosition(pos);
+        if (pos) jumpTo(pos);
         else setError('That entry doesn’t point to a page.');
         pagesRef.current?.focus({ preventScroll: true });
       },
@@ -687,10 +743,22 @@ export function BookView({
         <PageNumberBox
           ref={pageBox}
           pageCount={session.pageCount}
-          onGoTo={(page) => scrollerRef.current?.scrollToPosition({ page, pageOffset: 0 })}
+          onGoTo={(page) => jumpTo({ page, pageOffset: 0 })}
           onDone={() => pagesRef.current?.focus({ preventScroll: true })}
         />
         <AppearanceMenu onAdjustTrim={openTrimEditor} />
+        <button
+          type="button"
+          className="book-view__toggle"
+          disabled={!returnable}
+          title="Return to where you were before the jump (Alt+Backspace)"
+          onClick={() => {
+            navigate(returnToggle);
+            pagesRef.current?.focus({ preventScroll: true });
+          }}
+        >
+          ↩ Return
+        </button>
         <LayoutPicker layout={layout} onLayout={setLayout} />
         <ZoomControls
           ref={zoomBox}
