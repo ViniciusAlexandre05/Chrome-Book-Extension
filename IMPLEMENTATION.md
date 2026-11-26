@@ -337,7 +337,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - Stroke = {palette slot, tool, width, bbox, points}.
   - A per-page uniform grid spatial index; stroke-eraser hit test; undo/redo stack per page.
   - Acceptance: unit tests; erasing on a page with 10k strokes is ≤ 2 ms per pointer move (micro-bench).
-  - _Done 2026-11-26 · HASH · 17 tests. Eraser hits match a brute-force scan (property test), and undo restores the page exactly. Micro-bench: 10k letter-sized strokes, a 400-move eraser sweep, median and p95 both ≤ 2 ms per move. Model, grid and undo are in core/ink; the UI wiring comes in T1.5.3/T1.5.4._
+  - _Done 2026-11-26 · 653838c · 17 tests. Eraser hits match a brute-force scan (property test), and undo restores the page exactly. Micro-bench: 10k letter-sized strokes, a 400-move eraser sweep, median and p95 both ≤ 2 ms per move. Model, grid and undo are in core/ink; the UI wiring comes in T1.5.3/T1.5.4._
 
 - [ ] **T1.5.3 Input layer**
   - Spec: §5.3.
