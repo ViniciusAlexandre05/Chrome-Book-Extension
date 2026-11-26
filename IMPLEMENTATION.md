@@ -408,7 +408,7 @@ v2 tasks are coarser on purpose. Refine each phase into `T2.x.y` tasks (same for
       - keep-screen-on (FLAG_KEEP_SCREEN_ON)
     - `Platform.onIncomingFile` (new, optional); ReaderApp opens files it delivers.
     - Acceptance: unit tests for the store and the platform; `pnpm build:android` builds a debug APK.
-    - _Done 2026-11-26 · HASH · 9 tests. The APK build needs JDK 21 (Capacitor 8); with JDK 17 it stops at `invalid source release: 21`. Set `READER_JDK` to a JDK 21 home. Everything else resolves, and Gradle installs SDK platform 36 itself._
+    - _Done 2026-11-26 · 6810414 · 9 tests. The APK build needs JDK 21 (Capacitor 8); with JDK 17 it stops at `invalid source release: 21`. Set `READER_JDK` to a JDK 21 home. Everything else resolves, and Gradle installs SDK platform 36 itself._
   - [ ] **T2.1.2 Device check** 👤: install the APK on the Tab S6 Lite; open a book from Files ("Open with"), reopen it from the Library after a restart, check that OCR runs on a scan.
   - Add `apps/android` and implement the Android `Platform` adapter.
   - Opening books:
