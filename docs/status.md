@@ -17,8 +17,6 @@ _Last updated: 2026-11-26, after T2.2.2._
 - **Next for Android, in order:**
   1. 2.2, tablet essentials (T2.2.1, equations by touch, done):
      - pinch zoom
-     - bottom-sheet equation windows
-     - floating ↩ Return
      - fling smoothness: p95 50 ms on the device; target ≥ 45 fps
   2. Ink: T1.5.3 (input), T1.5.4 (rendering ⚡), then 2.3 (S Pen).
   3. Then 2.4 onward.
