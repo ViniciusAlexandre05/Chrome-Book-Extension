@@ -330,19 +330,28 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **Capacitor 8.6.3** (`@capacitor/core` ~10 KB gzipped at runtime; `@capacitor/android` is native-only, `@capacitor/cli` is dev-only). It is the planned stack (CLAUDE.md layout).
   - It compiles with **Java 21**, and Gradle runs on whatever JDK `JAVA_HOME` points to. `scripts/gradle.ts` takes `READER_JDK`.
   - compileSdk/targetSdk 36, minSdk 24.
-- **Books live in OPFS, not in a native folder.** The WebView's origin-private file system is app-private storage. A stored book is a real `File`, so page reads are `File.slice` calls inside the WebView, with no base64 trips across the native bridge (protects open and scroll time).
-  - The copy runs in the background after the book has opened (open-book's `remember` step), in 4 MB chunks.
-  - Keys look like `app-book:<uuid>`. A `.json` file next to each copy keeps the original file name.
-- **Dedup:**
-  - Books are matched by fingerprint (`Book` record). A book that already has a handle is never copied again, so the same book picked twice makes one copy.
-  - Two different Book records with identical bytes would make two copies. That's rare, and accepted until hashing at import is worth its cost.
-- **"Open with" / share:**
-  - The `ReaderNative` plugin (Java, like the Capacitor template) copies the content URI into `cache/incoming/` off the UI thread.
-  - It emits `incoming` as a *retained* event, so a launch intent waits for the page to subscribe.
-  - The page fetches the file from Capacitor's local server (same origin), opens it, and the plugin deletes the cache copy.
-  - Each intent is marked handled, so re-creating the activity doesn't reopen the book.
+- **Superseded by T2.1.2:** the first version copied every book into app storage (OPFS). The user rejected that because books can exceed 100 MB, so books are now read in place. See below.
 - **`Platform.onIncomingFile`** is new and optional (only Android implements it). ReaderApp opens what it delivers, like a drop.
 - **Keep screen on:** the WebView has no Wake Lock API, so it uses `FLAG_KEEP_SCREEN_ON` with a lock count.
 - **The device class is always `tablet`** on Android.
 - **The viewport disables browser zoom** (`user-scalable=no`): pinch zoom will be the reader's own (2.2), so pages re-render sharp instead of being scaled up blurry.
 - **INTERNET permission is kept** only for opening a PDF from a link, which CLAUDE.md allows. Books, pages and OCR never use the network.
+
+## T2.1.2 Books read in place + first device run (2026-11-26)
+- **No copies (user's request: books over 100 MB would waste storage).**
+  - The app opens PDFs with the system picker (`ACTION_OPEN_DOCUMENT`) and keeps a **persistable read permission** on the user's own file.
+  - The Library key is `android-doc:<content uri>`. On restart, `stat` checks the file is still there and readable. Moved, deleted or revoked → "choose it again".
+  - Measured on the tablet: the app's own storage stayed at about 1.9 MB with a 1000-page book open.
+- **Range reads without the plugin bridge:**
+  - `MainActivity` installs a `BridgeWebViewClient` subclass that serves `https://localhost/_reader_doc_?uri=…`.
+  - `DocRangeHandler` opens the document's file descriptor and answers `206` with `Content-Range`. `readDoc` checks the status and the byte count.
+  - Only documents the app already has access to can be read: the content resolver enforces it.
+- **The WebView applies the Range header itself** (found on the device, WebView 157). It skips to the range start in the stream we return, so the handler must return the stream from byte 0, capped at the range end. Seeking in the handler as well made every read that didn't start at 0 fail. Capacitor's own local server relies on the same behavior.
+- **The URI must stay byte-identical:** permissions are granted on the encoded form (`document%3A123`), and a decoded `:` gets a 403.
+- **"Open with" / share** read the sender's URI in place too. Senders that allow lasting access are kept in the Library. Others, such as mail attachments, open for this session only (`persist` → false, the Library shows "choose it again").
+- **Edge to edge (Android 15):** `MainActivity` pads the content view by the system-bar and cutout insets, so the toolbar no longer sits under the status bar.
+- **Device run** on a Galaxy Tab S6 Lite (SM-P625, Android 15, WebView 157), with synthetic fixtures only:
+  - Open via the picker, reopen from the Library after a force-stop (no picker), "Open with" a second PDF: all work.
+  - Equation indexing of the 1000-page book finished in the background (2000 labels).
+  - Six fast flings: frame time median 16.7 ms, p95 50 ms, 29 of 179 frames over 33 ms. No main-thread long tasks; JS heap 13 MB. The jank is in raster/upload, to work on in 2.2.
+  - Equation references don't react to a tap: the PC preview is hover-only. Tablet tap behavior is part of 2.2.

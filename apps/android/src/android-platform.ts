@@ -1,49 +1,72 @@
-import type { FileLike, OpenedFile, Platform, RestoreResult, WakeLockHandle } from '@reader/core';
-import type { BookStore } from './book-store';
+import {
+  checkRange,
+  PlatformError,
+  type OpenedFile,
+  type Platform,
+  type RestoreResult,
+  type WakeLockHandle,
+} from '@reader/core';
 
-/** A file another app handed over ("Open with", share), copied by the native side into cache. */
-export interface IncomingFile {
-  readonly path: string;
+/** A document Android gave the app access to: a `content://` URI plus what it reported. */
+export interface NativeDoc {
+  readonly uri: string;
   readonly name: string;
-  readonly mimeType: string;
+  readonly size: number;
 }
 
 /** The native side (the `ReaderNative` plugin in `android/`), injected for tests. */
 export interface NativeBridge {
+  /** The system document picker (PDFs). Resolves `null` on cancel. */
+  pickPdf(): Promise<NativeDoc | null>;
+  /** Current name and size, or `null` if the document is gone or access was lost. */
+  stat(uri: string): Promise<NativeDoc | null>;
+  /** Keeps read access across restarts. False when the sender didn't allow it. */
+  persist(uri: string): Promise<boolean>;
+  /** Gives up the kept access (the book was removed from the Library). */
+  release(uri: string): Promise<void>;
   setKeepAwake(on: boolean): Promise<void>;
   /**
-   * Files handed over by other apps. The native side holds back files that arrive before anyone
-   * listens (the launch intent), and delivers them on subscribe. Returns an unsubscribe function.
+   * Documents handed over by other apps ("Open with", share). The native side holds back the ones
+   * that arrive before anyone listens (the launch intent). Returns an unsubscribe function.
    */
-  onIncoming(listener: (file: IncomingFile) => void): () => void;
-  /** The incoming file, readable in ranges, named as the sending app named it. */
-  readIncoming(file: IncomingFile): Promise<FileLike>;
-  /** Deletes the native cache copy (its bytes are already read). */
-  releaseIncoming(file: IncomingFile): Promise<void>;
+  onIncoming(listener: (doc: NativeDoc) => void): () => void;
 }
 
 export interface AndroidEnv {
-  /** The standard web platform: picker, ranges, URLs, save/share all work in the WebView. */
+  /** The standard web platform: URLs, drops, save/share work in the WebView as they are. */
   readonly web: Platform;
-  readonly store: BookStore;
   readonly native: NativeBridge;
+  /** Reads bytes `[start, end)` of a document (the app's range-serving request handler). */
+  readonly readDoc: (uri: string, start: number, end: number) => Promise<Uint8Array>;
+  readonly randomId: () => string;
   /** Where errors that have no UI to show them go (dev log). */
   readonly report: (error: unknown) => void;
 }
 
-/** Handle keys of books copied into app storage (other keys belong to the web platform). */
-export const STORED_BOOK_PREFIX = 'app-book:';
+/** Handle keys of documents the app keeps access to (other keys belong to the web platform). */
+export const DOC_HANDLE_PREFIX = 'android-doc:';
 
 /**
- * The Android `Platform` (v2 §2.1): the web platform plus app-storage copies of books (so the
- * Library reopens them), "Open with" / share intents, and a native keep-screen-on.
+ * The Android `Platform` (v2 §2.1). Books are never copied: the app keeps read access to the
+ * user's own file (Storage Access Framework) and reads it in ranges where it lives, so a 300 MB
+ * book costs no extra storage. Plus "Open with" / share and a native keep-screen-on.
  */
 export function createAndroidPlatform(env: AndroidEnv): Platform {
-  const { web, store, native } = env;
+  const { web, native } = env;
+  /** Open documents by OpenedFile id; other ids belong to the web platform. */
+  const docs = new Map<string, NativeDoc>();
   let awake = 0;
 
-  async function adopt(file: FileLike): Promise<OpenedFile> {
-    return web.adoptFile({ file });
+  function register(doc: NativeDoc): OpenedFile {
+    const id = env.randomId();
+    docs.set(id, doc);
+    return Object.freeze({
+      id,
+      name: doc.name,
+      size: doc.size,
+      mimeType: 'application/pdf',
+      origin: { kind: 'local' } as const,
+    });
   }
 
   return {
@@ -52,27 +75,44 @@ export function createAndroidPlatform(env: AndroidEnv): Platform {
     // A phone-sized or tablet WebView: always the touch UI.
     getDeviceClass: () => 'tablet',
 
+    async openFile() {
+      const doc = await native.pickPdf();
+      return doc ? register(doc) : null;
+    },
+
+    async readRange(file, start, end) {
+      const doc = docs.get(file.id);
+      if (!doc) return web.readRange(file, start, end);
+      checkRange(start, end, file.size);
+      if (start === end) return new Uint8Array(0);
+      try {
+        return await env.readDoc(doc.uri, start, end);
+      } catch (cause) {
+        throw new PlatformError('io', `Couldn't read "${file.name}"`, { cause });
+      }
+    },
+
+    closeFile(file) {
+      if (!docs.delete(file.id)) web.closeFile(file);
+    },
+
     async persistHandle(file) {
-      if (file.origin.kind === 'url') return web.persistHandle(file);
-      // Runs in the background after the book opened (open-book `remember`): copy in chunks.
-      const key = await store.put(file.name, file.size, (start, end) =>
-        web.readRange(file, start, end),
-      );
-      return STORED_BOOK_PREFIX + key;
+      const doc = docs.get(file.id);
+      if (!doc) return web.persistHandle(file);
+      // Picked documents always allow it; "Open with" senders may not (then: choose again later).
+      return (await native.persist(doc.uri)) ? DOC_HANDLE_PREFIX + doc.uri : null;
     },
 
     async restoreHandle(key, options): Promise<RestoreResult> {
-      if (!key.startsWith(STORED_BOOK_PREFIX)) return web.restoreHandle(key, options);
-      const file = await store.get(key.slice(STORED_BOOK_PREFIX.length));
-      return file ? { status: 'ok', file: await adopt(file) } : { status: 'missing' };
+      if (!key.startsWith(DOC_HANDLE_PREFIX)) return web.restoreHandle(key, options);
+      const doc = await native.stat(key.slice(DOC_HANDLE_PREFIX.length));
+      return doc ? { status: 'ok', file: register(doc) } : { status: 'missing' };
     },
 
     async forgetHandle(key) {
-      if (key.startsWith(STORED_BOOK_PREFIX)) {
-        await store.remove(key.slice(STORED_BOOK_PREFIX.length));
-      } else {
-        await web.forgetHandle(key);
-      }
+      if (key.startsWith(DOC_HANDLE_PREFIX))
+        await native.release(key.slice(DOC_HANDLE_PREFIX.length));
+      else await web.forgetHandle(key);
     },
 
     // FLAG_KEEP_SCREEN_ON: the WebView has no Wake Lock API, and the flag survives app switches.
@@ -100,22 +140,7 @@ export function createAndroidPlatform(env: AndroidEnv): Platform {
     },
 
     onIncomingFile(listener) {
-      let live = true;
-      const receive = (incoming: IncomingFile) => {
-        void native
-          .readIncoming(incoming)
-          .then(async (bytes) => {
-            const file = await adopt(bytes);
-            await native.releaseIncoming(incoming).catch(env.report);
-            if (live) listener(file);
-          })
-          .catch(env.report);
-      };
-      const unsubscribe = native.onIncoming(receive);
-      return () => {
-        live = false;
-        unsubscribe();
-      };
+      return native.onIncoming((doc) => listener(register(doc)));
     },
   };
 }
