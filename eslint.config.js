@@ -43,6 +43,8 @@ export default tseslint.config(
       'playwright-report/**',
       // The native Android project (Gradle, and the web build Capacitor copies into it).
       'apps/android/android/**',
+      // Ad-hoc CommonJS scripts run against the tablet's WebView (see docs/status.md).
+      'scripts/device/**',
     ],
   },
   js.configs.recommended,

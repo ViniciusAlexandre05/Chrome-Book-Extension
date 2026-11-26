@@ -2,7 +2,7 @@
 
 **Read this right after `CLAUDE.md`.** It holds what a new agent session needs to continue the work: where the project stands, what the user has decided, how they like to work, and what past sessions learned the hard way. Keep it current: update it at the end of every task, in the same commit as the completion note.
 
-_Last updated: 2026-11-26, after T2.2.2._
+_Last updated: 2026-11-26, after the toolbar/marker-bar review and fling profiling._
 
 ## Where we are
 - **Current focus: the Android app (v2).** On 2026-11-26 the user asked to focus on Android and make it "usable and efficient", before the v1 gate. See `docs/decisions.md` "v2 started before the v1 gate".
@@ -15,9 +15,14 @@ _Last updated: 2026-11-26, after T2.2.2._
   - Wake the screen with `adb shell input keyevent KEYCODE_WAKEUP`.
   - Test only with synthetic fixtures pushed to `/sdcard/Download/reader-test-*.pdf` (media-scan them). Never open the user's own books.
 - **Next for Android, in order:**
-  1. 2.2, tablet essentials (T2.2.1, equations by touch, done):
-     - pinch zoom
-     - fling smoothness: p95 50 ms on the device; target ≥ 45 fps
+  1. **T2.2.3 (in progress): pinch + fling smoothness.** Done before it: T2.2.1 (equation sheet), T2.2.2 (touch toolbar), and the toolbar and marker-bar review.
+     - **Pinch works** (CDP two-finger test → 206%, sharp). But each move relayouts and re-renders, so pinch frames reach p95 50 ms and max 167 ms. **Next:** during the gesture, CSS-`transform: scale` the pages container; relayout and render once on release.
+     - **Fling:** p95 50 ms, 145 of 717 frames over 33 ms, no JS long tasks.
+       - The CPU profile shows the main thread idle about 60% of the time; `drawImage` takes ~155 ms per 3 s.
+       - The trace shows GPU thread and `DrawFn_DrawGL` busy: the cost is uploading full-page textures (~7 MB each at DPR 1.5).
+       - Tried: a per-frame draw budget (6 ms, paint in rAF, centre-first). No p95 gain, so it was reverted.
+       - **Ideas to try next:** smaller canvases during fast scroll (draw the low-res bitmap at its own size, CSS-scaled up); `bitmaprenderer` (`transferFromImageBitmap`, zero-copy) when the theme filter is none; render width capped below DPR while flinging.
+     - Device scripts are in `scripts/device/`: `cdp.cjs` (eval in the WebView), `fling.cjs` (frame stats), `pinch.cjs`, `trace-fling.cjs`, `profile-fling.cjs`. Run them with node from the repo root after the adb forward to :9333.
   2. Ink: T1.5.3 (input), T1.5.4 (rendering ⚡), then 2.3 (S Pen).
   3. Then 2.4 onward.
 - **v1 still open:** T1.5.3–T1.5.4 (shared with Android) and Phase 1.7. Phases 1.0–1.4, T1.5.1 and T1.5.2 are done.
@@ -72,6 +77,8 @@ _Last updated: 2026-11-26, after T2.2.2._
 - **Why things are the way they are:** `docs/decisions.md`, one section per task. Read the relevant sections before changing an area.
 
 ## Gotchas learned in past sessions
+- **Never use `sed` with a backslash-backtick pattern on Windows Git Bash:** in GNU sed that sequence means "start of buffer" (it prefixed every line of decisions.md with a backtick). For text with backticks, write a .cjs script with the Write tool.
+- **The user may be using the tablet:** if the app state changes unexpectedly (layout, menus, theme), stop driving it and ask.
 - **Shell (Windows + Git Bash):**
   - Long heredocs containing JS/TS often fail ("unexpected EOF"). Write files with the Write tool instead, or write a `.cjs` script to the scratchpad and run it with node.
   - `/tmp` is not reliable; use `$TEMP` or the scratchpad.
