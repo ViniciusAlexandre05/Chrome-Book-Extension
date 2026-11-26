@@ -4,9 +4,10 @@ You are building a PDF reader for studying textbooks: a **Chrome extension (v1)*
 
 ## Documents (read in this order)
 1. **`CLAUDE.md`** (this file): rules and workflow.
-2. **`IMPLEMENTATION.md`**: the ordered task queue with acceptance criteria. **Your work comes from here.**
-3. **`PLAN.md`**: the product/design spec. Read the sections a task references (`Spec: §x`) before starting it.
-4. **`docs/decisions.md`**: decisions made during implementation. Create it if it doesn't exist.
+2. **`docs/status.md`**: **handoff**: where the project stands, the next task, the user's standing decisions and preferences, a code map, and gotchas from past sessions. **Read it before doing anything else in a new session.**
+3. **`IMPLEMENTATION.md`**: the ordered task queue with acceptance criteria. **Your work comes from here.**
+4. **`PLAN.md`**: the product/design spec. Read the sections a task references (`Spec: §x`) before starting it.
+5. **`docs/decisions.md`**: decisions made during implementation. Create it if it doesn't exist.
 
 If these documents conflict: the user's latest instruction > `docs/decisions.md` > `PLAN.md` > `IMPLEMENTATION.md` > this file. Point out the conflict instead of silently picking one.
 
@@ -89,7 +90,7 @@ fixtures/synthetic   generated, committed      fixtures/private   user's book pa
 4. **Write tests first** for pure logic in `core`. Implement, then wire into the UI.
 5. Run `pnpm lint && pnpm typecheck && pnpm test`, plus `pnpm e2e` if UI changed and `pnpm bench` for ⚡ tasks.
 6. Check every **Acceptance** item and the Definition of Done below.
-7. Tick the task in `IMPLEMENTATION.md`, add a one-line note (date, commit hash, surprises), and log decisions in `docs/decisions.md`.
+7. Tick the task in `IMPLEMENTATION.md`, add a one-line note (date, commit hash, surprises), log decisions in `docs/decisions.md`, and update `docs/status.md` (where we are, next task, new gotchas).
 8. Commit with the message `T<id>: <summary>`. Don't push or open PRs unless the user asked.
 
 ## Definition of Done
