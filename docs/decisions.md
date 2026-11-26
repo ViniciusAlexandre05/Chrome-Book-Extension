@@ -376,3 +376,19 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **The equation count is hidden on narrow touch screens (< 900 px):** it is the least useful item in the bar while reading.
 - **The marker bar sits at the bottom on touch** (`order` in the flex column), within thumb reach (§13.3). A floating bar over the pages wasn't needed: the bottom row costs ~50 px and never covers text.
 - **The title is a single line with an ellipsis on every device**, so it never wraps the toolbar.
+
+## Toolbar review (2026-11-26, user request: "comfortable, easy to use, elegant")
+- **Quiet controls:** no border around every control. Buttons are flat until hovered (7% text tint) or pressed (12%). Toggled-on buttons get an accent tint with accent text instead of a solid accent fill.
+- **One height for everything** (\`--tool-size\`: 1.1 × control height on PC, 44 px on touch), with medium-radius corners.
+- **Groups:**
+  - Library and Contents on the left. They get icons; below 900 px only the icons show, and the names stay for screen readers.
+  - The title, on one line with an ellipsis.
+  - The page pill.
+  - A thin separator, then the view controls.
+  - The equation count as a muted badge that pulses while indexing (off with reduce-motion).
+- **Appearance is an "Aa" glyph button**, with the name in its accessible label and tooltip.
+- **The split layouts are one segmented control:** the chosen layout is a raised tab mixed from the text color, so it shows in light and dark themes alike.
+- **Zoom is one pill (− level +).** The level stays a native \`<select>\` (keyboard, screen readers, the Android picker) with \`appearance: none\` and our own chevron.
+- **Page pill:** the field is borderless and as wide as the longest page number, with the number in semibold; "/ 1000" is muted.
+- **Icons are inline SVG paths in \`currentColor\`** (\`ToolbarIcon.tsx\`): no icon dependency and no hard-coded colors.
+- Checked in all four presets on the PC and tablet emulations, and on the Tab S6 Lite.

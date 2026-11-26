@@ -49,12 +49,15 @@ export function AppearanceMenu({ onAdjustTrim }: { onAdjustTrim?: () => void }) 
       <button
         ref={button}
         type="button"
-        className="book-view__toggle"
+        className="tool-button tool-button--glyph"
+        aria-label="Appearance"
+        title="Appearance"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen(!open)}
       >
-        Appearance
+        {/* The type-specimen glyph: reading look (theme, colors, margins). */}
+        <span aria-hidden="true">Aa</span>
       </button>
       {open && (
         <div

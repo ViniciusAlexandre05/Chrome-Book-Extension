@@ -1,5 +1,6 @@
 import { forwardRef, useImperativeHandle, useRef } from 'react';
 import { ZOOM_100, zoomPercent, type ZoomMode } from '@reader/core';
+import { ToolbarIcon } from './ToolbarIcon';
 
 export interface ZoomControlsHandle {
   /** Reflect the scroller's zoom (set imperatively: zoom gestures never re-render React). */
@@ -43,27 +44,30 @@ export const ZoomControls = forwardRef<
       <button type="button" aria-label="Zoom out" onClick={() => onStep(-1)}>
         −
       </button>
-      <select
-        ref={select}
-        aria-label="Zoom level"
-        defaultValue="fit-width"
-        onChange={(e) => {
-          const v = e.currentTarget.value;
-          if (v === 'fit-width' || v === 'fit-page') onMode({ kind: v });
-          else if (v !== 'custom') onMode({ kind: 'custom', zoom: (Number(v) / 100) * ZOOM_100 });
-        }}
-      >
-        <option value="fit-width">Fit width</option>
-        <option value="fit-page">Fit page</option>
-        {PRESETS.map((p) => (
-          <option key={p} value={String(p)}>
-            {p}%
+      <span className="zoom-controls__level">
+        <select
+          ref={select}
+          aria-label="Zoom level"
+          defaultValue="fit-width"
+          onChange={(e) => {
+            const v = e.currentTarget.value;
+            if (v === 'fit-width' || v === 'fit-page') onMode({ kind: v });
+            else if (v !== 'custom') onMode({ kind: 'custom', zoom: (Number(v) / 100) * ZOOM_100 });
+          }}
+        >
+          <option value="fit-width">Fit width</option>
+          <option value="fit-page">Fit page</option>
+          {PRESETS.map((p) => (
+            <option key={p} value={String(p)}>
+              {p}%
+            </option>
+          ))}
+          <option ref={custom} value="custom" hidden>
+            custom
           </option>
-        ))}
-        <option ref={custom} value="custom" hidden>
-          custom
-        </option>
-      </select>
+        </select>
+        <ToolbarIcon name="chevron-down" />
+      </span>
       <button type="button" aria-label="Zoom in" onClick={() => onStep(1)}>
         +
       </button>

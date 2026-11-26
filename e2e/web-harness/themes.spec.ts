@@ -40,8 +40,9 @@ test('the book bar and sidebar follow every preset', async ({ page }) => {
       'color',
       rgb(t.ui.text),
     );
+    // Toggled on: accent text on a soft accent tint (toolbar review, 2026-11-26).
     await expect(page.getByRole('button', { name: 'Contents' })).toHaveCSS(
-      'background-color',
+      'color',
       rgb(t.ui.accent),
     );
   }

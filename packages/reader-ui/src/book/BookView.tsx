@@ -49,6 +49,7 @@ import { useSettings, useSettingsStore } from '../app-context';
 import { EquationPopup } from './EquationPopup';
 import { EquationWindow } from './EquationWindow';
 import { EquationSheet } from './EquationSheet';
+import { ToolbarIcon } from './ToolbarIcon';
 import { usePlatform } from '../platform-context';
 import { ManualEquationOverlay } from './ManualEquationOverlay';
 import { NoteSaver } from './note-saver';
@@ -991,38 +992,55 @@ export function BookView({
   return (
     <main className="book-view" aria-label={session.book.title}>
       <header className="book-view__bar">
-        <button type="button" className="book-view__toggle" onClick={onClose}>
-          Library
-        </button>
-        <button
-          type="button"
-          className="book-view__toggle"
-          aria-pressed={sidebarOpen}
-          aria-controls="book-sidebar"
-          onClick={() => setSidebarOpen(!sidebarOpen)}
-        >
-          Contents
-        </button>
-        <h1>{session.book.title}</h1>
+        <div className="toolbar-group">
+          <button type="button" className="tool-button" title="Library" onClick={onClose}>
+            <ToolbarIcon name="library" />
+            <span className="tool-button__label">Library</span>
+          </button>
+          <button
+            type="button"
+            className="tool-button"
+            title="Contents"
+            aria-pressed={sidebarOpen}
+            aria-controls="book-sidebar"
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+          >
+            <ToolbarIcon name="contents" />
+            <span className="tool-button__label">Contents</span>
+          </button>
+        </div>
+        <h1 title={session.book.title}>{session.book.title}</h1>
         <PageNumberBox
           ref={pageBox}
           pageCount={session.pageCount}
           onGoTo={(page) => jumpTo({ page, pageOffset: 0 })}
           onDone={() => pagesRef.current?.focus({ preventScroll: true })}
         />
-        <AppearanceMenu onAdjustTrim={openTrimEditor} />
-        <LayoutPicker layout={layout} onLayout={setLayout} />
-        <ZoomControls
-          ref={zoomBox}
-          onMode={(mode) => scrollerRef.current?.setZoomMode(mode)}
-          onStep={zoomStep}
-        />
+        <span className="toolbar-sep" aria-hidden="true" />
+        <div className="toolbar-group">
+          <AppearanceMenu onAdjustTrim={openTrimEditor} />
+          <LayoutPicker layout={layout} onLayout={setLayout} />
+          <ZoomControls
+            ref={zoomBox}
+            onMode={(mode) => scrollerRef.current?.setZoomMode(mode)}
+            onStep={zoomStep}
+          />
+        </div>
         {index && (
-          <span className="book-view__index" aria-live="polite">
+          <span
+            className="book-view__index"
+            data-indexing={index.complete ? undefined : ''}
+            aria-live="polite"
+            title={index.complete ? 'Equations found in this book' : 'Finding equations…'}
+          >
             {entries.length} equations{index.complete ? '' : '…'}
           </span>
         )}
-        {error && <span role="status">{error}</span>}
+        {error && (
+          <span className="book-view__error" role="status">
+            {error}
+          </span>
+        )}
       </header>
       <MarkerBar
         markers={markers}

@@ -43,6 +43,8 @@ export const PageNumberBox = forwardRef<
         inputMode="numeric"
         defaultValue="1"
         size={Math.max(2, String(pageCount).length)}
+        // As wide as the longest page number, so "12 / 1000" sits together.
+        style={{ width: `${Math.max(2, String(pageCount).length) + 1}ch` }}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             const n = Number.parseInt(e.currentTarget.value, 10);

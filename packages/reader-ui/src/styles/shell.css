@@ -37,10 +37,11 @@
 }
 
 .book-view__bar {
+  --tool-size: calc(var(--control-height) * 1.1);
   display: flex;
   align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-3) var(--space-5);
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
   border-bottom: var(--border-width) solid var(--color-border);
   background: var(--color-surface);
 }
@@ -55,11 +56,6 @@
   font-weight: 600;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-.book-view__bar span {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
 }
 
 .book-view__pages {
@@ -100,26 +96,6 @@
 }
 
 /* Page number box in the book bar: "12 / 408". */
-.page-number {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-left: auto;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-  font-variant-numeric: tabular-nums;
-}
-
-.page-number input {
-  height: calc(var(--control-height) * 0.8);
-  padding: 0 var(--space-2);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-ui-bg);
-  color: var(--color-text);
-  font: inherit;
-  text-align: right;
-}
 
 .book-view__pages:focus-visible {
   box-shadow: inset var(--focus-ring);
@@ -135,24 +111,6 @@
 }
 
 /* Zoom: −, level select, + (book bar). */
-.zoom-controls {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.zoom-controls button,
-.zoom-controls select {
-  height: calc(var(--control-height) * 0.8);
-  min-width: calc(var(--control-height) * 0.8);
-  padding: 0 var(--space-2);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-  font-size: var(--font-size-sm);
-}
 
 /* Pages: touch scrolls natively, two-finger pinch is ours (not the browser's page zoom). */
 .page-scroller {
@@ -184,23 +142,6 @@
   overflow: auto;
   border-right: var(--border-width) solid var(--color-border);
   background: var(--color-surface);
-}
-
-.book-view__toggle {
-  height: calc(var(--control-height) * 0.8);
-  padding: 0 var(--space-3);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-  font-size: var(--font-size-sm);
-}
-
-.book-view__toggle[aria-pressed='true'] {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-  color: var(--color-on-accent);
 }
 
 .book-sidebar {
@@ -1040,29 +981,6 @@
   outline: none;
 }
 
-.layout-picker {
-  display: inline-flex;
-  gap: var(--space-1);
-}
-
-.layout-picker__button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: calc(var(--control-height) * 0.8);
-  min-width: calc(var(--control-height) * 0.8);
-  padding: 0 var(--space-1);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-text-muted);
-}
-
-.layout-picker__button[aria-pressed='true'] {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-}
-
 /* Marker bar (§6, T1.4.3): under the toolbar, chips in theme marker colors plus ↩ Return. */
 .marker-bar {
   display: flex;
@@ -1269,22 +1187,6 @@
 /* Touch screens (T2.2.2, §13.3): finger-sized controls, pinch instead of zoom buttons, and the
    marker bar with ↩ Return at the bottom, within thumb reach. */
 @media (pointer: coarse) {
-  .book-view__bar {
-    gap: var(--space-3);
-    padding: var(--space-2) var(--space-3);
-  }
-
-  .book-view__bar button,
-  .book-view__bar select,
-  .book-view__bar input {
-    min-height: 40px;
-  }
-
-  .zoom-controls button[aria-label='Zoom out'],
-  .zoom-controls button[aria-label='Zoom in'] {
-    display: none;
-  }
-
   .book-view .marker-bar {
     order: 3;
     padding: var(--space-2) var(--space-3);
@@ -1310,5 +1212,255 @@
   /* Narrow (portrait tablet): the equation count is the first thing to go. */
   .book-view__index {
     display: none;
+  }
+}
+
+/* Toolbar (user review 2026-11-26): quiet controls, no box around each one. Buttons are flat
+   until hovered or pressed; related controls sit in groups; one height for everything. */
+.toolbar-group {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.toolbar-sep {
+  flex: none;
+  width: var(--border-width);
+  height: calc(var(--tool-size) * 0.6);
+  background: var(--color-border);
+}
+
+.tool-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: var(--tool-size);
+  min-width: var(--tool-size);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-md);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--easing);
+}
+
+.tool-button:hover,
+.zoom-controls button:hover,
+.layout-picker__button:hover {
+  background: color-mix(in srgb, var(--color-text) 7%, transparent);
+}
+
+.tool-button:active,
+.zoom-controls button:active,
+.layout-picker__button:active {
+  background: color-mix(in srgb, var(--color-text) 12%, transparent);
+}
+
+.tool-button[aria-pressed='true'],
+.tool-button[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+  color: var(--color-accent);
+}
+
+.tool-button:focus-visible,
+.zoom-controls button:focus-visible,
+.zoom-controls select:focus-visible,
+.layout-picker__button:focus-visible,
+.page-number input:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.tool-icon {
+  flex: none;
+}
+
+/* "Aa": a serif glyph reads as "the look of the text". */
+.tool-button--glyph {
+  padding: 0 var(--space-2);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: calc(var(--font-size-md) * 1.25);
+  line-height: 1;
+}
+
+/* Page: "12 / 1000" in a soft pill; the number is editable in place. */
+.page-number {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--tool-size);
+  margin-left: auto;
+  padding: 0 var(--space-3) 0 var(--space-1);
+  border-radius: var(--radius-md);
+  background: var(--color-ui-bg);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.page-number input {
+  height: calc(var(--tool-size) - 8px);
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  text-align: right;
+}
+
+.page-number input:focus {
+  background: var(--color-surface);
+}
+
+/* Split view: one segmented control; the chosen layout is a raised tab. */
+.layout-picker {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background: var(--color-ui-bg);
+}
+
+.layout-picker__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(var(--tool-size) - 4px);
+  min-width: calc(var(--tool-size) - 4px);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: calc(var(--radius-md) - 2px);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.layout-picker__button[aria-pressed='true'],
+.layout-picker__button[aria-pressed='true']:hover {
+  /* Mixed from the text color: stands out in light and dark themes alike. */
+  background: color-mix(in srgb, var(--color-text) 14%, var(--color-ui-bg));
+  color: var(--color-text);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--color-text) 18%, transparent);
+}
+
+/* Zoom: − level + in one pill; the level is a native select (keyboard and screen readers)
+   dressed to match, with our own chevron. */
+.zoom-controls {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: var(--tool-size);
+  border-radius: var(--radius-md);
+  background: var(--color-ui-bg);
+}
+
+.zoom-controls button {
+  height: 100%;
+  min-width: var(--tool-size);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-lg);
+  cursor: pointer;
+}
+
+.zoom-controls__level {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+}
+
+.zoom-controls select {
+  height: 100%;
+  padding: 0 calc(var(--space-3) + 16px) 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-md);
+  appearance: none;
+  cursor: pointer;
+}
+
+.zoom-controls__level .tool-icon {
+  position: absolute;
+  right: var(--space-2);
+  width: 16px;
+  height: 16px;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+/* Equations found: a quiet badge; it pulses gently while the book is being indexed. */
+.book-view__index {
+  flex: none;
+  padding: 2px var(--space-2);
+  border-radius: 999px;
+  background: var(--color-ui-bg);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.book-view__index[data-indexing] {
+  animation: index-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes index-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .book-view__index[data-indexing] {
+    animation: none;
+  }
+}
+
+.book-view__error {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* Touch: 44 px targets; pinch replaces the zoom buttons. */
+@media (pointer: coarse) {
+  .book-view__bar {
+    --tool-size: 44px;
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .zoom-controls button {
+    display: none;
+  }
+}
+
+/* Narrow (portrait tablet): navigation becomes icons (names stay for screen readers). */
+@media (max-width: 900px) {
+  .tool-button__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .tool-button {
+    padding: 0 var(--space-2);
   }
 }
