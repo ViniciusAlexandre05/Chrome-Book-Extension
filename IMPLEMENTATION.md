@@ -333,10 +333,11 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
     - average ≤ 6 bytes per point
   - _Done 2026-11-26 · 9483d1f · 27 tests, 8 of them fast-check properties: round trip within 0.05 pt and 1/510 pressure, RDP within tolerance, ≤ 6 bytes/point on handwriting (5.27 on a synthetic page, with 82% of points thinned away), corrupt or truncated data always throws `InkCodecError`. The stroke header is 4 bytes, so 2-point dashes cost 7 bytes/point._
 
-- [ ] **T1.5.2 Stroke model & editing** 🧪
+- [x] **T1.5.2 Stroke model & editing** 🧪
   - Stroke = {palette slot, tool, width, bbox, points}.
   - A per-page uniform grid spatial index; stroke-eraser hit test; undo/redo stack per page.
   - Acceptance: unit tests; erasing on a page with 10k strokes is ≤ 2 ms per pointer move (micro-bench).
+  - _Done 2026-11-26 · HASH · 17 tests. Eraser hits match a brute-force scan (property test), and undo restores the page exactly. Micro-bench: 10k letter-sized strokes, a 400-move eraser sweep, median and p95 both ≤ 2 ms per move. Model, grid and undo are in core/ink; the UI wiring comes in T1.5.3/T1.5.4._
 
 - [ ] **T1.5.3 Input layer**
   - Spec: §5.3.

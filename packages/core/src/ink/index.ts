@@ -1,3 +1,5 @@
 export * from './stroke.ts';
 export * from './simplify.ts';
 export * from './codec.ts';
+export * from './grid.ts';
+export * from './page-ink.ts';

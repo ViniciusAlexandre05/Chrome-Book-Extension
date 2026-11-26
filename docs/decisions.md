@@ -303,3 +303,16 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
   - Counts are checked against the remaining bytes before allocating.
   - Width and pressure are clamped, not refused.
 - **RDP** (`simplifyStroke`, tolerance 0.3 pt) uses an explicit stack, so a 200k-point stroke can't overflow the call stack. Kept points keep their pressure, and pressure isn't itself a simplification dimension. On the synthetic handwriting it keeps 18% of the points.
+
+## T1.5.2 Stroke model & editing (2026-11-26)
+- **`PageInkModel`** (`core/ink/page-ink.ts`) holds one page's strokes in draw order. Each stroke gets an in-memory id, which is not stored and orders the strokes, plus a bbox that includes half the stroke width. The model also owns a uniform grid and the page's undo/redo.
+- **Grid** (`core/ink/grid.ts`): 32 pt cells. A stroke is listed in every cell its bbox touches, and the eraser checks only the cells around its path.
+- **Eraser:**
+  - It hits along the segment from the previous pointer position to the current one, so a fast drag can't skip over a stroke.
+  - A hit means a stroke is within the eraser radius plus half the stroke width.
+  - One drag (`beginErase()` … `end()`) is a single undo step.
+- **Undo/redo:**
+  - Depth is 100 per page. Strokes loaded from storage are the starting point and can't be undone.
+  - Undoing an erase puts the strokes back at their old place in the draw order.
+  - Each change reports `redraw`: false means "just draw on top", true means the dry layer must be redrawn (§5.2).
+- **`revision`** increments on every edit, undo and redo, for dirty tracking and debounced saves.
