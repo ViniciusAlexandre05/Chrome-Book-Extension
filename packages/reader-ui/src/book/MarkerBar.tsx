@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { MARKER_SHORTCUTS, type Marker } from '@reader/core';
+import { ToolbarIcon } from './ToolbarIcon';
 
 /** A marker's theme color, as a CSS variable (palette slot, never a color: §10.1). */
 export const markerColor = (slot: number): CSSProperties =>
@@ -27,12 +28,13 @@ export function MarkerBar({
     <nav className="marker-bar" aria-label="Markers">
       <button
         type="button"
-        className="marker-bar__return"
+        className="tool-button marker-bar__return"
         disabled={!returnable}
         title="Return to where you were before the jump (Alt+Backspace)"
         onClick={onReturn}
       >
-        ↩ Return
+        <ToolbarIcon name="return" />
+        <span>Return</span>
       </button>
       <ul className="marker-bar__chips">
         {markers.map((m, i) => (
@@ -52,11 +54,13 @@ export function MarkerBar({
       </ul>
       <button
         type="button"
-        className="marker-bar__add"
+        className="tool-button marker-bar__add"
+        aria-label="Add marker"
         title="Add a marker here (Alt+M)"
         onClick={onAdd}
       >
-        + Marker
+        <ToolbarIcon name="marker-add" />
+        <span className="tool-button__label">Marker</span>
       </button>
     </nav>
   );

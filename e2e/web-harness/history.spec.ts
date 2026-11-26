@@ -18,7 +18,7 @@ const pageNumber = (page: Page) => page.getByLabel('Page number');
 
 test('↩ Return flips between the place before a jump and the jump target', async ({ page }) => {
   await openLongBook(page);
-  const ret = page.getByRole('button', { name: '↩ Return' });
+  const ret = page.getByRole('button', { name: 'Return', exact: true });
   await expect(ret).toBeDisabled(); // no jump yet
   // Scrolling is not a jump.
   await page.getByLabel('Pages', { exact: true }).focus();
@@ -60,7 +60,7 @@ test('each pane has its own history', async ({ page }) => {
   await page.getByLabel('Pages, pane 2', { exact: true }).click();
   await goToPage(page, 500);
   await page.getByLabel('Pages, pane 1', { exact: true }).click();
-  await expect(page.getByRole('button', { name: '↩ Return' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Return', exact: true })).toBeDisabled();
   await page.getByLabel('Pages, pane 2', { exact: true }).click();
   await page.keyboard.press('Alt+Backspace');
   await expect(pageNumber(page)).toHaveValue('1');

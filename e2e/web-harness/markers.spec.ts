@@ -44,7 +44,7 @@ test('marker → jump away → back to the marker → Return lands at the exact 
   await page.keyboard.press('Alt+Backspace');
   await expect.poll(() => scrollTop(page)).toBeCloseTo(reading, 0);
   // And Return flips back to the marker.
-  await bar(page).getByRole('button', { name: '↩ Return' }).click();
+  await bar(page).getByRole('button', { name: 'Return', exact: true }).click();
   await expect.poll(() => scrollTop(page)).toBeCloseTo(atMarker, 0);
 });
 

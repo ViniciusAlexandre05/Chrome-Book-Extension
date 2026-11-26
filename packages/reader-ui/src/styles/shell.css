@@ -983,6 +983,7 @@
 
 /* Marker bar (§6, T1.4.3): under the toolbar, chips in theme marker colors plus ↩ Return. */
 .marker-bar {
+  --tool-size: calc(var(--control-height) * 1.1);
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -1004,9 +1005,6 @@
   scrollbar-width: thin;
 }
 
-.marker-bar__return,
-.marker-bar__add,
-.marker-chip,
 .markers-list__head button {
   flex: none;
   height: calc(var(--control-height) * 0.75);
@@ -1019,17 +1017,59 @@
   white-space: nowrap;
 }
 
-.marker-bar__return:disabled,
 .markers-list__head button:disabled {
   color: var(--color-text-muted);
   opacity: 0.6;
 }
 
+/* Bottom/marker bar (user review 2026-11-26): same quiet language as the toolbar. Markers are
+   soft pills tinted with their own color; Return is tinted when there is somewhere to go back to. */
 .marker-chip {
   display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: var(--space-1);
-  border-color: var(--marker-color);
+  gap: var(--space-2);
+  height: calc(var(--tool-size) - 8px);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--marker-color) 14%, transparent);
+  color: var(--color-text);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--easing);
+}
+
+.marker-chip:hover {
+  background: color-mix(in srgb, var(--marker-color) 24%, transparent);
+}
+
+.marker-chip:active {
+  background: color-mix(in srgb, var(--marker-color) 32%, transparent);
+}
+
+.marker-bar__return:not(:disabled) {
+  background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  color: var(--color-accent);
+}
+
+.marker-bar__return:not(:disabled):hover {
+  background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+
+.marker-bar__return:disabled {
+  color: var(--color-text-muted);
+  opacity: 0.55;
+  cursor: default;
+}
+
+.marker-bar__return:disabled:hover {
+  background: transparent;
+}
+
+.marker-bar .tool-button {
+  font-size: var(--font-size-sm);
 }
 
 .marker-chip__dot {
@@ -1198,12 +1238,11 @@
     order: 2;
   }
 
-  .marker-bar button {
-    min-height: 44px;
+  .marker-bar {
+    --tool-size: 44px;
   }
 
-  .marker-bar__return {
-    min-width: 96px;
+  .marker-bar .tool-button {
     font-size: var(--font-size-md);
   }
 }
