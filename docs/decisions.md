@@ -316,3 +316,33 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
   - Undoing an erase puts the strokes back at their old place in the draw order.
   - Each change reports `redraw`: false means "just draw on top", true means the dry layer must be redrawn (§5.2).
 - **`revision`** increments on every edit, undo and redo, for dirty tracking and debounced saves.
+
+## v2 started before the v1 gate (2026-11-26)
+- **The user asked to focus on the Android version now.** That is the user's latest instruction, so it overrides CLAUDE.md's rule to wait for the v1 stable gate.
+- **v1 work still open:** T1.5.3–T1.5.4 (ink input and rendering) and Phase 1.7. Ink comes back as part of the Android work, where the S Pen needs it (2.3).
+- **v2 order:**
+  1. 2.1, the shell: an installable APK.
+  2. 2.2, tablet essentials: pinch zoom, touch-sized controls.
+  3. Ink with the S Pen: T1.5.3, T1.5.4 and 2.3.
+  4. Folders, notebooks and transfer.
+
+## T2.1.1 Android shell (2026-11-26)
+- **Capacitor 8.6.3** (`@capacitor/core` ~10 KB gzipped at runtime; `@capacitor/android` is native-only, `@capacitor/cli` is dev-only). It is the planned stack (CLAUDE.md layout).
+  - It compiles with **Java 21**, and Gradle runs on whatever JDK `JAVA_HOME` points to. `scripts/gradle.ts` takes `READER_JDK`.
+  - compileSdk/targetSdk 36, minSdk 24.
+- **Books live in OPFS, not in a native folder.** The WebView's origin-private file system is app-private storage. A stored book is a real `File`, so page reads are `File.slice` calls inside the WebView, with no base64 trips across the native bridge (protects open and scroll time).
+  - The copy runs in the background after the book has opened (open-book's `remember` step), in 4 MB chunks.
+  - Keys look like `app-book:<uuid>`. A `.json` file next to each copy keeps the original file name.
+- **Dedup:**
+  - Books are matched by fingerprint (`Book` record). A book that already has a handle is never copied again, so the same book picked twice makes one copy.
+  - Two different Book records with identical bytes would make two copies. That's rare, and accepted until hashing at import is worth its cost.
+- **"Open with" / share:**
+  - The `ReaderNative` plugin (Java, like the Capacitor template) copies the content URI into `cache/incoming/` off the UI thread.
+  - It emits `incoming` as a *retained* event, so a launch intent waits for the page to subscribe.
+  - The page fetches the file from Capacitor's local server (same origin), opens it, and the plugin deletes the cache copy.
+  - Each intent is marked handled, so re-creating the activity doesn't reopen the book.
+- **`Platform.onIncomingFile`** is new and optional (only Android implements it). ReaderApp opens what it delivers, like a drop.
+- **Keep screen on:** the WebView has no Wake Lock API, so it uses `FLAG_KEEP_SCREEN_ON` with a lock count.
+- **The device class is always `tablet`** on Android.
+- **The viewport disables browser zoom** (`user-scalable=no`): pinch zoom will be the reader's own (2.2), so pages re-render sharp instead of being scaled up blurry.
+- **INTERNET permission is kept** only for opening a PDF from a link, which CLAUDE.md allows. Books, pages and OCR never use the network.

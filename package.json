@@ -16,7 +16,9 @@
     "format": "prettier --write .",
     "bench": "node bench/run.ts",
     "e2e": "pnpm --filter @reader/chrome-ext build && playwright test -c e2e/playwright.config.ts",
-    "fixtures": "node scripts/make-fixtures.ts"
+    "fixtures": "node scripts/make-fixtures.ts",
+    "dev:android": "pnpm --filter @reader/android dev",
+    "build:android": "pnpm --filter @reader/android apk"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

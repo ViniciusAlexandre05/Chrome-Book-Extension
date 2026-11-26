@@ -396,7 +396,20 @@ Spec: §11 "v1 stable gate". **Do not start v2 tasks until the user confirms the
 
 v2 tasks are coarser on purpose. Refine each phase into `T2.x.y` tasks (same format as above) when it starts, based on what was learned in v1 and in `docs/tablet-check.md`.
 
+> **2026-11-26: the user asked to focus on the Android version now**, before the v1 gate (T1.5.3–T1.5.4 and Phase 1.7 are still open). See `docs/decisions.md` "v2 started before the v1 gate".
+
 - [ ] **2.1 Capacitor shell**
+  - [x] **T2.1.1 Shell + Android Platform** 🧪
+    - `apps/android`: Capacitor 8 app around `ReaderApp` (same bundle as the web harness, CSP with `'wasm-unsafe-eval'`).
+    - `createAndroidPlatform`:
+      - the web platform (picker, ranges, save/share)
+      - books copied into app storage (OPFS) so the Library reopens them
+      - "Open with" / share intents through the `ReaderNative` plugin
+      - keep-screen-on (FLAG_KEEP_SCREEN_ON)
+    - `Platform.onIncomingFile` (new, optional); ReaderApp opens files it delivers.
+    - Acceptance: unit tests for the store and the platform; `pnpm build:android` builds a debug APK.
+    - _Done 2026-11-26 · HASH · 9 tests. The APK build needs JDK 21 (Capacitor 8); with JDK 17 it stops at `invalid source release: 21`. Set `READER_JDK` to a JDK 21 home. Everything else resolves, and Gradle installs SDK platform 36 itself._
+  - [ ] **T2.1.2 Device check** 👤: install the APK on the Tab S6 Lite; open a book from Files ("Open with"), reopen it from the Library after a restart, check that OCR runs on a scan.
   - Add `apps/android` and implement the Android `Platform` adapter.
   - Opening books:
     - intent filter for `application/pdf`

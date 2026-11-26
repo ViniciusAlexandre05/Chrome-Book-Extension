@@ -30,6 +30,9 @@ pnpm typecheck        # tsc --noEmit across the workspace
 pnpm e2e              # Playwright (web-harness + unpacked extension)
 pnpm bench            # build web-harness, run bench/scenarios vs bench/budgets.json (non-zero exit on miss)
 pnpm fixtures         # regenerate synthetic PDFs + expected JSON
+pnpm dev:android      # Android web bundle in a browser dev server (port 5174)
+pnpm build:android    # web build → cap sync → debug APK (needs JDK 21: set READER_JDK if JAVA_HOME is older)
+                      #   APK: apps/android/android/app/build/outputs/apk/debug/app-debug.apk
 ```
 These scripts are created in T1.0.1. Keep them working, and if you add or rename one, update this list.
 

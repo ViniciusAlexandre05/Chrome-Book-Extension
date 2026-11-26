@@ -41,6 +41,8 @@ export default tseslint.config(
       'bench/results/**',
       'test-results/**',
       'playwright-report/**',
+      // The native Android project (Gradle, and the web build Capacitor copies into it).
+      'apps/android/android/**',
     ],
   },
   js.configs.recommended,

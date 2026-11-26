@@ -5,3 +5,4 @@ pnpm-lock.yaml
 fixtures/synthetic
 bench/results
 *.md
+apps/android/android

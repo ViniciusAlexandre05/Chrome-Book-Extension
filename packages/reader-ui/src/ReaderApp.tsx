@@ -316,6 +316,14 @@ function ReaderShell({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialUrl]);
 
+  // Files the host hands over while the app runs (Android "Open with" / share).
+  useEffect(() => {
+    if (!platform.onIncomingFile) return;
+    return platform.onIncomingFile((file) => void open(async () => file));
+    // open() changes identity every render; the subscription must not.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [platform]);
+
   if (state.kind === 'open') {
     return (
       <>

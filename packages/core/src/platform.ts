@@ -116,6 +116,12 @@ export interface Platform {
 
   /** Keep the screen on until released. The host re-acquires it when the page becomes visible. */
   keepAwake(): Promise<WakeLockHandle>;
+
+  /**
+   * Files the host hands to the app from outside (Android "Open with" or share, v2): the listener
+   * gets each one, already open. Hosts without such a path leave this out.
+   */
+  onIncomingFile?(listener: (file: OpenedFile) => void): () => void;
 }
 
 export type PlatformErrorCode = 'range' | 'closed' | 'io' | 'permission-denied' | 'unsupported';
