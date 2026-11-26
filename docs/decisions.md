@@ -369,3 +369,10 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
   - Cause: React detaches a view before its effects clean up. The final position flush then read `scrollTop` 0, and a 0-width fit-width relayout had shrunk the zoom.
   - Fix: `PageScroller` remembers its position while attached and returns it once detached, and it ignores 0 × 0 resizes.
   - `BookView` is now keyed by book, so a new book never inherits the old one's view state.
+
+## T2.2.2 Touch toolbar (2026-11-26)
+- **CSS only, under `(pointer: coarse)`**: the same React tree serves PC and tablet. Controls are at least 40 px, and Return and the marker chips at least 44 px.
+- **The zoom −/+ buttons are hidden on touch**: pinch zooms, and the zoom menu stays.
+- **The equation count is hidden on narrow touch screens (< 900 px):** it is the least useful item in the bar while reading.
+- **The marker bar sits at the bottom on touch** (`order` in the flex column), within thumb reach (§13.3). A floating bar over the pages wasn't needed: the bottom row costs ~50 px and never covers text.
+- **The title is a single line with an ellipsis on every device**, so it never wraps the toolbar.

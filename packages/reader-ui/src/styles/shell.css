@@ -38,17 +38,23 @@
 
 .book-view__bar {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-4);
   padding: var(--space-3) var(--space-5);
   border-bottom: var(--border-width) solid var(--color-border);
   background: var(--color-surface);
 }
 
+/* One line: a long title shortens with "…" instead of wrapping the toolbar (T2.2.2). */
 .book-view__bar h1 {
+  flex: 1 1 auto;
+  min-width: 0;
   margin: 0;
+  overflow: hidden;
   font-size: var(--font-size-lg);
   font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .book-view__bar span {
@@ -1258,4 +1264,51 @@
   height: 96px;
   margin: 0;
   font-size: var(--font-size-md);
+}
+
+/* Touch screens (T2.2.2, §13.3): finger-sized controls, pinch instead of zoom buttons, and the
+   marker bar with ↩ Return at the bottom, within thumb reach. */
+@media (pointer: coarse) {
+  .book-view__bar {
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .book-view__bar button,
+  .book-view__bar select,
+  .book-view__bar input {
+    min-height: 40px;
+  }
+
+  .zoom-controls button[aria-label='Zoom out'],
+  .zoom-controls button[aria-label='Zoom in'] {
+    display: none;
+  }
+
+  .book-view .marker-bar {
+    order: 3;
+    padding: var(--space-2) var(--space-3);
+    border-top: var(--border-width) solid var(--color-border);
+    border-bottom: none;
+  }
+
+  .book-view__body {
+    order: 2;
+  }
+
+  .marker-bar button {
+    min-height: 44px;
+  }
+
+  .marker-bar__return {
+    min-width: 96px;
+    font-size: var(--font-size-md);
+  }
+}
+
+@media (pointer: coarse) and (max-width: 900px) {
+  /* Narrow (portrait tablet): the equation count is the first thing to go. */
+  .book-view__index {
+    display: none;
+  }
 }

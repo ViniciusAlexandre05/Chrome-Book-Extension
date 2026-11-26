@@ -86,3 +86,30 @@ test('tablet: swiping the sheet down closes it', async ({ page }) => {
   await page.mouse.up();
   await expect(sheet).toHaveCount(0);
 });
+
+test('tablet toolbar: one row, no zoom buttons, marker bar with ↩ Return at the bottom', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await servePdf(page, 'long-book');
+  await page.goto(`/?file=${encodeURIComponent(`${PDF_ORIGIN}/long-book.pdf`)}`);
+  await expect.poll(() => pagePainted(page, 0)).toBe(true);
+  const title = page.locator('.book-view__bar h1');
+  const titleBox = await title.boundingBox();
+  expect(titleBox?.height ?? 99).toBeLessThan(40); // one line, not wrapped
+  await expect(page.getByRole('button', { name: 'Zoom in' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Zoom out' })).toBeHidden();
+  await expect(page.getByLabel('Zoom level')).toBeVisible();
+
+  const bar = await page.getByRole('navigation', { name: 'Markers' }).boundingBox();
+  const pages = await page.locator('.book-view__body').boundingBox();
+  if (!bar || !pages) throw new Error('layout missing');
+  expect(bar.y).toBeGreaterThanOrEqual(pages.y + pages.height - 1); // below the pages
+  expect(bar.y + bar.height).toBeGreaterThan(1261 - 2); // at the bottom edge
+  const ret = await page.getByRole('button', { name: /Return/ }).boundingBox();
+  expect(ret?.height ?? 0).toBeGreaterThanOrEqual(44);
+  for (const name of ['Library', 'Contents', 'Appearance']) {
+    const b = await page.getByRole('button', { name, exact: true }).boundingBox();
+    expect(b?.height ?? 0).toBeGreaterThanOrEqual(40);
+  }
+});
