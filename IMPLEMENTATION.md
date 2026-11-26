@@ -323,7 +323,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
 
 ## Phase 1.5 — Page ink
 
-- [ ] **T1.5.1 Ink codec** 🧪
+- [x] **T1.5.1 Ink codec** 🧪
   - Spec: §5.1.
   - Coordinates quantized to 1/10 pt in page space, delta-encoded into `Int16Array` (with an escape code for large deltas), pressure as `Uint8`.
   - Ramer–Douglas–Peucker simplification at 0.3 pt.
@@ -331,6 +331,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
     - property tests (fast-check): decode(encode(x)) stays within the quantization error
     - simplified strokes stay within the tolerance
     - average ≤ 6 bytes per point
+  - _Done 2026-11-26 · HASH · 27 tests, 8 of them fast-check properties: round trip within 0.05 pt and 1/510 pressure, RDP within tolerance, ≤ 6 bytes/point on handwriting (5.27 on a synthetic page, with 82% of points thinned away), corrupt or truncated data always throws `InkCodecError`. The stroke header is 4 bytes, so 2-point dashes cost 7 bytes/point._
 
 - [ ] **T1.5.2 Stroke model & editing** 🧪
   - Stroke = {palette slot, tool, width, bbox, points}.

@@ -283,3 +283,23 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **Restore** (`core/panes/workspace.ts` `restorePanes`) repairs whatever was saved: unknown layout → one pane, missing/broken pane places → the first good one or the book's last position, pages clamped to the book, focus and dividers clamped.
 - **Saving waits for the restore to be applied**: otherwise an early save (React StrictMode's remount did it in dev) writes the default single pane over the saved workspace.
 - **Zoom on restore follows the book's opening-zoom setting**: with "fit width" (the default) panes reopen in fit width (identical in the same window size); with "remembered", each pane's saved zoom comes back.
+
+## T1.5.1 Ink codec (2026-11-26)
+- **Decoded stroke shape** (`core/ink/stroke.ts`): `{tool, slot, width, points}` with points as one flat `Float32Array` of `[x, y, pressure]` in page points. A page can hold thousands of strokes; typed arrays keep them compact and cheap for the GC. T1.5.2 adds the bounding box and index around it.
+- **Byte layout, version 1**, little-endian:
+  - Page: `u8 version · varint strokeCount`.
+  - Stroke header: `u8 (tool << 4 | slot) · u16 width in 1/100 pt · varint pointCount`.
+  - Coordinates: `i16 dx, i16 dy` in 1/10 pt for each point. When a delta doesn't fit, `i16 -32768` is followed by `i32 x, i32 y` absolute.
+  - Pressure: one run of `u8` values (0–255) after the coordinates.
+- **DataView, not a raw `Int16Array`**: the record is a `Uint8Array` (as `PageInk.strokes` already declares), so 16-bit values can sit at odd offsets and the byte order must be fixed. The values are still Int16 deltas.
+- **Slots share a byte with the tool**: 0–15 fit, and the palette has 4. That keeps the stroke header at 4 bytes.
+- **Cost:**
+  - 5 bytes per point plus 4 per stroke. A synthetic page of handwriting comes to 5.27 bytes per point.
+  - Tests check ≤ 6 on simplified, letter-sized strokes.
+  - A page made only of 2-point dashes would cost 7 bytes per point. The overhead is all stroke headers, which a smaller header can't usefully shrink.
+- **Errors:**
+  - `InkCodecError` is thrown on values the format can't store faithfully: non-finite numbers, coordinates beyond ±100,000 pt (the limit of Float32 precision), slots out of range, unknown tools.
+  - It is also thrown on truncated data, trailing bytes, or a newer version. Corrupt input is never decoded into garbage.
+  - Counts are checked against the remaining bytes before allocating.
+  - Width and pressure are clamped, not refused.
+- **RDP** (`simplifyStroke`, tolerance 0.3 pt) uses an explicit stack, so a 200k-point stroke can't overflow the call stack. Kept points keep their pressure, and pressure isn't itself a simplification dimension. On the synthetic handwriting it keeps 18% of the points.
