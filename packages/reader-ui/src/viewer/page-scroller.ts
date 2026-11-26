@@ -134,6 +134,12 @@ export class PageScroller {
   private lastHeight = 0;
   // Scroll speed tracking for two-stage rendering.
   private lastScrollTop = 0;
+  /**
+   * The position last seen while attached. A view torn down by React is detached before its
+   * effects clean up: it then reads scrollTop 0 and width 0 (fit-width relayouts to a tiny zoom),
+   * so the final save must use this instead (found when one book replaced another).
+   */
+  private known: ViewPosition | null = null;
   private lastScrollTime = 0;
   private speed = 0;
   private direction: -1 | 0 | 1 = 0;
@@ -190,7 +196,14 @@ export class PageScroller {
 
   /** The reader's place right now (zoom-independent page/offset, plus the current zoom). */
   position(): ViewPosition {
-    return positionAt(this.layout, this.container.scrollTop);
+    if (this.container.isConnected || !this.known) this.remember();
+    return this.known ?? positionAt(this.layout, this.container.scrollTop);
+  }
+
+  private remember(): void {
+    if (this.container.isConnected) {
+      this.known = positionAt(this.layout, this.container.scrollTop);
+    }
   }
 
   zoom(): number {
@@ -203,6 +216,7 @@ export class PageScroller {
 
   scrollToPosition(position: Pick<ViewPosition, 'page' | 'pageOffset'>): void {
     this.container.scrollTop = scrollTopFor(this.layout, position);
+    this.remember();
     this.update();
   }
 
@@ -343,6 +357,7 @@ export class PageScroller {
     this.layout = this.computeLayout();
     this.applyContentSize();
     this.container.scrollTop = scrollTopForZoom(prev, this.layout, prevTop, anchor.y);
+    this.remember();
     this.container.scrollLeft = scrollLeftForZoom(
       prevLeft,
       prevContentWidth,
@@ -364,6 +379,8 @@ export class PageScroller {
   private onResize(): void {
     const { clientWidth: w, clientHeight: h } = this.container;
     if ((w === this.lastWidth && h === this.lastHeight) || this.destroyed) return;
+    // Detached or hidden (0 × 0): nothing to lay out, and a fit-width zoom of 0 would lose the place.
+    if (w === 0 || h === 0) return;
     this.lastWidth = w;
     this.lastHeight = h;
     this.relayout({ x: 0, y: 0 });
@@ -380,6 +397,7 @@ export class PageScroller {
     this.speed = this.speed * 0.6 + (Math.abs(dy) / dt) * 0.4;
     if (dy !== 0) this.direction = dy > 0 ? 1 : -1;
     this.lastScrollTop = top;
+    this.remember();
     this.lastScrollTime = now;
     if (this.speed > FAST_PX_PER_MS) this.fast = true;
     // One update per frame, however many scroll events arrive.
@@ -647,10 +665,16 @@ export class PageScroller {
       a.style.top = `${(y0 / h) * 100}%`;
       a.style.width = `${((x1 - x0) / w) * 100}%`;
       a.style.height = `${((y1 - y0) / h) * 100}%`;
-      a.addEventListener('mouseenter', () =>
-        this.opts.onLinkHover?.(link.label, slot.page, a.getBoundingClientRect()),
-      );
-      a.addEventListener('mouseleave', () => this.opts.onLinkHover?.(link.label, slot.page, null));
+      // Hover previews for a mouse or a hovering pen (S Pen), never for a finger: a tap fires
+      // compatibility hover events, and the tap itself opens the equation (T2.2.1).
+      a.addEventListener('pointerenter', (e) => {
+        if (e.pointerType === 'touch') return;
+        this.opts.onLinkHover?.(link.label, slot.page, a.getBoundingClientRect());
+      });
+      a.addEventListener('pointerleave', (e) => {
+        if (e.pointerType === 'touch') return;
+        this.opts.onLinkHover?.(link.label, slot.page, null);
+      });
       a.addEventListener('click', (e) => {
         e.preventDefault();
         this.opts.onLink?.(link.label, slot.page);

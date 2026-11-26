@@ -48,6 +48,8 @@ import { Indexer } from '../indexer/indexer';
 import { useSettings, useSettingsStore } from '../app-context';
 import { EquationPopup } from './EquationPopup';
 import { EquationWindow } from './EquationWindow';
+import { EquationSheet } from './EquationSheet';
+import { usePlatform } from '../platform-context';
 import { ManualEquationOverlay } from './ManualEquationOverlay';
 import { NoteSaver } from './note-saver';
 import { useWorkspace } from './use-workspace';
@@ -209,12 +211,24 @@ export function BookView({
   const pendingRestore = useRef<PanesState | null>(null);
   const restoreDone = useRef(false);
   const [restoreTick, setRestoreTick] = useState(0);
-  /** Latest window opener, for scroller callbacks created once. */
+  // Tablet (§13.3, T2.2.1): opening an equation shows it in a bottom sheet; its Pin button makes
+  // the floating window that a click makes on PC.
+  const touchUi = usePlatform().getDeviceClass() === 'tablet';
+  const [sheet, setSheet] = useState<EquationEntry | null>(null);
+  const sheetRef = useRef(sheet);
+  sheetRef.current = sheet;
+  /** Latest equation opener, for scroller callbacks created once. */
   const pinRef = useRef<(entry: EquationEntry) => void>(() => {});
   pinRef.current = (entry) => {
     setPreview(null);
-    eqWindows.open(entry);
+    if (touchUi) setSheet(entry);
+    else eqWindows.open(entry);
   };
+  function pinFloating(entry: EquationEntry) {
+    setSheet(null);
+    setPreview(null);
+    eqWindows.open(entry);
+  }
   const overlaysRef = useRef({ palette: false, trim: false, adding: false });
   /** Crop fixes and manual equations (T1.3.3), laid over every index snapshot. */
   const [overrides, setOverrides] = useState<CropOverride[]>([]);
@@ -683,6 +697,18 @@ export function BookView({
       if (
         e.key === 'Escape' &&
         !e.defaultPrevented &&
+        sheetRef.current &&
+        !overlaysRef.current.palette &&
+        !overlaysRef.current.trim &&
+        !overlaysRef.current.adding
+      ) {
+        e.preventDefault();
+        setSheet(null);
+        return;
+      }
+      if (
+        e.key === 'Escape' &&
+        !e.defaultPrevented &&
         !overlaysRef.current.palette &&
         !overlaysRef.current.trim &&
         !overlaysRef.current.adding &&
@@ -1109,6 +1135,32 @@ export function BookView({
             );
           })}
         </div>
+      )}
+      {sheet && schedulerRef.current && (
+        <EquationSheet
+          key={`${sheet.label}@${sheet.page}`}
+          entry={sheet}
+          pageSize={session.pageSizes()[sheet.page] ?? [612, 792]}
+          scheduler={schedulerRef.current}
+          filter={pageColorsFilter(matrix)}
+          filterKey={matrixKey}
+          note={
+            notes && noteSaver.current
+              ? {
+                  initial:
+                    noteSaver.current.draft(sheet.label) ?? notes.get(sheet.label)?.text ?? '',
+                  onChange: (text) => noteSaver.current?.update(sheet.label, text),
+                  onFlush: () => void noteSaver.current?.flush(sheet.label),
+                }
+              : null
+          }
+          onGoTo={() => {
+            setSheet(null);
+            goToEquation(sheet);
+          }}
+          onPin={() => pinFloating(sheet)}
+          onClose={() => setSheet(null)}
+        />
       )}
       {adding && (
         <ManualEquationOverlay

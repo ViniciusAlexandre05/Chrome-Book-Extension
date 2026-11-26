@@ -2,7 +2,7 @@
 
 **Read this right after `CLAUDE.md`.** It holds what a new agent session needs to continue the work: where the project stands, what the user has decided, how they like to work, and what past sessions learned the hard way. Keep it current: update it at the end of every task, in the same commit as the completion note.
 
-_Last updated: 2026-11-26, after T2.1.2._
+_Last updated: 2026-11-26, after T2.2.1._
 
 ## Where we are
 - **Current focus: the Android app (v2).** On 2026-11-26 the user asked to focus on Android and make it "usable and efficient", before the v1 gate. See `docs/decisions.md` "v2 started before the v1 gate".
@@ -15,8 +15,7 @@ _Last updated: 2026-11-26, after T2.1.2._
   - Wake the screen with `adb shell input keyevent KEYCODE_WAKEUP`.
   - Test only with synthetic fixtures pushed to `/sdcard/Download/reader-test-*.pdf` (media-scan them). Never open the user's own books.
 - **Next for Android, in order:**
-  1. 2.2, tablet essentials:
-     - **tap on an equation reference** (hover-only today)
+  1. 2.2, tablet essentials (T2.2.1, equations by touch, done):
      - pinch zoom
      - touch-sized, non-wrapping toolbar in portrait
      - bottom-sheet equation windows

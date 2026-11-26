@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cropRequest } from './crop.ts';
+import { cropRequest, MAX_ZOOMED_CROP_DPR } from './crop.ts';
 
 const entry = {
   label: '4.43',
@@ -21,6 +21,15 @@ describe('cropRequest', () => {
   it('caps DPR at 2 and never goes below 1', () => {
     expect(cropRequest(entry, 612, 792, 3).scale).toBe(3);
     expect(cropRequest(entry, 612, 792, 0.5).scale).toBe(1.5);
+  });
+
+  it('an enlarged crop may render past 2× (it is small; pages stay at 2×)', () => {
+    // Tablet sheet: 1.5 DPR × 2.5 zoom.
+    expect(cropRequest(entry, 612, 792, 3.75, MAX_ZOOMED_CROP_DPR).scale).toBeCloseTo(5.625);
+    expect(cropRequest(entry, 612, 792, 9, MAX_ZOOMED_CROP_DPR).scale).toBe(
+      1.5 * MAX_ZOOMED_CROP_DPR,
+    );
+    expect(cropRequest(entry, 612, 792, 9).scale).toBe(3); // default cap unchanged
   });
 
   it('clamps the clip to the page', () => {

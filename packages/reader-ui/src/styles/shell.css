@@ -575,6 +575,15 @@
   box-shadow: none;
 }
 
+/* Fingers (T2.2.1): a reference is small text; give the tap a target ~44 px tall. */
+@media (pointer: coarse) {
+  .eq-link::before {
+    content: '';
+    position: absolute;
+    inset: -10px -6px;
+  }
+}
+
 /* Sidebar tabs. */
 .book-sidebar__tabs {
   display: flex;
@@ -1162,4 +1171,91 @@
 
 .markers-list__swatch[aria-checked='true'] {
   border-color: var(--color-text);
+}
+
+/* Tablet equation sheet (T2.2.1, §13.3): one equation at the bottom, above the pages. */
+.eq-sheet {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  z-index: var(--z-window);
+  display: flex;
+  flex-direction: column;
+  max-height: 55vh;
+  translate: -50% 0;
+  border: var(--border-width) solid var(--color-border);
+  border-bottom: none;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--color-page-bg);
+  box-shadow: var(--shadow-window);
+  transition: transform var(--duration-fast) var(--easing);
+  animation: eq-sheet-in var(--duration-fast) var(--easing);
+}
+
+.eq-sheet[data-expanded] {
+  max-height: 92vh;
+}
+
+/* Follow the finger exactly while dragging; snap back with the transition after. */
+.eq-sheet[data-dragging] {
+  transition: none;
+}
+
+@keyframes eq-sheet-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+.eq-sheet__bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-3) var(--space-2);
+  touch-action: none;
+  user-select: none;
+}
+
+.eq-sheet__bar button {
+  min-width: 44px;
+  min-height: 40px;
+}
+
+.eq-sheet__handle {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 40px;
+  height: 4px;
+  translate: -50% 0;
+  border-radius: 2px;
+  background: var(--color-border);
+}
+
+.eq-sheet__title {
+  flex: 1;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.eq-sheet__body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  overflow: auto;
+  padding: 0 var(--space-4) var(--space-4);
+  overscroll-behavior: contain;
+}
+
+.eq-sheet__body .eq-note {
+  align-self: stretch;
+  height: 96px;
+  margin: 0;
+  font-size: var(--font-size-md);
 }

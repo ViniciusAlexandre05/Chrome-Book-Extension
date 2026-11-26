@@ -355,3 +355,17 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
   - Equation indexing of the 1000-page book finished in the background (2000 labels).
   - Six fast flings: frame time median 16.7 ms, p95 50 ms, 29 of 179 frames over 33 ms. No main-thread long tasks; JS heap 13 MB. The jank is in raster/upload, to work on in 2.2.
   - Equation references don't react to a tap: the PC preview is hover-only. Tablet tap behavior is part of 2.2.
+
+## T2.2.1 Equations by touch (2026-11-26)
+- **On a tablet, every "open this equation" path opens a bottom sheet** (§13.3): reference tap, Notes list, palette "open window". One sheet at a time; its **Pin** makes the floating window a click makes on PC.
+  - Gestures: swipe the bar down to close, up to expand (92% of the height); Esc closes.
+  - Only `transform` moves during the drag, and it snaps back with the 80 ms transition (0 with reduce-motion).
+- **The equation is enlarged to the sheet's width**, up to 2.5×, because page-size math is small at arm's length.
+  - `CropCanvas` takes a `zoom` and renders more device pixels instead of stretching.
+  - `cropRequest` takes an optional DPR cap: enlarged crops may use 4× (`MAX_ZOOMED_CROP_DPR`) while pages stay at 2×. Crops are small: a 400 × 60 pt equation at 6 px/pt is ~3.5 MB.
+- **Hover previews listen to pointer events and ignore `pointerType: touch`.** A tap fires compatibility hover events, which opened the preview next to the sheet. A hovering S Pen (`pen`) still previews.
+- **Finger targets:** under `(pointer: coarse)` a reference link gets an invisible ~44 px tall hit area.
+- **Bug found on the device (also in v1):** opening a book over an open one (drop, "Open with"), or jumping and then pressing Library at once, saved the old book at page 1 (once at page 855).
+  - Cause: React detaches a view before its effects clean up. The final position flush then read `scrollTop` 0, and a 0-width fit-width relayout had shrunk the zoom.
+  - Fix: `PageScroller` remembers its position while attached and returns it once detached, and it ignores 0 × 0 resizes.
+  - `BookView` is now keyed by book, so a new book never inherits the old one's view state.

@@ -8,6 +8,11 @@ import { MAX_DPR, type RenderClip } from '../render/render-plan.ts';
 
 /** CSS px per point in equation windows (≈ 112% zoom: comfortably readable). */
 export const CROP_CSS_SCALE = 1.5;
+/**
+ * Device-pixel cap for an enlarged crop (the tablet's equation sheet). Crops are small, so they
+ * may render sharper than pages (MAX_DPR); this still bounds a wide equation's bitmap.
+ */
+export const MAX_ZOOMED_CROP_DPR = 4;
 /** Room around the equation's box, points. */
 const PAD = 4;
 
@@ -27,8 +32,9 @@ export function cropRequest(
   pageWidth: number,
   pageHeight: number,
   dpr: number,
+  maxDpr: number = MAX_DPR,
 ): CropRequest {
-  const scale = CROP_CSS_SCALE * Math.min(MAX_DPR, Math.max(1, dpr || 1));
+  const scale = CROP_CSS_SCALE * Math.min(maxDpr, Math.max(1, dpr || 1));
   const [x0, y0, x1, y1] = entry.bbox;
   const left = Math.max(0, Math.floor((x0 - PAD) * scale));
   const top = Math.max(0, Math.floor((y0 - PAD) * scale));

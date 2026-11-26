@@ -329,6 +329,9 @@ function ReaderShell({
       <>
         {dropOverlay}
         <BookView
+          // One view per book: opening a book over another (drop, Android "Open with") must
+          // tear the first one down (saving its place) instead of reusing its state.
+          key={state.session.book.id}
           onClose={() => void closeBook()}
           session={state.session}
           originalColors={originalColors}

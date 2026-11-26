@@ -1,11 +1,18 @@
 import { useEffect, useId, useRef } from 'react';
-import { CROP_CSS_SCALE, PRIORITY, cropRequest, type EquationEntry } from '@reader/core';
+import {
+  CROP_CSS_SCALE,
+  MAX_ZOOMED_CROP_DPR,
+  PRIORITY,
+  cropRequest,
+  type EquationEntry,
+} from '@reader/core';
 import type { RenderScheduler } from '../render/render-scheduler';
 
 /**
  * An equation's crop (T1.3.1): taken from the shared render cache, or requested from it at
  * visible priority, and drawn through the reading theme's filter. Shown at its natural size
- * (1.5 CSS px/pt), scaled down to `maxWidth` if needed.
+ * (1.5 CSS px/pt) times `zoom`, scaled down to `maxWidth` if needed. A zoom renders more pixels
+ * (sharp), never stretches the bitmap.
  */
 export function CropCanvas({
   entry,
@@ -14,6 +21,7 @@ export function CropCanvas({
   filter,
   filterKey,
   maxWidth,
+  zoom = 1,
   onVisible,
 }: {
   entry: EquationEntry;
@@ -26,12 +34,23 @@ export function CropCanvas({
    */
   filterKey: string;
   maxWidth: number;
+  /** Shown this many times its natural size (the tablet sheet enlarges equations). */
+  zoom?: number;
   onVisible?: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const owner = useId();
-  const crop = cropRequest(entry, pageSize[0], pageSize[1], window.devicePixelRatio);
-  const cssScale = crop.scale / CROP_CSS_SCALE;
+  const crop =
+    zoom > 1
+      ? cropRequest(
+          entry,
+          pageSize[0],
+          pageSize[1],
+          window.devicePixelRatio * zoom,
+          MAX_ZOOMED_CROP_DPR,
+        )
+      : cropRequest(entry, pageSize[0], pageSize[1], window.devicePixelRatio);
+  const cssScale = crop.scale / (CROP_CSS_SCALE * zoom);
   const visible = useRef(onVisible);
   visible.current = onVisible;
 
