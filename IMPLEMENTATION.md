@@ -412,7 +412,7 @@ v2 tasks are coarser on purpose. Refine each phase into `T2.x.y` tasks (same for
   - [x] **T2.1.2 Books read in place + device check** 🧪
     - No copies: a persistable read permission on the picked file, range reads through a WebView request handler (`DocRangeHandler`), system-bar insets.
     - Acceptance: on the Tab S6 Lite, open via the picker, reopen from the Library after a restart, "Open with"; the app's storage doesn't grow with the book.
-    - _Done 2026-11-26 · HASH · 10 unit tests. On the device (SM-P625, Android 15) the open, reopen and "Open with" paths work; app storage stays ~1.9 MB. Found and fixed: the WebView applies Range itself (double skip), and the status bar overlapped the toolbar. Fling p95 is 50 ms, so 2.2 must improve raster. Taps on references do nothing (hover-only preview), also for 2.2. OCR on a real scan is still to check with the user's book._
+    - _Done 2026-11-26 · f433c95 · 10 unit tests. On the device (SM-P625, Android 15) the open, reopen and "Open with" paths work; app storage stays ~1.9 MB. Found and fixed: the WebView applies Range itself (double skip), and the status bar overlapped the toolbar. Fling p95 is 50 ms, so 2.2 must improve raster. Taps on references do nothing (hover-only preview), also for 2.2. OCR on a real scan is still to check with the user's book._
   - Add `apps/android` and implement the Android `Platform` adapter.
   - Opening books:
     - intent filter for `application/pdf`
