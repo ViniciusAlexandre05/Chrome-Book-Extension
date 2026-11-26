@@ -424,7 +424,7 @@ v2 tasks are coarser on purpose. Refine each phase into `T2.x.y` tasks (same for
     - Tap a reference → bottom sheet: the equation enlarged to the sheet's width (sharp), its note, Go to / Pin / expand / close; swipe down closes, swipe up expands, Esc closes.
     - Hover previews only for a mouse or a hovering pen. Finger targets ~44 px tall.
     - Acceptance: e2e on an emulated tablet (tap, no stray preview, swipe, Pin → floating window); checked on the Tab S6 Lite.
-    - _Done 2026-11-26 · HASH · Found and fixed a v1 bug on the device: opening a book over another (drop, "Open with"), or a jump followed by Library, saved page 1. A torn-down view reads scroll 0 and width 0, so PageScroller now keeps its last attached position and skips 0×0 relayouts (2 e2e tests). BookView is keyed per book. Crops may render past 2× DPR when enlarged (MAX_ZOOMED_CROP_DPR = 4)._
+    - _Done 2026-11-26 · cb91d49 · Found and fixed a v1 bug on the device: opening a book over another (drop, "Open with"), or a jump followed by Library, saved page 1. A torn-down view reads scroll 0 and width 0, so PageScroller now keeps its last attached position and skips 0×0 relayouts (2 e2e tests). BookView is keyed per book. Crops may render past 2× DPR when enlarged (MAX_ZOOMED_CROP_DPR = 4)._
   - [ ] **T2.2.2 Touch toolbar**: one row in portrait (title ellipsis, overflow menu), large ↩ Return and marker chips within thumb reach.
   - [ ] **T2.2.3 Pinch zoom + fling smoothness on the device** ⚡: verify the pinch; p95 frame ≤ 22 ms on flings (now 50 ms).
   - [ ] **T2.2.4 Keep screen on while reading, rotation lock, extra dim.**
