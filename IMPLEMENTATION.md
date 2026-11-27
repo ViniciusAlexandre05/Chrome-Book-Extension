@@ -432,9 +432,9 @@ v2 tasks are coarser on purpose. Refine each phase into `T2.x.y` tasks (same for
   - [x] **T2.2.6 Marker management** (user request 2026-11-27, done before T2.2.5 at the user's request): from the chip itself (long-press, right-click, Shift+F10): rename, marker color, a separate dot color, delete with Undo.
     - Acceptance: e2e for menu recolor/dot/rename/delete/Undo, all surviving an immediate reload; dot color in the sidebar list too.
     - _Done 2026-11-27 · 76d2db3 · `Marker.dotSlot` is optional (older records: the dot follows the marker color), so no schema version. Found a data-loss bug: a delete queued behind other marker writes (rename, Undo) was lost on an immediate reload; marker writes now go through a synchronous journal (`marker-journal.ts`) replayed on load._
-  - [ ] **T2.2.5 Page text quality** (user request 2026-11-27): page image brightness/contrast/gamma (§10.1, never wired), optional sharpening for scans, bundled standard fonts (`useSystemFonts: false`).
+  - [x] **T2.2.5 Page text quality** (user request 2026-11-27): page image brightness/contrast/gamma (§10.1, never wired), optional sharpening for scans, bundled standard fonts (`useSystemFonts: false`).
     - Acceptance: one GPU filter chain (no CPU pixel work); cached crops key on the whole chain; per-book sliders in Appearance; bench green.
-    - _In progress: core `pageFilterSpec` + tests and the `page.sharpen` setting on branch t2.2.5-page-text-quality._
+    - _Done 2026-11-27 · COMMIT · One SVG chain (feConvolveMatrix → feColorMatrix → feComponentTransfer → theme feColorMatrix) built from core `pageFilterSpec`; its key replaces the matrix key for cached crops. Per-book sliders: Darken text (gamma 1–2.5), Contrast, Brightness, Sharpen (scans). Library thumbnails keep the theme only. `useSystemFonts: false`. Bench unchanged._
   - [ ] **T2.2.7 Printed page numbers in equation lists** (user request 2026-11-27): equation search/list, windows and references show the book's page labels (as Contents does), not the PDF index.
   - [ ] **T2.2.8 Numbered chapters in Contents** (user request 2026-11-27): "1 - Introduction", "2 - Statistical Learning".
   - Bottom-sheet equation windows, floating marker bar with a large ↩ Return, pinch zoom.

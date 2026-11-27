@@ -4,6 +4,8 @@ import {
   cropForPage,
   stepZoom,
   themePageRecolor,
+  pageFilterSpec,
+  type PageImageAdjust,
   PRIORITY,
   cropRequest,
   entryPosition,
@@ -102,6 +104,7 @@ export function BookView({
   zoomSetting,
   trim,
   manualCrop,
+  pageImage,
   onClose,
 }: {
   session: BookSession;
@@ -111,6 +114,8 @@ export function BookView({
   zoomSetting: PageSettings['zoom'];
   trim: PageSettings['trimMargins'];
   manualCrop: PageSettings['manualCrop'];
+  /** Page-image adjustments (brightness, contrast, gamma, sharpen) for this book. */
+  pageImage: PageImageAdjust;
   /** Back to the Library. */
   onClose: () => void;
 }) {
@@ -273,8 +278,12 @@ export function BookView({
   // The filter at creation time; later theme changes go through setFilter (no re-creation).
   // The filter is one shared SVG element whose url never changes; what changes is its matrix.
   // So redraws are keyed on the matrix, not on the filter string.
-  const matrix = themePageRecolor(theme, originalColors);
-  const matrixKey = matrix ? matrix.join(',') : 'none';
+  // Theme recolor plus this book's page-image adjustments, as one GPU filter chain (T2.2.5).
+  const matrix = useMemo(
+    () => pageFilterSpec(themePageRecolor(theme, originalColors), pageImage),
+    [theme, originalColors, pageImage],
+  );
+  const matrixKey = matrix ? matrix.key : 'none';
   const initialFilter = useRef<string | null>(null);
   initialFilter.current ??= pageColorsFilter(matrix);
 

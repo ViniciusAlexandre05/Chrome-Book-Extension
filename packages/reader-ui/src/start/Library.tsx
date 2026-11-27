@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { themePageRecolor, type Book } from '@reader/core';
+import { DEFAULT_PAGE_IMAGE, pageFilterSpec, themePageRecolor, type Book } from '@reader/core';
 import { useRepos, useSettings, useTheme } from '../app-context';
 import { pageColorsFilter } from '../theme/page-colors-filter';
 
@@ -47,7 +47,10 @@ export function Library({ onOpen }: { onOpen: (book: Book) => void }) {
 
   if (books === null || books.length === 0) return null;
   // Thumbnails are stored in the page's own colors; show them in the reading theme, like pages.
-  const filter = pageColorsFilter(themePageRecolor(theme, settings.theme.originalColors));
+  // Thumbnails: the theme only (page-image adjustments are per book).
+  const filter = pageColorsFilter(
+    pageFilterSpec(themePageRecolor(theme, settings.theme.originalColors), DEFAULT_PAGE_IMAGE),
+  );
   return (
     <section className="library" aria-labelledby="library-title">
       <h2 id="library-title">Recent books</h2>

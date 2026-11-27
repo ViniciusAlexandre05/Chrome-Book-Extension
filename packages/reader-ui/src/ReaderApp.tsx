@@ -7,6 +7,7 @@ import {
   warmFilterIntensity,
   type Book,
   type OpenedFile,
+  type PageImageAdjust,
   type PageSettings,
   type Platform,
   type UrlAccess,
@@ -99,6 +100,12 @@ export function ReaderApp({ platform, settings, initialUrl, repos }: ReaderAppPr
   }, [store]);
 
   const resolved = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  const { brightness, contrast, gamma, sharpen } = resolved.page;
+  // Stable identity: BookView rebuilds its filter chain only when a value changes.
+  const pageImage = useMemo<PageImageAdjust>(
+    () => ({ brightness, contrast, gamma, sharpen }),
+    [brightness, contrast, gamma, sharpen],
+  );
   const minutes = useMinuteClock();
   const systemDark = useSystemDark();
   const theme = useMemo(
@@ -131,6 +138,7 @@ export function ReaderApp({ platform, settings, initialUrl, repos }: ReaderAppPr
           zoomSetting={resolved.page.zoom}
           trimSetting={resolved.page.trimMargins}
           manualCrop={resolved.page.manualCrop}
+          pageImage={pageImage}
           cacheBytes={
             (resolved.memory.renderCacheMB || AUTO_RENDER_CACHE_MB[platform.getDeviceClass()]) *
             1024 *
@@ -159,6 +167,7 @@ function ReaderShell({
   zoomSetting,
   trimSetting,
   manualCrop,
+  pageImage,
 }: {
   initialUrl: string | null;
   originalColors: boolean;
@@ -166,6 +175,7 @@ function ReaderShell({
   zoomSetting: PageSettings['zoom'];
   trimSetting: PageSettings['trimMargins'];
   manualCrop: PageSettings['manualCrop'];
+  pageImage: PageImageAdjust;
 }) {
   const platform = usePlatform();
   const repos = useRepos();
@@ -339,6 +349,7 @@ function ReaderShell({
           zoomSetting={zoomSetting}
           trim={trimSetting}
           manualCrop={manualCrop}
+          pageImage={pageImage}
         />
       </>
     );

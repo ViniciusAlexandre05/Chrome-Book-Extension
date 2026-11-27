@@ -62,6 +62,9 @@ export async function openPdfDocument(
     disableStream: true,
     wasmUrl: assetDir('wasm'), // JBIG2/JPX decoders: scanned pages render blank without them
     standardFontDataUrl: assetDir('standard_fonts'),
+    // Draw non-embedded standard fonts (Times, Helvetica…) with the bundled ones, not the OS:
+    // Android has no Times, and PDF.js then falls back to a generic serif (T2.2.5).
+    useSystemFonts: false,
     cMapUrl: assetDir('cmaps'),
   });
   return task.promise;

@@ -420,3 +420,10 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 ## Folders: keep in place, copy or move (2026-11-27, user decision)
 - Adding a book to a folder asks: keep in place (link), copy to app storage, or move. Move copies into a visible device folder the Files app can reach, verifies the copy, then deletes the original. This is the only path that may delete a user's PDF, and only on that explicit choice. It supersedes PLAN.md §9.2 "files are copied into app storage". To do in 2.4.
 
+## T2.2.5 Page text quality (2026-11-27, user request: "improve the quality of the letters")
+- **Page image (§10.1) wired at last:** brightness, contrast and gamma existed as settings but drew nothing. They are now stages of the one GPU filter, applied **before** the theme recolor, so the sliders act on the page as printed (dark ink, light paper) whatever the theme.
+- **Sharpening is new** (not in PLAN.md, approved by the user): a 3×3 unsharp kernel (`feConvolveMatrix`, `preserveAlpha`, `edgeMode="duplicate"`), off by default. It runs once per bitmap draw, not per frame.
+- **Per book** (`store.update('book', …)`): a faint scan needs them, a crisp digital PDF doesn't. The gamma slider starts at 1, since lightening text never helps reading.
+- **Cache keys:** `PageFilterSpec.key` describes the whole chain; it replaces the matrix key, so crops and windows redraw when any slider moves.
+- **Fonts:** `useSystemFonts: false`. PDF.js otherwise asks the OS for non-embedded standard fonts, and Android has no Times, so such text fell back to a generic serif. The bundled standard fonts are already shipped. Scans with an invisible OCR layer are unaffected.
+

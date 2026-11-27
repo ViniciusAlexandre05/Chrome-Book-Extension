@@ -1,6 +1,31 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { THEME_PRESET_IDS, THEME_PRESETS, type ThemePresetId } from '@reader/core';
+import {
+  DEFAULT_PAGE_IMAGE,
+  THEME_PRESET_IDS,
+  THEME_PRESETS,
+  type PageImageAdjust,
+  type ThemePresetId,
+} from '@reader/core';
 import { useSettings, useSettingsStore } from '../app-context';
+
+const pct = (v: number) => `${Math.round(v * 100)}%`;
+
+/**
+ * Page-image sliders (§10.1, T2.2.5), per book: a faint scan needs them, a crisp digital PDF
+ * doesn't. Ranges match the settings validation.
+ */
+const PAGE_IMAGE_SLIDERS: {
+  key: keyof PageImageAdjust;
+  label: string;
+  min: number;
+  max: number;
+  text: (v: number) => string;
+}[] = [
+  { key: 'gamma', label: 'Darken text', min: 1, max: 2.5, text: (v) => `${v.toFixed(2)}×` },
+  { key: 'contrast', label: 'Contrast', min: 0.5, max: 2, text: pct },
+  { key: 'brightness', label: 'Brightness', min: 0.5, max: 1.5, text: pct },
+  { key: 'sharpen', label: 'Sharpen (scans)', min: 0, max: 1, text: pct },
+];
 
 /**
  * Appearance popover (§10.1): theme presets, this book's original colors, warm filter, extra dim,
@@ -128,6 +153,41 @@ export function AppearanceMenu({ onAdjustTrim }: { onAdjustTrim?: () => void }) 
               Adjust trim…
             </button>
           )}
+
+          <fieldset className="appearance__group">
+            <legend>Page image (this book)</legend>
+            {PAGE_IMAGE_SLIDERS.map((s) => {
+              const value = settings.page[s.key];
+              return (
+                <label key={s.key} className="appearance__range">
+                  <span>{s.label}</span>
+                  <input
+                    type="range"
+                    min={s.min * 100}
+                    max={s.max * 100}
+                    step={5}
+                    value={Math.round(value * 100)}
+                    aria-valuetext={s.text(value)}
+                    onChange={(e) =>
+                      store.update('book', {
+                        page: { [s.key]: Number(e.currentTarget.value) / 100 },
+                      })
+                    }
+                  />
+                </label>
+              );
+            })}
+            <button
+              type="button"
+              className="appearance__link"
+              disabled={PAGE_IMAGE_SLIDERS.every(
+                (s) => settings.page[s.key] === DEFAULT_PAGE_IMAGE[s.key],
+              )}
+              onClick={() => store.update('book', { page: { ...DEFAULT_PAGE_IMAGE } })}
+            >
+              Reset page image
+            </button>
+          </fieldset>
 
           <label className="appearance__range">
             <span>Warm filter</span>
