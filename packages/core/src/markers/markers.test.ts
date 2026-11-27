@@ -7,6 +7,7 @@ import {
   prerenderPages,
   reorderMarkers,
   sortMarkers,
+  markerDotSlot,
 } from './markers.ts';
 import { MARKER_SLOTS } from '../theme/presets.ts';
 
@@ -63,5 +64,16 @@ describe('markers', () => {
     expect(
       prerenderPages([{ page: 5 }, { page: 9 }, { page: 5 }], [{ page: 9 }, { page: 2 }]),
     ).toEqual([5, 9, 2]);
+  });
+});
+
+describe('markerDotSlot', () => {
+  it('uses the dot slot when set', () => {
+    expect(markerDotSlot({ colorSlot: 1, dotSlot: 4 })).toBe(4);
+  });
+  it('falls back to the marker color for older records and bad values', () => {
+    expect(markerDotSlot({ colorSlot: 2 })).toBe(2);
+    expect(markerDotSlot({ colorSlot: 2, dotSlot: 9 })).toBe(2);
+    expect(markerDotSlot({ colorSlot: 2, dotSlot: -1 })).toBe(2);
   });
 });

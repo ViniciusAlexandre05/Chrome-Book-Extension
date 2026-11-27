@@ -22,6 +22,12 @@ export function nextColorSlot(markers: readonly Pick<Marker, 'colorSlot'>[]): nu
   return counts.indexOf(Math.min(...counts));
 }
 
+/** The dot's slot: its own when set and valid, else the marker's color. */
+export function markerDotSlot(m: Pick<Marker, 'colorSlot' | 'dotSlot'>): number {
+  const d = m.dotSlot;
+  return d !== undefined && Number.isInteger(d) && d >= 0 && d < MARKER_SLOTS ? d : m.colorSlot;
+}
+
 /** `order` for a marker added at the end of the bar. */
 export function nextOrder(markers: readonly Pick<Marker, 'order'>[]): number {
   return markers.reduce((m, x) => Math.max(m, x.order + 1), 0);

@@ -73,6 +73,7 @@ import { EquationPalette } from './EquationPalette';
 import type { BookSession } from './open-book';
 import { PageNumberBox, type PageNumberBoxHandle } from './PageNumberBox';
 import { PositionJournal, browserJournalStore } from './position-journal';
+import { MarkerJournal, mergeMarkerJournal } from './marker-journal';
 import { PositionSaver } from './position-saver';
 import { ZoomControls, type ZoomControlsHandle } from './ZoomControls';
 
@@ -86,6 +87,9 @@ function initialZoom(setting: PageSettings['zoom'], remembered: number | undefin
   }
   return { kind: 'fit-width' };
 }
+
+/** How long a deleted marker offers Undo. */
+const UNDO_MS = 6000;
 
 /**
  * The open book: a header and the virtualized page list. The scroller is imperative and owned by
@@ -153,6 +157,18 @@ export function BookView({
   const [returnable, setReturnable] = useState(false);
   /** Markers of this book in bar order (§6, T1.4.3). */
   const [markers, setMarkers] = useState<Marker[]>([]);
+  const [deletedMarker, setDeletedMarker] = useState<Marker | null>(null);
+  const markerJournal = useMemo(
+    () => new MarkerJournal(browserJournalStore(), session.book.id),
+    [session.book.id],
+  );
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (undoTimer.current) clearTimeout(undoTimer.current);
+    },
+    [],
+  );
   const markersRef = useRef(markers);
   markersRef.current = markers;
   /** Markers created but not yet saved (their color and order are already taken). */
@@ -624,7 +640,22 @@ export function BookView({
     let cancelled = false;
     repos.markers.forBook(session.book.id).then(
       (rows) => {
-        if (!cancelled) setMarkers(rows);
+        const { markers: merged, replay } = mergeMarkerJournal(rows, markerJournal.entries());
+        if (!cancelled) setMarkers(sortMarkers(merged));
+        const byId = new Map(rows.map((r) => [r.id, r]));
+        for (const { marker, at } of replay) {
+          const base = byId.get(marker.id);
+          const write =
+            marker.deleted && base
+              ? repos.markers.deleteKnown(base)
+              : repos.markers.putKnown({ ...marker, deleted: false }, {});
+          write.then(
+            () => markerJournal.landed(marker.id, at),
+            (err: unknown) => {
+              if (import.meta.env.DEV) console.error(err);
+            },
+          );
+        }
       },
       (err: unknown) => {
         if (import.meta.env.DEV) console.error(err);
@@ -634,7 +665,7 @@ export function BookView({
       cancelled = true;
       setMarkers([]);
     };
-  }, [session, repos]);
+  }, [session, repos, markerJournal]);
 
   // Crop overrides of this book (T1.3.3).
   useEffect(() => {
@@ -856,13 +887,31 @@ export function BookView({
     pagesRef.current?.focus({ preventScroll: true });
   }
 
-  function changeMarker(m: Marker, changes: Partial<Pick<Marker, 'name' | 'colorSlot'>>) {
+  /**
+   * Writes a marker edit through the journal: recorded synchronously first, cleared once
+   * IndexedDB has it (see marker-journal.ts for the lost-delete case this covers).
+   */
+  function saveMarker(next: Marker, write: () => Promise<unknown>, failure: string) {
+    const at = markerJournal.record(next);
+    write().then(
+      () => markerJournal.landed(next.id, at),
+      (err: unknown) => {
+        if (import.meta.env.DEV) console.error(err);
+        setError(failure);
+      },
+    );
+  }
+
+  function changeMarker(
+    m: Marker,
+    changes: Partial<Pick<Marker, 'name' | 'colorSlot' | 'dotSlot'>>,
+  ) {
     setMarkers((ms) => ms.map((x) => (x.id === m.id ? { ...x, ...changes } : x)));
-    // One request, no read first: survives a reload right after the edit.
-    repos.markers.putKnown(m, changes).catch((err: unknown) => {
-      if (import.meta.env.DEV) console.error(err);
-      setError('The marker couldn’t be saved.');
-    });
+    saveMarker(
+      { ...m, ...changes },
+      () => repos.markers.putKnown(m, changes),
+      'The marker couldn’t be saved.',
+    );
   }
 
   function moveMarker(from: number, to: number) {
@@ -877,18 +926,39 @@ export function BookView({
       return m ? [m] : [];
     });
     setMarkers(inOrder.map((m, order) => ({ ...m, order })));
-    repos.markers.saveOrder(inOrder).catch((err: unknown) => {
-      if (import.meta.env.DEV) console.error(err);
-      setError('The marker order couldn’t be saved.');
-    });
+    const ats = inOrder.flatMap((m, order) =>
+      m.order !== order ? [{ id: m.id, at: markerJournal.record({ ...m, order }) }] : [],
+    );
+    repos.markers.saveOrder(inOrder).then(
+      () => {
+        for (const { id, at } of ats) markerJournal.landed(id, at);
+      },
+      (err: unknown) => {
+        if (import.meta.env.DEV) console.error(err);
+        setError('The marker order couldn’t be saved.');
+      },
+    );
   }
 
   function deleteMarker(m: Marker) {
     setMarkers((ms) => ms.filter((x) => x.id !== m.id));
-    repos.markers.deleteKnown(m).catch((err: unknown) => {
-      if (import.meta.env.DEV) console.error(err);
-      setError('The marker couldn’t be deleted.');
-    });
+    saveMarker(
+      { ...m, deleted: true },
+      () => repos.markers.deleteKnown(m),
+      'The marker couldn’t be deleted.',
+    );
+    // A deleted marker can come back for a few seconds (a mistap on a tablet is easy).
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    setDeletedMarker(m);
+    undoTimer.current = setTimeout(() => setDeletedMarker(null), UNDO_MS);
+  }
+
+  function restoreMarker(m: Marker) {
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    setDeletedMarker(null);
+    setMarkers((ms) => sortMarkers([...ms.filter((x) => x.id !== m.id), m]));
+    // The held record is the live one (deleted: false): rewriting it undoes the tombstone.
+    saveMarker(m, () => repos.markers.putKnown(m, {}), 'The marker couldn’t be restored.');
   }
 
   /** The index entry a window shows (its exact definition, else the label's best match). */
@@ -1047,6 +1117,13 @@ export function BookView({
         returnable={returnable}
         onJump={goToMarker}
         onAdd={addMarker}
+        onChange={changeMarker}
+        onDelete={deleteMarker}
+        undo={
+          deletedMarker
+            ? { name: deletedMarker.name, restore: () => restoreMarker(deletedMarker) }
+            : null
+        }
         onReturn={() => {
           navigate(returnToggle);
           pagesRef.current?.focus({ preventScroll: true });
@@ -1080,6 +1157,7 @@ export function BookView({
               onJumpMarker={goToMarker}
               onRenameMarker={(m, name) => changeMarker(m, { name })}
               onRecolorMarker={(m, colorSlot) => changeMarker(m, { colorSlot })}
+              onRedotMarker={(m, dotSlot) => changeMarker(m, { dotSlot })}
               onMoveMarker={moveMarker}
               onDeleteMarker={deleteMarker}
             />

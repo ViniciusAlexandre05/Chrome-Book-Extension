@@ -118,3 +118,83 @@ test('markers added in quick succession get different colors and keep their orde
   );
   expect(new Set(colors).size).toBe(3);
 });
+
+const chipVars = (page: Page, name: string) =>
+  bar(page)
+    .getByRole('button', { name, exact: true })
+    .evaluate((el) => {
+      const s = (el as unknown as { style: { getPropertyValue(p: string): string } }).style;
+      return {
+        color: s.getPropertyValue('--marker-color'),
+        dot: s.getPropertyValue('--marker-dot'),
+      };
+    });
+
+test('the chip menu (right-click) recolors the marker and its dot separately; saved', async ({
+  page,
+}) => {
+  await openLongBook(page);
+  await goToPage(page, 12);
+  await pages(page).focus();
+  await page.keyboard.press('Alt+m');
+  const chip = bar(page).getByRole('button', { name: 'p. 12', exact: true });
+  await chip.click({ button: 'right' });
+  const menu = page.getByRole('dialog', { name: 'Marker p. 12' });
+  await expect(menu).toBeVisible();
+  await menu.getByRole('radio', { name: 'Marker color: color 3' }).click();
+  await menu.getByRole('radio', { name: 'Dot color: color 5' }).click();
+  await expect(menu.getByRole('radio', { name: 'Dot color: color 5' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  expect(await chipVars(page, 'p. 12')).toEqual({
+    color: 'var(--color-marker-3)',
+    dot: 'var(--color-marker-5)',
+  });
+  // Esc closes and gives focus back to the chip.
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(chip).toBeFocused();
+
+  await page.reload();
+  await expect.poll(() => pagePainted(page, 11)).toBe(true);
+  expect(await chipVars(page, 'p. 12')).toEqual({
+    color: 'var(--color-marker-3)',
+    dot: 'var(--color-marker-5)',
+  });
+});
+
+test('the chip menu renames and deletes; Undo brings the marker back; deletes survive a reload', async ({
+  page,
+}) => {
+  await openLongBook(page);
+  for (const n of [5, 6]) {
+    await goToPage(page, n);
+    await pages(page).focus();
+    await page.keyboard.press('Alt+m');
+  }
+  // Keyboard: Shift+F10 on the focused chip opens the same menu.
+  await bar(page).getByRole('button', { name: 'p. 5', exact: true }).focus();
+  await page.keyboard.press('Shift+F10');
+  const menu = page.getByRole('dialog', { name: 'Marker p. 5' });
+  await expect(menu).toBeVisible();
+  await menu.getByLabel('Name').fill('Lemma');
+  await menu.getByLabel('Name').press('Enter');
+  await expect(bar(page).getByRole('button', { name: 'Lemma', exact: true })).toBeVisible();
+
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete marker' }).click();
+  await expect(bar(page).getByRole('button', { name: 'Lemma', exact: true })).toHaveCount(0);
+  await bar(page).getByRole('button', { name: 'Undo' }).click();
+  await expect(bar(page).getByRole('button', { name: 'Lemma', exact: true })).toBeVisible();
+
+  // Delete p. 6 for good, then reload: Lemma stays, p. 6 is gone.
+  await bar(page).getByRole('button', { name: 'p. 6', exact: true }).click({ button: 'right' });
+  await page
+    .getByRole('dialog', { name: 'Marker p. 6' })
+    .getByRole('button', { name: 'Delete marker' })
+    .click();
+  await page.reload();
+  await expect.poll(() => pagePainted(page, 5)).toBe(true);
+  await expect(bar(page).getByRole('button', { name: 'Lemma', exact: true })).toBeVisible();
+  await expect(bar(page).getByRole('button', { name: 'p. 6', exact: true })).toHaveCount(0);
+});

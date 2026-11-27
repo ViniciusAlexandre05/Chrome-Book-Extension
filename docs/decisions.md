@@ -410,3 +410,13 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
   - The detail overlay uses the DPR as its scale, so it lands on the same grid.
 - **Evidence:** mean |screen − bitmap| over a text crop, in headless Chrome at DPR 1.5: before 4.2–4.9 in every case; after 1.1–3.0, including the half-pixel scroll. Regression test: `e2e/web-harness/sharpness.spec.ts`. Bench unchanged.
 - **Limit:** a scan is only as sharp as its images. A 300 dpi scan shown wider than its native pixels still looks soft; this fix removes our extra blur, not the scan's.
+
+## T2.2.6 Marker management (2026-11-27, user request)
+- **Where:** the chip's own menu (long-press on touch, right-click, Shift+F10 / context-menu key), because the sidebar Markers tab is easy to miss on the tablet. The sidebar keeps its controls and gains dot swatches.
+- **Dot color is separate:** `Marker.dotSlot` is optional; absent means "follow the marker color" (older records, and markers never set apart). Optional field, no index: no Dexie version needed. Palette slots, never colors (§10.1).
+- **Delete has Undo** for 6 s in the marker bar (no toast component exists yet). Undo rewrites the held live record (`putKnown(m, {})`).
+- **Bug found and fixed:** a delete queued behind other marker writes (rename, Undo) was lost on an immediate reload; the "one request survives a reload" rule only holds when nothing is queued ahead. Marker writes now go through `MarkerJournal` (localStorage, synchronous, per book), cleared when each write lands and replayed on load when newer than IndexedDB.
+
+## Folders: keep in place, copy or move (2026-11-27, user decision)
+- Adding a book to a folder asks: keep in place (link), copy to app storage, or move. Move copies into a visible device folder the Files app can reach, verifies the copy, then deletes the original. This is the only path that may delete a user's PDF, and only on that explicit choice. It supersedes PLAN.md §9.2 "files are copied into app storage". To do in 2.4.
+

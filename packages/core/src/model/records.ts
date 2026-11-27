@@ -126,6 +126,8 @@ export interface Marker extends BaseRecord {
   name: string;
   /** Theme marker slot 0–5, never a color (§10.1). */
   colorSlot: number;
+  /** Slot of the chip's dot, when it differs from `colorSlot`. Absent in older records. */
+  dotSlot?: number;
   order: number;
   page: number;
   pageOffset: number;

@@ -36,6 +36,7 @@ export function BookSidebar({
   onJumpMarker,
   onRenameMarker,
   onRecolorMarker,
+  onRedotMarker,
   onMoveMarker,
   onDeleteMarker,
 }: {
@@ -55,6 +56,7 @@ export function BookSidebar({
   onJumpMarker: (marker: Marker) => void;
   onRenameMarker: (marker: Marker, name: string) => void;
   onRecolorMarker: (marker: Marker, slot: number) => void;
+  onRedotMarker: (marker: Marker, slot: number) => void;
   onMoveMarker: (from: number, to: number) => void;
   onDeleteMarker: (marker: Marker) => void;
 }) {
@@ -100,6 +102,7 @@ export function BookSidebar({
           onJump={onJumpMarker}
           onRename={onRenameMarker}
           onRecolor={onRecolorMarker}
+          onRedot={onRedotMarker}
           onMove={onMoveMarker}
           onDelete={onDeleteMarker}
         />

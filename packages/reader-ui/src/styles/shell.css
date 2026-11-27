@@ -1076,9 +1076,92 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--marker-color);
+  background: var(--marker-dot, var(--marker-color));
 }
 
+/* A long-press opens the marker menu: no text selection or system callout on the chip. */
+.marker-chip {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+/* Marker menu (rename, colors, delete), anchored to its chip. */
+.marker-menu {
+  position: fixed;
+  z-index: var(--z-palette);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: calc(260px * var(--ui-scale));
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-window);
+}
+
+.marker-menu__field,
+.marker-menu__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.marker-menu__field input {
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-ui-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-md);
+}
+
+.marker-menu__swatches {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.marker-menu__swatches .markers-list__swatch {
+  width: 24px;
+  height: 24px;
+}
+
+.marker-menu__delete {
+  height: var(--control-height);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Finger-sized color targets on touch. */
+@media (pointer: coarse) {
+  .marker-menu__swatches .markers-list__swatch {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+/* "“p. 12” deleted · Undo", for a few seconds after a delete. */
+.marker-bar__undo {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  padding-left: var(--space-2);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.marker-menu button:focus-visible,
+.marker-menu input:focus-visible,
 .marker-bar button:focus-visible,
 .markers-list__row button:focus-visible,
 .markers-list__name:focus-visible {
@@ -1135,6 +1218,20 @@
 
 .markers-list__swatch[aria-checked='true'] {
   border-color: var(--color-text);
+}
+
+.markers-list__colors--dot {
+  align-items: center;
+}
+
+.markers-list__colors-label {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.markers-list__swatch--dot {
+  width: 12px;
+  height: 12px;
 }
 
 /* Tablet equation sheet (T2.2.1, §13.3): one equation at the bottom, above the pages. */
