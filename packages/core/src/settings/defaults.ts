@@ -30,6 +30,7 @@ export const DEFAULT_SETTINGS: Settings = {
     brightness: 1,
     contrast: 1,
     gamma: 1,
+    sharpen: 0,
   },
   equations: {
     hoverDelayMs: 300,

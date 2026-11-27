@@ -44,6 +44,8 @@ export interface PageSettings {
   brightness: number;
   contrast: number;
   gamma: number;
+  /** Sharpening for soft scans, 0 (off) to 1. */
+  sharpen: number;
 }
 
 export interface EquationSettings {

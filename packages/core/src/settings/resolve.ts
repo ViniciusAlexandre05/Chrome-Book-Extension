@@ -41,6 +41,7 @@ const RULES: Record<string, Rule> = {
   'page.brightness': range(0.5, 1.5),
   'page.contrast': range(0.5, 2),
   'page.gamma': range(0.5, 2.5),
+  'page.sharpen': range(0, 1),
   'equations.hoverDelayMs': range(0, 2000, true),
   'equations.display': oneOf('popup', 'side-panel'),
   'equations.windowWidth': range(200, 1600, true),
