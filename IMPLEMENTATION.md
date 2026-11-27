@@ -431,7 +431,7 @@ v2 tasks are coarser on purpose. Refine each phase into `T2.x.y` tasks (same for
   - [ ] **T2.2.4 Keep screen on while reading, rotation lock, extra dim.**
   - [x] **T2.2.6 Marker management** (user request 2026-11-27, done before T2.2.5 at the user's request): from the chip itself (long-press, right-click, Shift+F10): rename, marker color, a separate dot color, delete with Undo.
     - Acceptance: e2e for menu recolor/dot/rename/delete/Undo, all surviving an immediate reload; dot color in the sidebar list too.
-    - _Done 2026-11-27 · COMMIT · `Marker.dotSlot` is optional (older records: the dot follows the marker color), so no schema version. Found a data-loss bug: a delete queued behind other marker writes (rename, Undo) was lost on an immediate reload; marker writes now go through a synchronous journal (`marker-journal.ts`) replayed on load._
+    - _Done 2026-11-27 · 76d2db3 · `Marker.dotSlot` is optional (older records: the dot follows the marker color), so no schema version. Found a data-loss bug: a delete queued behind other marker writes (rename, Undo) was lost on an immediate reload; marker writes now go through a synchronous journal (`marker-journal.ts`) replayed on load._
   - [ ] **T2.2.5 Page text quality** (user request 2026-11-27): page image brightness/contrast/gamma (§10.1, never wired), optional sharpening for scans, bundled standard fonts (`useSystemFonts: false`).
     - Acceptance: one GPU filter chain (no CPU pixel work); cached crops key on the whole chain; per-book sliders in Appearance; bench green.
     - _In progress: core `pageFilterSpec` + tests and the `page.sharpen` setting on branch t2.2.5-page-text-quality._
