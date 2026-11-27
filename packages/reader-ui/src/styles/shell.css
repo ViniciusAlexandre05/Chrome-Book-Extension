@@ -185,6 +185,12 @@
   cursor: pointer;
 }
 
+/* Chapter number before a title (T2.2.8): tabular, slightly muted. */
+.outline__number {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .outline__title {
   flex: 1;
   min-width: 0;

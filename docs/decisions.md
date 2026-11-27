@@ -433,3 +433,8 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **Internals unchanged:** pages stay 0-based PDF indices everywhere; `pageNumberText` only names them in the UI ("p. 74", "PDF p. 4" before printed page 1).
 - **Not changed:** the toolbar page box (typing a printed number would need label → index lookup and an unambiguous total). It can follow if wanted.
 
+## T2.2.8 Numbered chapters in Contents (2026-11-27, user request)
+- Many outlines carry bare chapter titles ("Introduction"); the book numbers them, so Contents shows "1 – Introduction" (an en dash, the typographic form of the user's "1 - Introduction").
+- **Rules (core `numberChapters`):** the top-level entries are chapters, unless they are "Part …" entries, whose children are the chapters (counted continuously). A list of front and back matter names (English and Portuguese: Preface, Contents, Index, Bibliography, Sumário, Prefácio…), plus appendices, stays unnumbered. A title that already starts with a number ("1 Introduction", "Chapter 2", "IV.") is left alone, and its number sets the count.
+- Display only: titles and destinations are untouched; the number is a muted span inside the same button, so screen readers hear "1 – Introduction".
+

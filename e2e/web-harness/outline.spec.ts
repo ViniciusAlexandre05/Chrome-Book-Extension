@@ -11,6 +11,8 @@ test('the outline sidebar jumps to chapters and sections', async ({ page }) => {
   await page.getByRole('button', { name: 'Contents' }).click();
   const toc = page.getByRole('tree', { name: 'Table of contents' });
   await expect(toc).toBeVisible();
+  // Titles that already carry their number ('Chapter 3') get no second one (T2.2.8).
+  await expect(toc.locator('.outline__number')).toHaveCount(0);
   // Chapter 3 starts on page 81 (index 80).
   await toc.getByRole('button', { name: 'Chapter 3', exact: true }).click();
   await expect.poll(() => pagePainted(page, 80)).toBe(true);

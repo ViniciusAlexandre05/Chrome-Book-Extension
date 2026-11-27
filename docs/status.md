@@ -14,7 +14,7 @@ _Last updated: 2026-11-27, after T2.2.6 (marker management) and T2.2.5 (page tex
   - Inspect the app's WebView: `adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>`, then Playwright `connectOverCDP`.
   - Wake the screen with `adb shell input keyevent KEYCODE_WAKEUP`.
   - Test only with synthetic fixtures pushed to `/sdcard/Download/reader-test-*.pdf` (media-scan them). Never open the user's own books.
-- **User-requested, in order (2026-11-27):** T2.2.6 marker management ✓, T2.2.5 page text quality ✓, T2.2.7 printed page numbers ✓, then **T2.2.8 numbered chapters in Contents**, then the roadmap below. Folder add flow: keep in place / copy / move (see decisions.md).
+- **User-requested, in order (2026-11-27):** T2.2.6 marker management ✓, T2.2.5 page text quality ✓, T2.2.7 printed page numbers ✓, T2.2.8 numbered chapters ✓; now the roadmap below. Folder add flow: keep in place / copy / move (see decisions.md).
 - **Next for Android, in order:**
   1. **T2.2.3 (in progress): pinch + fling smoothness.** Done before it: T2.2.1 (equation sheet), T2.2.2 (touch toolbar), and the toolbar and marker-bar review.
      - **Pinch works** (CDP two-finger test → 206%, sharp). But each move relayouts and re-renders, so pinch frames reach p95 50 ms and max 167 ms. **Next:** during the gesture, CSS-`transform: scale` the pages container; relayout and render once on release.
@@ -28,7 +28,7 @@ _Last updated: 2026-11-27, after T2.2.6 (marker management) and T2.2.5 (page tex
   3. Then 2.4 onward.
 - **v1 still open:** T1.5.3–T1.5.4 (shared with Android) and Phase 1.7. Phases 1.0–1.4, T1.5.1 and T1.5.2 are done.
 - **Needs the user (👤):** OCR on their real scanned book (on-device), store submissions.
-- **Last full check (2026-11-27):** 681 unit tests, 72 e2e, all bench scenarios, lint and typecheck green.
+- **Last full check (2026-11-27):** 687 unit tests, 72 e2e, all bench scenarios, lint and typecheck green. (One full e2e run took 1.1 h with 2 index-wait timeouts under machine load; reruns were green in 1.8 min.)
 
 ## How the user wants to work
 - **Keep implementing `IMPLEMENTATION.md` tasks in order until the user says stop.** "continue" means: go on to the next task.
