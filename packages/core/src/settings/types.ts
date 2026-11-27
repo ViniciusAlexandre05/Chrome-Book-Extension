@@ -46,6 +46,8 @@ export interface PageSettings {
   gamma: number;
   /** Sharpening for soft scans, 0 (off) to 1. */
   sharpen: number;
+  /** PDF page number (1-based) of printed page 1 for this book; 0 = automatic (T2.2.7). */
+  firstPrintedPage: number;
 }
 
 export interface EquationSettings {

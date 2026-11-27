@@ -1,6 +1,7 @@
 import type { EquationEntry } from '@reader/core';
 import type { RenderScheduler } from '../render/render-scheduler';
 import { CropCanvas, cropCssSize } from './CropCanvas';
+import { usePageNumber } from './page-number-context';
 
 /**
  * Hover preview of an equation (§13.2, T1.3.1): its crop below the link (above if there's no
@@ -29,6 +30,7 @@ export function EquationPopup({
   onPointerLeave: () => void;
   onPin: () => void;
 }) {
+  const pageNo = usePageNumber();
   const natural = cropCssSize(entry);
   const maxW = window.innerWidth - 32;
   const shownW = Math.min(natural.width, maxW);
@@ -57,7 +59,7 @@ export function EquationPopup({
         onVisible={() => performance.mark('eq-popup-visible')}
       />
       <div className="eq-popup__caption">
-        ({entry.label}) · p. {entry.page + 1}
+        ({entry.label}) · {pageNo(entry.page)}
       </div>
     </div>
   );

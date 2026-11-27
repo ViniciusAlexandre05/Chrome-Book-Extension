@@ -4,6 +4,7 @@ import type { RenderScheduler } from '../render/render-scheduler';
 import { CropCanvas } from './CropCanvas';
 import { CropAdjuster, adjusterSize } from './CropAdjuster';
 import { NoteField } from './NoteField';
+import { usePageNumber } from './page-number-context';
 
 /**
  * A pinned equation window (§13.2, T1.3.2): drag by the title bar, resize from the corner,
@@ -45,6 +46,7 @@ export function EquationWindow({
   /** The note field (T1.3.4); null until the book's notes are loaded. */
   note: { initial: string; onChange: (text: string) => void; onFlush: () => void } | null;
 }) {
+  const pageNo = usePageNumber();
   const el = useRef<HTMLDivElement>(null);
   const [adjusting, setAdjusting] = useState(false);
 
@@ -118,7 +120,7 @@ export function EquationWindow({
     >
       <div className="eq-window__bar" onPointerDown={drag('move')}>
         <span className="eq-window__title">
-          ({win.label}){entry ? ` · p. ${entry.page + 1}` : ''}
+          ({win.label}){entry ? ` · ${pageNo(entry.page)}` : ''}
         </span>
         <button type="button" onClick={onGoTo} disabled={!entry}>
           Go to

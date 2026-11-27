@@ -3,6 +3,7 @@ import type { EquationEntry } from '@reader/core';
 import type { RenderScheduler } from '../render/render-scheduler';
 import { CropCanvas, cropCssSize } from './CropCanvas';
 import { NoteField } from './NoteField';
+import { usePageNumber } from './page-number-context';
 
 /** A drag past this many CSS px closes (down) or expands (up) the sheet. */
 const SWIPE_PX = 64;
@@ -37,6 +38,7 @@ export function EquationSheet({
   onPin: () => void;
   onClose: () => void;
 }) {
+  const pageNo = usePageNumber();
   const el = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
   const width = Math.min(window.innerWidth, MAX_SHEET_PX);
@@ -86,7 +88,7 @@ export function EquationSheet({
       <div className="eq-sheet__bar" onPointerDown={swipe}>
         <span className="eq-sheet__handle" aria-hidden="true" />
         <span className="eq-sheet__title">
-          ({entry.label}) · p. {entry.page + 1}
+          ({entry.label}) · {pageNo(entry.page)}
         </span>
         <button type="button" onClick={onGoTo}>
           Go to

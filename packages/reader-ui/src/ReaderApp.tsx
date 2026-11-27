@@ -139,6 +139,7 @@ export function ReaderApp({ platform, settings, initialUrl, repos }: ReaderAppPr
           trimSetting={resolved.page.trimMargins}
           manualCrop={resolved.page.manualCrop}
           pageImage={pageImage}
+          firstPrintedPage={resolved.page.firstPrintedPage}
           cacheBytes={
             (resolved.memory.renderCacheMB || AUTO_RENDER_CACHE_MB[platform.getDeviceClass()]) *
             1024 *
@@ -168,6 +169,7 @@ function ReaderShell({
   trimSetting,
   manualCrop,
   pageImage,
+  firstPrintedPage,
 }: {
   initialUrl: string | null;
   originalColors: boolean;
@@ -176,6 +178,7 @@ function ReaderShell({
   trimSetting: PageSettings['trimMargins'];
   manualCrop: PageSettings['manualCrop'];
   pageImage: PageImageAdjust;
+  firstPrintedPage: number;
 }) {
   const platform = usePlatform();
   const repos = useRepos();
@@ -350,6 +353,7 @@ function ReaderShell({
           trim={trimSetting}
           manualCrop={manualCrop}
           pageImage={pageImage}
+          firstPrintedPage={firstPrintedPage}
         />
       </>
     );

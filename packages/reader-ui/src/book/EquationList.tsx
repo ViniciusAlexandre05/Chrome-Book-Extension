@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { searchLabels, type EquationEntry } from '@reader/core';
 import { VirtualList } from './VirtualList';
+import { usePageNumber } from './page-number-context';
 
 const ROW = 30;
 
@@ -14,6 +15,7 @@ export function EquationList({
   complete: boolean;
   onSelect: (entry: EquationEntry) => void;
 }) {
+  const pageNo = usePageNumber();
   const [query, setQuery] = useState('');
   const shown = useMemo(() => searchLabels(entries, query, Infinity), [entries, query]);
   return (
@@ -42,7 +44,7 @@ export function EquationList({
           renderRow={(e) => (
             <button type="button" className="equation-list__row" onClick={() => onSelect(e)}>
               <span>({e.label})</span>
-              <span className="equation-list__page">p. {e.page + 1}</span>
+              <span className="equation-list__page">{pageNo(e.page)}</span>
             </button>
           )}
         />

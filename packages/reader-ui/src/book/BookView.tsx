@@ -4,6 +4,9 @@ import {
   cropForPage,
   stepZoom,
   themePageRecolor,
+  NO_NUMBERING,
+  pageNumberText,
+  type PageNumbering,
   pageFilterSpec,
   type PageImageAdjust,
   PRIORITY,
@@ -30,7 +33,6 @@ import {
   type Move,
   type Place,
   markerForShortcut,
-  markerName,
   nextColorSlot,
   nextOrder,
   prerenderPages,
@@ -76,6 +78,8 @@ import type { BookSession } from './open-book';
 import { PageNumberBox, type PageNumberBoxHandle } from './PageNumberBox';
 import { PositionJournal, browserJournalStore } from './position-journal';
 import { MarkerJournal, mergeMarkerJournal } from './marker-journal';
+import { PageNumberingContext } from './page-number-context';
+import { loadPageNumbering } from '../pdf/page-numbering';
 import { PositionSaver } from './position-saver';
 import { ZoomControls, type ZoomControlsHandle } from './ZoomControls';
 
@@ -105,6 +109,7 @@ export function BookView({
   trim,
   manualCrop,
   pageImage,
+  firstPrintedPage,
   onClose,
 }: {
   session: BookSession;
@@ -116,6 +121,8 @@ export function BookView({
   manualCrop: PageSettings['manualCrop'];
   /** Page-image adjustments (brightness, contrast, gamma, sharpen) for this book. */
   pageImage: PageImageAdjust;
+  /** Manual "printed page 1 is PDF page N" (1-based), 0 = automatic (T2.2.7). */
+  firstPrintedPage: number;
   /** Back to the Library. */
   onClose: () => void;
 }) {
@@ -163,6 +170,31 @@ export function BookView({
   /** Markers of this book in bar order (§6, T1.4.3). */
   const [markers, setMarkers] = useState<Marker[]>([]);
   const [deletedMarker, setDeletedMarker] = useState<Marker | null>(null);
+  // Printed page numbers (T2.2.7): detected in the background, a manual setting wins.
+  const [detectedNumbering, setDetectedNumbering] = useState<PageNumbering>(NO_NUMBERING);
+  const numbering = useMemo<PageNumbering>(
+    () =>
+      firstPrintedPage > 0
+        ? { labels: detectedNumbering.labels, firstPrintedPage: firstPrintedPage - 1, manual: true }
+        : detectedNumbering,
+    [detectedNumbering, firstPrintedPage],
+  );
+  // Shortcut handlers keep their first closure: they read the numbering through a ref.
+  const numberingRef = useRef(numbering);
+  numberingRef.current = numbering;
+  useEffect(() => {
+    const ac = new AbortController();
+    // After the first pages: the sampling shares the PDF.js worker with their renders.
+    const timer = setTimeout(() => {
+      loadPageNumbering(session.doc, ac.signal).then(setDetectedNumbering, (err: unknown) => {
+        if (!ac.signal.aborted && import.meta.env.DEV) console.error(err);
+      });
+    }, 1500);
+    return () => {
+      clearTimeout(timer);
+      ac.abort();
+    };
+  }, [session]);
   const markerJournal = useMemo(
     () => new MarkerJournal(browserJournalStore(), session.book.id),
     [session.book.id],
@@ -862,7 +894,7 @@ export function BookView({
     const list = [...markersRef.current, ...pendingMarkers.current];
     const draft = {
       bookId: session.book.id,
-      name: markerName(pos.page),
+      name: pageNumberText(pos.page, numberingRef.current),
       colorSlot: nextColorSlot(list),
       order: nextOrder(list),
       page: pos.page,
@@ -1069,265 +1101,269 @@ export function BookView({
   }
 
   return (
-    <main className="book-view" aria-label={session.book.title}>
-      <header className="book-view__bar">
-        <div className="toolbar-group">
-          <button type="button" className="tool-button" title="Library" onClick={onClose}>
-            <ToolbarIcon name="library" />
-            <span className="tool-button__label">Library</span>
-          </button>
-          <button
-            type="button"
-            className="tool-button"
-            title="Contents"
-            aria-pressed={sidebarOpen}
-            aria-controls="book-sidebar"
-            onClick={() => setSidebarOpen(!sidebarOpen)}
-          >
-            <ToolbarIcon name="contents" />
-            <span className="tool-button__label">Contents</span>
-          </button>
-        </div>
-        <h1 title={session.book.title}>{session.book.title}</h1>
-        <PageNumberBox
-          ref={pageBox}
-          pageCount={session.pageCount}
-          onGoTo={(page) => jumpTo({ page, pageOffset: 0 })}
-          onDone={() => pagesRef.current?.focus({ preventScroll: true })}
-        />
-        <span className="toolbar-sep" aria-hidden="true" />
-        <div className="toolbar-group">
-          <AppearanceMenu onAdjustTrim={openTrimEditor} />
-          <LayoutPicker layout={layout} onLayout={setLayout} />
-          <ZoomControls
-            ref={zoomBox}
-            onMode={(mode) => scrollerRef.current?.setZoomMode(mode)}
-            onStep={zoomStep}
+    <PageNumberingContext.Provider value={numbering}>
+      <main className="book-view" aria-label={session.book.title}>
+        <header className="book-view__bar">
+          <div className="toolbar-group">
+            <button type="button" className="tool-button" title="Library" onClick={onClose}>
+              <ToolbarIcon name="library" />
+              <span className="tool-button__label">Library</span>
+            </button>
+            <button
+              type="button"
+              className="tool-button"
+              title="Contents"
+              aria-pressed={sidebarOpen}
+              aria-controls="book-sidebar"
+              onClick={() => setSidebarOpen(!sidebarOpen)}
+            >
+              <ToolbarIcon name="contents" />
+              <span className="tool-button__label">Contents</span>
+            </button>
+          </div>
+          <h1 title={session.book.title}>{session.book.title}</h1>
+          <PageNumberBox
+            ref={pageBox}
+            pageCount={session.pageCount}
+            onGoTo={(page) => jumpTo({ page, pageOffset: 0 })}
+            onDone={() => pagesRef.current?.focus({ preventScroll: true })}
           />
-        </div>
-        {index && (
-          <span
-            className="book-view__index"
-            data-indexing={index.complete ? undefined : ''}
-            aria-live="polite"
-            title={index.complete ? 'Equations found in this book' : 'Finding equations…'}
-          >
-            {entries.length} equations{index.complete ? '' : '…'}
-          </span>
-        )}
-        {error && (
-          <span className="book-view__error" role="status">
-            {error}
-          </span>
-        )}
-      </header>
-      <MarkerBar
-        markers={markers}
-        returnable={returnable}
-        onJump={goToMarker}
-        onAdd={addMarker}
-        onChange={changeMarker}
-        onDelete={deleteMarker}
-        undo={
-          deletedMarker
-            ? { name: deletedMarker.name, restore: () => restoreMarker(deletedMarker) }
-            : null
-        }
-        onReturn={() => {
-          navigate(returnToggle);
-          pagesRef.current?.focus({ preventScroll: true });
-        }}
-      />
-      <div className="book-view__body">
-        {sidebarOpen && (
-          <div id="book-sidebar" className="book-view__sidebar">
-            <BookSidebar
-              doc={session.doc}
-              tab={sidebarTab}
-              onTab={setSidebarTab}
-              onSelectOutline={goToOutline}
-              equations={entries}
-              onAddEquation={() => setAdding(true)}
-              notes={noteRows}
-              notePage={(label) =>
-                resolveLabel(entries, label, scrollerRef.current?.position().page ?? 0)?.page
-              }
-              onSelectNote={(label) => {
-                const entry = resolveLabel(
-                  entries,
-                  label,
-                  scrollerRef.current?.position().page ?? 0,
-                );
-                if (entry) pinRef.current(entry);
-              }}
-              equationsComplete={index?.complete ?? false}
-              onSelectEquation={goToEquation}
-              markers={markers}
-              onJumpMarker={goToMarker}
-              onRenameMarker={(m, name) => changeMarker(m, { name })}
-              onRecolorMarker={(m, colorSlot) => changeMarker(m, { colorSlot })}
-              onRedotMarker={(m, dotSlot) => changeMarker(m, { dotSlot })}
-              onMoveMarker={moveMarker}
-              onDeleteMarker={deleteMarker}
+          <span className="toolbar-sep" aria-hidden="true" />
+          <div className="toolbar-group">
+            <AppearanceMenu onAdjustTrim={openTrimEditor} />
+            <LayoutPicker layout={layout} onLayout={setLayout} />
+            <ZoomControls
+              ref={zoomBox}
+              onMode={(mode) => scrollerRef.current?.setZoomMode(mode)}
+              onStep={zoomStep}
             />
           </div>
-        )}
-        <PaneGrid
-          layout={layout}
-          split={split}
-          focused={focusedPane}
-          paneRef={(i, el) => {
-            paneEls.current[i] = el;
-          }}
-          onFocusPane={focusPane}
-          onSplit={setSplit}
-        />
-      </div>
-      {preview && schedulerRef.current && (
-        <EquationPopup
-          entry={preview.entry}
-          pageSize={session.pageSizes()[preview.entry.page] ?? [612, 792]}
-          scheduler={schedulerRef.current}
-          filter={pageColorsFilter(matrix)}
-          filterKey={matrixKey}
-          anchor={preview.anchor}
-          onPointerEnter={() => {
-            overPopup.current = true;
-          }}
-          onPointerLeave={() => {
-            overPopup.current = false;
-            setPreview(null);
-          }}
-          onPin={() => pinRef.current(preview.entry)}
-        />
-      )}
-      {schedulerRef.current && eqWindows.windows.length > 0 && (
-        <div className="eq-windows">
-          {eqWindows.windows.map((w) => {
-            const id = windowId(w);
-            const entry = windowEntry(w);
-            const scheduler = schedulerRef.current;
-            if (!scheduler) return null;
-            return (
-              <EquationWindow
-                key={id}
-                win={w}
-                entry={entry}
-                pageSize={session.pageSizes()[entry?.page ?? 0] ?? [612, 792]}
-                scheduler={scheduler}
-                filter={pageColorsFilter(matrix)}
-                filterKey={matrixKey}
-                onRaise={() => eqWindows.raise(id)}
-                onMove={(x, y) => eqWindows.move(id, x, y)}
-                onResize={(width, height) => eqWindows.resize(id, width, height)}
-                onClose={() => eqWindows.close(id)}
-                onGoTo={() => entry && goToEquation(entry)}
-                overridden={
-                  !!entry && overrides.some((o) => o.label === entry.label && o.page === entry.page)
-                }
-                onSaveCrop={(bbox) => entry && saveCrop(entry.label, entry.page, bbox)}
-                onResetCrop={() => entry && resetCrop(entry.label, entry.page)}
-                note={
-                  notes && noteSaver.current
-                    ? {
-                        initial: noteSaver.current.draft(w.label) ?? notes.get(w.label)?.text ?? '',
-                        onChange: (text) => noteSaver.current?.update(w.label, text),
-                        onFlush: () => void noteSaver.current?.flush(w.label),
-                      }
-                    : null
-                }
-              />
-            );
-          })}
-        </div>
-      )}
-      {sheet && schedulerRef.current && (
-        <EquationSheet
-          key={`${sheet.label}@${sheet.page}`}
-          entry={sheet}
-          pageSize={session.pageSizes()[sheet.page] ?? [612, 792]}
-          scheduler={schedulerRef.current}
-          filter={pageColorsFilter(matrix)}
-          filterKey={matrixKey}
-          note={
-            notes && noteSaver.current
-              ? {
-                  initial:
-                    noteSaver.current.draft(sheet.label) ?? notes.get(sheet.label)?.text ?? '',
-                  onChange: (text) => noteSaver.current?.update(sheet.label, text),
-                  onFlush: () => void noteSaver.current?.flush(sheet.label),
-                }
+          {index && (
+            <span
+              className="book-view__index"
+              data-indexing={index.complete ? undefined : ''}
+              aria-live="polite"
+              title={index.complete ? 'Equations found in this book' : 'Finding equations…'}
+            >
+              {entries.length} equations{index.complete ? '' : '…'}
+            </span>
+          )}
+          {error && (
+            <span className="book-view__error" role="status">
+              {error}
+            </span>
+          )}
+        </header>
+        <MarkerBar
+          markers={markers}
+          returnable={returnable}
+          onJump={goToMarker}
+          onAdd={addMarker}
+          onChange={changeMarker}
+          onDelete={deleteMarker}
+          undo={
+            deletedMarker
+              ? { name: deletedMarker.name, restore: () => restoreMarker(deletedMarker) }
               : null
           }
-          onGoTo={() => {
-            setSheet(null);
-            goToEquation(sheet);
-          }}
-          onPin={() => pinFloating(sheet)}
-          onClose={() => setSheet(null)}
-        />
-      )}
-      {adding && (
-        <ManualEquationOverlay
-          pages={() => {
-            const c = scrollerRef.current?.centerPage() ?? 0;
-            return [c, c - 1, c + 1, c - 2, c + 2].filter((p) => p >= 0 && p < session.pageCount);
-          }}
-          pageRect={(page) =>
-            scrollerRef.current?.pageRect(page) ?? { left: 0, top: 0, width: 0, height: 0 }
-          }
-          pageSize={(page) => session.pageSizes()[page]}
-          onScroll={(dx, dy) => pagesRef.current?.scrollBy(dx, dy)}
-          onAdd={(label, page, bbox) => {
-            setAdding(false);
-            saveCrop(label, page, bbox);
-            pinRef.current({ label, page, bbox, confidence: 1 });
-            pagesRef.current?.focus({ preventScroll: true });
-          }}
-          onCancel={() => {
-            setAdding(false);
+          onReturn={() => {
+            navigate(returnToggle);
             pagesRef.current?.focus({ preventScroll: true });
           }}
         />
-      )}
-      {paletteOpen && (
-        <EquationPalette
-          entries={entries}
-          onGo={(entry) => {
-            setPaletteOpen(false);
-            goToEquation(entry);
-          }}
-          onOpenWindow={(entry) => {
-            setPaletteOpen(false);
-            pinRef.current(entry);
-            pagesRef.current?.focus({ preventScroll: true });
-          }}
-          onClose={() => {
-            setPaletteOpen(false);
-            pagesRef.current?.focus({ preventScroll: true });
-          }}
-        />
-      )}
-      {editingTrim && (
-        <TrimEditor
-          initial={[...manualCrop] as CropBox}
-          pageRect={() => {
-            const s = scrollerRef.current;
-            return s
-              ? s.pageRect(s.centerPage())
-              : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
-          }}
-          onDone={(crop) => {
-            settingsStore.update('book', { page: { trimMargins: 'manual', manualCrop: crop } });
-            setEditingTrim(false);
-            pagesRef.current?.focus({ preventScroll: true });
-          }}
-          onCancel={() => {
-            setEditingTrim(false);
-            pagesRef.current?.focus({ preventScroll: true });
-          }}
-        />
-      )}
-    </main>
+        <div className="book-view__body">
+          {sidebarOpen && (
+            <div id="book-sidebar" className="book-view__sidebar">
+              <BookSidebar
+                doc={session.doc}
+                tab={sidebarTab}
+                onTab={setSidebarTab}
+                onSelectOutline={goToOutline}
+                equations={entries}
+                onAddEquation={() => setAdding(true)}
+                notes={noteRows}
+                notePage={(label) =>
+                  resolveLabel(entries, label, scrollerRef.current?.position().page ?? 0)?.page
+                }
+                onSelectNote={(label) => {
+                  const entry = resolveLabel(
+                    entries,
+                    label,
+                    scrollerRef.current?.position().page ?? 0,
+                  );
+                  if (entry) pinRef.current(entry);
+                }}
+                equationsComplete={index?.complete ?? false}
+                onSelectEquation={goToEquation}
+                markers={markers}
+                onJumpMarker={goToMarker}
+                onRenameMarker={(m, name) => changeMarker(m, { name })}
+                onRecolorMarker={(m, colorSlot) => changeMarker(m, { colorSlot })}
+                onRedotMarker={(m, dotSlot) => changeMarker(m, { dotSlot })}
+                onMoveMarker={moveMarker}
+                onDeleteMarker={deleteMarker}
+              />
+            </div>
+          )}
+          <PaneGrid
+            layout={layout}
+            split={split}
+            focused={focusedPane}
+            paneRef={(i, el) => {
+              paneEls.current[i] = el;
+            }}
+            onFocusPane={focusPane}
+            onSplit={setSplit}
+          />
+        </div>
+        {preview && schedulerRef.current && (
+          <EquationPopup
+            entry={preview.entry}
+            pageSize={session.pageSizes()[preview.entry.page] ?? [612, 792]}
+            scheduler={schedulerRef.current}
+            filter={pageColorsFilter(matrix)}
+            filterKey={matrixKey}
+            anchor={preview.anchor}
+            onPointerEnter={() => {
+              overPopup.current = true;
+            }}
+            onPointerLeave={() => {
+              overPopup.current = false;
+              setPreview(null);
+            }}
+            onPin={() => pinRef.current(preview.entry)}
+          />
+        )}
+        {schedulerRef.current && eqWindows.windows.length > 0 && (
+          <div className="eq-windows">
+            {eqWindows.windows.map((w) => {
+              const id = windowId(w);
+              const entry = windowEntry(w);
+              const scheduler = schedulerRef.current;
+              if (!scheduler) return null;
+              return (
+                <EquationWindow
+                  key={id}
+                  win={w}
+                  entry={entry}
+                  pageSize={session.pageSizes()[entry?.page ?? 0] ?? [612, 792]}
+                  scheduler={scheduler}
+                  filter={pageColorsFilter(matrix)}
+                  filterKey={matrixKey}
+                  onRaise={() => eqWindows.raise(id)}
+                  onMove={(x, y) => eqWindows.move(id, x, y)}
+                  onResize={(width, height) => eqWindows.resize(id, width, height)}
+                  onClose={() => eqWindows.close(id)}
+                  onGoTo={() => entry && goToEquation(entry)}
+                  overridden={
+                    !!entry &&
+                    overrides.some((o) => o.label === entry.label && o.page === entry.page)
+                  }
+                  onSaveCrop={(bbox) => entry && saveCrop(entry.label, entry.page, bbox)}
+                  onResetCrop={() => entry && resetCrop(entry.label, entry.page)}
+                  note={
+                    notes && noteSaver.current
+                      ? {
+                          initial:
+                            noteSaver.current.draft(w.label) ?? notes.get(w.label)?.text ?? '',
+                          onChange: (text) => noteSaver.current?.update(w.label, text),
+                          onFlush: () => void noteSaver.current?.flush(w.label),
+                        }
+                      : null
+                  }
+                />
+              );
+            })}
+          </div>
+        )}
+        {sheet && schedulerRef.current && (
+          <EquationSheet
+            key={`${sheet.label}@${sheet.page}`}
+            entry={sheet}
+            pageSize={session.pageSizes()[sheet.page] ?? [612, 792]}
+            scheduler={schedulerRef.current}
+            filter={pageColorsFilter(matrix)}
+            filterKey={matrixKey}
+            note={
+              notes && noteSaver.current
+                ? {
+                    initial:
+                      noteSaver.current.draft(sheet.label) ?? notes.get(sheet.label)?.text ?? '',
+                    onChange: (text) => noteSaver.current?.update(sheet.label, text),
+                    onFlush: () => void noteSaver.current?.flush(sheet.label),
+                  }
+                : null
+            }
+            onGoTo={() => {
+              setSheet(null);
+              goToEquation(sheet);
+            }}
+            onPin={() => pinFloating(sheet)}
+            onClose={() => setSheet(null)}
+          />
+        )}
+        {adding && (
+          <ManualEquationOverlay
+            pages={() => {
+              const c = scrollerRef.current?.centerPage() ?? 0;
+              return [c, c - 1, c + 1, c - 2, c + 2].filter((p) => p >= 0 && p < session.pageCount);
+            }}
+            pageRect={(page) =>
+              scrollerRef.current?.pageRect(page) ?? { left: 0, top: 0, width: 0, height: 0 }
+            }
+            pageSize={(page) => session.pageSizes()[page]}
+            onScroll={(dx, dy) => pagesRef.current?.scrollBy(dx, dy)}
+            onAdd={(label, page, bbox) => {
+              setAdding(false);
+              saveCrop(label, page, bbox);
+              pinRef.current({ label, page, bbox, confidence: 1 });
+              pagesRef.current?.focus({ preventScroll: true });
+            }}
+            onCancel={() => {
+              setAdding(false);
+              pagesRef.current?.focus({ preventScroll: true });
+            }}
+          />
+        )}
+        {paletteOpen && (
+          <EquationPalette
+            entries={entries}
+            onGo={(entry) => {
+              setPaletteOpen(false);
+              goToEquation(entry);
+            }}
+            onOpenWindow={(entry) => {
+              setPaletteOpen(false);
+              pinRef.current(entry);
+              pagesRef.current?.focus({ preventScroll: true });
+            }}
+            onClose={() => {
+              setPaletteOpen(false);
+              pagesRef.current?.focus({ preventScroll: true });
+            }}
+          />
+        )}
+        {editingTrim && (
+          <TrimEditor
+            initial={[...manualCrop] as CropBox}
+            pageRect={() => {
+              const s = scrollerRef.current;
+              return s
+                ? s.pageRect(s.centerPage())
+                : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+            }}
+            onDone={(crop) => {
+              settingsStore.update('book', { page: { trimMargins: 'manual', manualCrop: crop } });
+              setEditingTrim(false);
+              pagesRef.current?.focus({ preventScroll: true });
+            }}
+            onCancel={() => {
+              setEditingTrim(false);
+              pagesRef.current?.focus({ preventScroll: true });
+            }}
+          />
+        )}
+      </main>
+    </PageNumberingContext.Provider>
   );
 }

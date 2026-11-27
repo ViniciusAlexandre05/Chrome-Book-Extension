@@ -270,6 +270,30 @@
   font-weight: 600;
 }
 
+/* "Book page 1 is PDF page [ ]" (T2.2.7). */
+.appearance__number {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.appearance__number input {
+  width: 6em;
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-ui-bg);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.appearance__number input:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 /* Page image sliders (T2.2.5). */
 .appearance__group {
   display: flex;

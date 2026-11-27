@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { searchLabels, type EquationEntry } from '@reader/core';
+import { usePageNumber } from './page-number-context';
 
 const SHOWN = 8;
 
@@ -18,6 +19,7 @@ export function EquationPalette({
   onOpenWindow: (entry: EquationEntry) => void;
   onClose: () => void;
 }) {
+  const pageNo = usePageNumber();
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
   const input = useRef<HTMLInputElement>(null);
@@ -84,7 +86,7 @@ export function EquationPalette({
                 }}
               >
                 <span>({m.label})</span>
-                <span className="equation-list__page">p. {m.page + 1}</span>
+                <span className="equation-list__page">{pageNo(m.page)}</span>
               </li>
             ))}
           </ul>

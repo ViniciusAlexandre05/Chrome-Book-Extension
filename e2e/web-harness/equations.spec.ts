@@ -250,3 +250,48 @@ test('a crop fix survives a reload right after Save', async ({ page }) => {
     .poll(() => cropWidth(page, '4.43'), { timeout: 60_000 })
     .toBeCloseTo(before - 30, -1);
 });
+
+test('equation lists show the book’s printed page numbers (manual "page 1 is PDF page")', async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  await openIndexedLongBook(page);
+  const search = async () => {
+    await page.keyboard.press('Control+e');
+    const dialog = page.getByRole('dialog', { name: 'Go to equation' });
+    await page.keyboard.type('12.7');
+    const text = await dialog.getByRole('option').first().textContent();
+    await page.keyboard.press('Escape');
+    return text ?? '';
+  };
+  // long-book prints the PDF's own numbers: detection must not invent an offset.
+  await page.waitForTimeout(2500); // detection runs ~1.5 s after open
+  expect(await search()).toContain('p. 444');
+
+  // The book's page 1 is PDF page 5: (12.7) on PDF page 444 is printed page 440.
+  await page.getByRole('button', { name: 'Appearance' }).click();
+  const field = page.getByLabel('Book page 1 is PDF page');
+  await field.fill('5');
+  await field.press('Enter');
+  await page.keyboard.press('Escape');
+  expect(await search()).toContain('p. 440');
+  // Pages before printed page 1 say so; markers get printed names.
+  await page.getByLabel('Page number').fill('2');
+  await page.getByLabel('Page number').press('Enter');
+  await page.getByLabel('Pages', { exact: true }).focus();
+  await page.keyboard.press('Alt+m');
+  await expect(
+    page.getByRole('navigation', { name: 'Markers' }).getByRole('button', { name: 'PDF p. 2' }),
+  ).toBeVisible();
+
+  // Saved per book; cleared field = automatic again.
+  await page.reload();
+  await expect.poll(() => pagePainted(page, 1)).toBe(true);
+  await expect(page.getByText('2000 equations', { exact: true })).toBeVisible({ timeout: 90_000 });
+  expect(await search()).toContain('p. 440');
+  await page.getByRole('button', { name: 'Appearance' }).click();
+  await page.getByLabel('Book page 1 is PDF page').fill('');
+  await page.getByLabel('Book page 1 is PDF page').press('Enter');
+  await page.keyboard.press('Escape');
+  expect(await search()).toContain('p. 444');
+});

@@ -427,3 +427,9 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **Cache keys:** `PageFilterSpec.key` describes the whole chain; it replaces the matrix key, so crops and windows redraw when any slider moves.
 - **Fonts:** `useSystemFonts: false`. PDF.js otherwise asks the OS for non-embedded standard fonts, and Android has no Times, so such text fell back to a generic serif. The bundled standard fonts are already shipped. Scans with an invisible OCR layer are unaffected.
 
+## T2.2.7 Printed page numbers (2026-11-27, user request)
+- **What the user saw:** equation lists said "p. 87" (the PDF index) while the book prints 74. Contents shows only titles, so the reference is the book's printed numbering.
+- **Sources, best first:** the per-book setting `page.firstPrintedPage` (1-based PDF page of printed page 1, 0 = auto), then the PDF's page labels when they differ from 1, 2, 3…, then detection. Detection samples 12 pages across 10–90% of the book (the PDF.js worker extracts their text) 1.5 s after open, so it doesn't compete with the first renders. Each bare 1–4-digit number in the top or bottom 10% votes for an offset. It needs ≥3 agreeing pages and at least half of the pages that had a number, so OCR noise and chapter numbers in running heads are outvoted.
+- **Internals unchanged:** pages stay 0-based PDF indices everywhere; `pageNumberText` only names them in the UI ("p. 74", "PDF p. 4" before printed page 1).
+- **Not changed:** the toolbar page box (typing a printed number would need label → index lookup and an unambiguous total). It can follow if wanted.
+

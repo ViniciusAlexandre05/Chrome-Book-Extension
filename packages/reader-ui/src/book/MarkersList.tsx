@@ -2,6 +2,7 @@ import { useState, type DragEvent } from 'react';
 import { MARKER_SLOTS, markerDotSlot, type Marker } from '@reader/core';
 import { markerColor } from './MarkerBar';
 import { VirtualList } from './VirtualList';
+import { usePageNumber } from './page-number-context';
 
 const ROW = 92;
 
@@ -28,6 +29,7 @@ export function MarkersList({
   onMove: (from: number, to: number) => void;
   onDelete: (marker: Marker) => void;
 }) {
+  const pageNo = usePageNumber();
   const [dragging, setDragging] = useState<number | null>(null);
   if (markers.length === 0) {
     return (
@@ -68,7 +70,7 @@ export function MarkersList({
                 onClick={() => onJump(m)}
               >
                 <span className="marker-chip__dot" aria-hidden="true" />
-                p. {m.page + 1}
+                {pageNo(m.page)}
               </button>
               <input
                 className="markers-list__name"

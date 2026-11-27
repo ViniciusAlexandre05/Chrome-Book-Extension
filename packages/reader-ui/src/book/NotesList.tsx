@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { noteExcerpt, sortNotes, type NoteOrder, type NoteRow } from '@reader/core';
 import { VirtualList } from './VirtualList';
+import { usePageNumber } from './page-number-context';
 
 const ROW = 48;
 
@@ -15,6 +16,7 @@ export function NotesList({
   pageOf: (label: string) => number | undefined;
   onSelect: (label: string) => void;
 }) {
+  const pageNo = usePageNumber();
   const [order, setOrder] = useState<NoteOrder>('label');
   const shown = useMemo(() => sortNotes(notes, order), [notes, order]);
   return (
@@ -45,7 +47,9 @@ export function NotesList({
               >
                 <span className="notes-list__head">
                   <span>({n.label})</span>
-                  {page !== undefined && <span className="equation-list__page">p. {page + 1}</span>}
+                  {page !== undefined && (
+                    <span className="equation-list__page">{pageNo(page)}</span>
+                  )}
                 </span>
                 <span className="notes-list__text">{noteExcerpt(n.text)}</span>
               </button>

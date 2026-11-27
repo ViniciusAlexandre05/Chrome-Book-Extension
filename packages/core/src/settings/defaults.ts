@@ -31,6 +31,7 @@ export const DEFAULT_SETTINGS: Settings = {
     contrast: 1,
     gamma: 1,
     sharpen: 0,
+    firstPrintedPage: 0,
   },
   equations: {
     hoverDelayMs: 300,

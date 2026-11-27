@@ -154,6 +154,31 @@ export function AppearanceMenu({ onAdjustTrim }: { onAdjustTrim?: () => void }) 
             </button>
           )}
 
+          {/* T2.2.7: when detection can't tell (or guesses wrong), the reader says where the
+              book's page 1 is; empty = automatic. */}
+          <label className="appearance__number">
+            <span>Book page 1 is PDF page</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              placeholder="auto"
+              key={settings.page.firstPrintedPage}
+              defaultValue={settings.page.firstPrintedPage || ''}
+              onKeyDown={(e) => {
+                e.stopPropagation(); // typing isn't a book shortcut
+                if (e.key === 'Enter') e.currentTarget.blur();
+              }}
+              onBlur={(e) => {
+                const v = Math.floor(Number(e.currentTarget.value));
+                const next = e.currentTarget.value.trim() === '' || !(v >= 1) ? 0 : v;
+                if (next !== settings.page.firstPrintedPage) {
+                  store.update('book', { page: { firstPrintedPage: next } });
+                }
+              }}
+            />
+          </label>
+
           <fieldset className="appearance__group">
             <legend>Page image (this book)</legend>
             {PAGE_IMAGE_SLIDERS.map((s) => {
