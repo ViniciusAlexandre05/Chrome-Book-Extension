@@ -4,7 +4,9 @@ import {
   PRIORITY,
   bestCachedWidth,
   parseRenderKey,
+  pixelExactCss,
   snapClip,
+  snapToDevice,
   planRenders,
   renderKey,
   renderWidth,
@@ -29,10 +31,45 @@ describe('renderWidth', () => {
     expect(w).toBeLessThan(10_000);
   });
 
-  it('quantizes to 16 px so small layout changes reuse bitmaps', () => {
-    expect(renderWidth(801, 1.3, 1, 'full')).toBe(800);
-    expect(renderWidth(809, 1.3, 1, 'full') % 16).toBe(0);
+  it('renders full quality at the exact device width (a resampled page blurs text)', () => {
+    expect(renderWidth(801, 1.3, 1, 'full')).toBe(801);
+    expect(renderWidth(800.4, 1.3, 1.5, 'full')).toBe(Math.round(800.4 * 1.5));
     expect(renderWidth(1, 1.3, 1, 'full')).toBe(16);
+  });
+
+  it('quantizes the low-res stage and capped renders to 16 px (cache reuse)', () => {
+    expect(renderWidth(809, 1.3, 2, 'low') % 16).toBe(0);
+    expect(renderWidth(5000, 1.294, 2, 'full') % 16).toBe(0);
+  });
+});
+
+describe('snapToDevice', () => {
+  it('rounds CSS px to the device-pixel grid', () => {
+    expect(snapToDevice(10.5, 1.5)).toBeCloseTo(10 + 2 / 3);
+    expect((snapToDevice(10.5, 1.5) * 1.5) % 1).toBeCloseTo(0);
+    expect(snapToDevice(10.3, 1)).toBe(10);
+    expect(snapToDevice(-3.4, 2)).toBe(-3.5);
+  });
+
+  it('lands origin + offset on the grid when the container is off-grid', () => {
+    const origin = 84.375; // 126.5625 device px at 1.5
+    const v = snapToDevice(16, 1.5, origin);
+    expect(((v + origin) * 1.5) % 1).toBeCloseTo(0);
+    expect(Math.abs(v - 16)).toBeLessThanOrEqual(1 / 3);
+  });
+
+  it('treats a missing or zero DPR as 1', () => {
+    expect(snapToDevice(4.6, 0)).toBe(5);
+  });
+});
+
+describe('pixelExactCss', () => {
+  it('gives the CSS size that maps a bitmap 1:1 onto device pixels', () => {
+    expect(pixelExactCss(1201, 1700, 1.5)).toEqual({ width: 1201 / 1.5, height: 1700 / 1.5 });
+  });
+
+  it('is null above the DPR cap (the bitmap is upscaled anyway)', () => {
+    expect(pixelExactCss(1600, 2000, 3)).toBeNull();
   });
 });
 

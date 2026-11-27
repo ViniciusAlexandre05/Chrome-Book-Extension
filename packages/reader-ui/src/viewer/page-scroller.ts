@@ -8,6 +8,7 @@ import {
   expandRange,
   fitPageZoom,
   fitWidthZoom,
+  pixelExactCss,
   planRenders,
   positionAt,
   renderWidth,
@@ -15,6 +16,7 @@ import {
   scrollTopFor,
   scrollTopForZoom,
   snapClip,
+  snapToDevice,
   visiblePageRect,
   visibleRange,
   wheelZoomFactor,
@@ -84,6 +86,8 @@ interface Slot {
   drawnWidth: number;
   /** High-zoom overlay with the visible part rendered sharp. */
   detail: Detail | null;
+  /** Device-grid phase the slot's offset was snapped for (see gridPhase). */
+  phase: string;
 }
 
 interface Anchor {
@@ -132,6 +136,12 @@ export class PageScroller {
   private readonly unsubscribeReady: () => void;
   private lastWidth = 0;
   private lastHeight = 0;
+  /**
+   * Viewport position of the scrolled content's origin, CSS px, scroll excluded. Slots snap to
+   * the device grid relative to it (a toolbar of calc()'d height leaves it off-grid). Measured on
+   * layout changes only: a per-frame getBoundingClientRect would force layout.
+   */
+  private origin = { x: 0, y: 0 };
   // Scroll speed tracking for two-stage rendering.
   private lastScrollTop = 0;
   /**
@@ -170,6 +180,7 @@ export class PageScroller {
     this.lastHeight = container.clientHeight;
     this.layout = this.computeLayout();
     this.applyContentSize();
+    this.measureOrigin();
     if (options.initialPosition) {
       container.scrollTop = scrollTopFor(this.layout, options.initialPosition);
     }
@@ -366,6 +377,7 @@ export class PageScroller {
       this.container.clientWidth,
     );
     this.lastScrollTop = this.container.scrollTop;
+    this.measureOrigin();
     for (const slot of this.slots.values()) this.placeSlot(slot);
     if (prev.zoom !== this.layout.zoom) {
       // Moving (zoom gesture): show stretched bitmaps now, render sharp ones when it settles.
@@ -377,8 +389,11 @@ export class PageScroller {
   }
 
   private onResize(): void {
+    if (this.destroyed) return;
+    // The observer also fires once on attach: the container may have moved since construction.
+    if (this.measureOrigin()) for (const slot of this.slots.values()) this.placeSlot(slot);
     const { clientWidth: w, clientHeight: h } = this.container;
-    if ((w === this.lastWidth && h === this.lastHeight) || this.destroyed) return;
+    if (w === this.lastWidth && h === this.lastHeight) return;
     // Detached or hidden (0 × 0): nothing to lay out, and a fit-width zoom of 0 would lose the place.
     if (w === 0 || h === 0) return;
     this.lastWidth = w;
@@ -536,7 +551,10 @@ export class PageScroller {
       DETAIL_MARGIN,
     );
     if (!rect) return null;
-    const scale = ideal / css; // device px per CSS px at the ideal width
+    // Device px per CSS px at the ideal width. Within the DPR cap that is the DPR itself, so the
+    // overlay lands 1:1 on device pixels like the full page canvas (sizeCanvas).
+    const ratio = Math.min(MAX_DPR, Math.max(1, this.dpr()));
+    const scale = ratio === this.dpr() ? ratio : ideal / css;
     const clip = snapClip(
       {
         x: Math.floor(rect.x * scale),
@@ -565,6 +583,8 @@ export class PageScroller {
     for (let p = keep.first; p <= keep.last; p++) {
       if (!this.slots.has(p)) this.createSlot(p);
     }
+    const phase = this.gridPhase(this.gridOrigin());
+    for (const slot of this.slots.values()) if (slot.phase !== phase) this.positionSlot(slot);
     const wanted: WantedRender[] = planRenders({
       first: visible.first,
       last: visible.last,
@@ -614,7 +634,7 @@ export class PageScroller {
     canvas.dataset.page = String(page);
     sheet.append(canvas);
     el.append(sheet);
-    const slot: Slot = { page, el, sheet, canvas, drawnWidth: 0, detail: null };
+    const slot: Slot = { page, el, sheet, canvas, drawnWidth: 0, detail: null, phase: '' };
     this.buildLinks(slot);
     this.placeSlot(slot);
     this.content.append(el);
@@ -625,17 +645,77 @@ export class PageScroller {
   private placeSlot(slot: Slot): void {
     const w = this.layout.widths[slot.page] ?? 0;
     const h = this.layout.heights[slot.page] ?? 0;
-    const y = this.layout.tops[slot.page] ?? 0;
-    // transform, not top/left: moving a slot never triggers layout of its siblings.
-    slot.el.style.transform = `translate(${this.slotX(slot.page)}px, ${y}px)`;
+    this.positionSlot(slot);
+    const dpr = this.dpr();
     slot.el.style.width = `${w}px`;
     slot.el.style.height = `${h}px`;
     const sh = this.sheet(slot.page);
     slot.sheet.style.width = `${sh.w}px`;
     slot.sheet.style.height = `${sh.h}px`;
-    slot.sheet.style.transform = `translate(${-sh.crop[0] * sh.w}px, ${-sh.crop[1] * sh.h}px)`;
+    slot.sheet.style.transform = `translate(${snapToDevice(-sh.crop[0] * sh.w, dpr)}px, ${snapToDevice(-sh.crop[1] * sh.h, dpr)}px)`;
+    this.sizeCanvas(slot);
     // A detail overlay belongs to one zoom; it's re-requested for the new layout.
     if (slot.detail) slot.detail.key = '';
+  }
+
+  /**
+   * Where the scrolled content sits against the device-pixel grid: its viewport origin minus
+   * the scroll, in CSS px. Chrome keeps scrollTop in whole CSS px, so at DPR 1.5 every odd
+   * scroll offset is half a device pixel; slots compensate (positionSlot).
+   */
+  private gridOrigin(): { x: number; y: number } {
+    return {
+      x: this.origin.x - this.container.scrollLeft,
+      y: this.origin.y - this.container.scrollTop,
+    };
+  }
+
+  /** Key of the grid phase: slots need re-snapping only when it changes. */
+  private gridPhase(o: { x: number; y: number }): string {
+    const d = this.dpr();
+    const frac = (v: number) => (((v * d) % 1) + 1) % 1;
+    return `${d}:${frac(o.x).toFixed(3)},${frac(o.y).toFixed(3)}`;
+  }
+
+  /**
+   * transform, not top/left: moving a slot never triggers layout of its siblings. The offset
+   * snaps so the page lands on whole device pixels: a canvas at a half-pixel offset is
+   * resampled and its text blurs.
+   */
+  private positionSlot(slot: Slot): void {
+    const dpr = this.dpr();
+    const o = this.gridOrigin();
+    const x = snapToDevice(this.slotX(slot.page), dpr, o.x);
+    const y = snapToDevice(this.layout.tops[slot.page] ?? 0, dpr, o.y);
+    slot.el.style.transform = `translate(${x}px, ${y}px)`;
+    slot.phase = this.gridPhase(o);
+  }
+
+  /** Updates `origin`; true when it moved. */
+  private measureOrigin(): boolean {
+    const r = this.container.getBoundingClientRect();
+    const x = r.left + this.container.clientLeft;
+    const y = r.top + this.container.clientTop;
+    if (x === this.origin.x && y === this.origin.y) return false;
+    this.origin = { x, y };
+    return true;
+  }
+
+  /**
+   * A full-quality bitmap is exactly the sheet's device width: size the canvas so it maps 1:1 to
+   * device pixels (the sheet's CSS width rarely does). Anything else (low-res, capped, a bitmap
+   * from before a zoom) is stretched to fill the sheet.
+   */
+  private sizeCanvas(slot: Slot): void {
+    const { canvas } = slot;
+    const exact =
+      slot.drawnWidth > 0 && slot.drawnWidth === this.idealWidth(slot.page)
+        ? pixelExactCss(canvas.width, canvas.height, this.dpr())
+        : null;
+    const w = exact ? `${exact.width}px` : '';
+    const h = exact ? `${exact.height}px` : '';
+    if (canvas.style.width !== w) canvas.style.width = w;
+    if (canvas.style.height !== h) canvas.style.height = h;
   }
 
   /**
@@ -704,6 +784,7 @@ export class PageScroller {
     if (!best || best.width === slot.drawnWidth) return;
     if (!this.draw(slot.canvas, best.bitmap)) return;
     slot.drawnWidth = best.width;
+    this.sizeCanvas(slot);
     this.reportCanvasPixels();
     this.opts.onPageDrawn?.(slot.page, best.width >= this.fullWidth(slot.page));
     if (!this.painted) {

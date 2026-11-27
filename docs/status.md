@@ -2,7 +2,7 @@
 
 **Read this right after `CLAUDE.md`.** It holds what a new agent session needs to continue the work: where the project stands, what the user has decided, how they like to work, and what past sessions learned the hard way. Keep it current: update it at the end of every task, in the same commit as the completion note.
 
-_Last updated: 2026-11-26, after the toolbar/marker-bar review and fling profiling._
+_Last updated: 2026-11-27, after the page-sharpness fix (pixel-exact display)._
 
 ## Where we are
 - **Current focus: the Android app (v2).** On 2026-11-26 the user asked to focus on Android and make it "usable and efficient", before the v1 gate. See `docs/decisions.md` "v2 started before the v1 gate".
@@ -27,7 +27,7 @@ _Last updated: 2026-11-26, after the toolbar/marker-bar review and fling profili
   3. Then 2.4 onward.
 - **v1 still open:** T1.5.3–T1.5.4 (shared with Android) and Phase 1.7. Phases 1.0–1.4, T1.5.1 and T1.5.2 are done.
 - **Needs the user (👤):** OCR on their real scanned book (on-device), store submissions.
-- **Last full check:** 638 unit tests, lint and typecheck green. At T1.4.4: 61 e2e tests and all 10 bench scenarios passed.
+- **Last full check (2026-11-27):** 646 unit tests, 67 e2e, all bench scenarios, lint and typecheck green. At T1.4.4: 61 e2e tests and all 10 bench scenarios passed.
 
 ## How the user wants to work
 - **Keep implementing `IMPLEMENTATION.md` tasks in order until the user says stop.** "continue" means: go on to the next task.
@@ -91,6 +91,7 @@ _Last updated: 2026-11-26, after the toolbar/marker-bar review and fling profili
 - **Theme filter:** the GPU SVG filter has a constant `url()`, so anything that caches a drawn bitmap (crops, windows) must key on the theme matrix (`filterKey`). Otherwise it keeps the old theme.
 - **Bench (headless, software GPU):** the first frame after a layout switch takes about 55 ms, which Playwright reports as a long task with no script running. `scroll-split-2` therefore budgets long tasks only during the scroll phase. If a bench run hangs, kill the stale process and rerun with a timeout.
 - **e2e:** on tall pages, mouse coordinates can fall outside the viewport, so drag near the top of the page (`r.y + 200`).
+- **Page sharpness:** a page canvas must land 1:1 on device pixels (exact render width, `pixelExactCss`, slots snapped to the live grid phase including scroll). Chrome keeps `scrollTop` in whole CSS px, so at DPR 1.5 odd offsets are half-pixels. Don't reintroduce width quantization or CSS-stretched full renders; `sharpness.spec.ts` guards it.
 - **Lint:** react-hooks exhaustive-deps applies to the memoized `scrollerRef` getters in `BookView`. Core forbids non-null assertions; use `?? fallback`.
 
 ## Updating this file

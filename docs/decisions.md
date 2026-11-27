@@ -120,7 +120,7 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **Declarative scheduling:** each frame the scroller computes the wanted renders with `core/render/planRenders` (visible → two pages ahead in the scroll direction → one behind → marker/Return pages at low res) and hands the list to `RenderScheduler.setWanted`, which aborts running renders no longer wanted, queues the missing ones, and runs two at a time in order. Slots don't own bitmaps: they draw the best cached one (exact, else the smallest larger, else the largest smaller as a preview), so the canvas keeps its own copy and the cache may evict freely.
 - **Cache:** `core/render/BudgetCache` (LRU via Map order, sizes in pixels, pinned keys never evicted). Wanted renders are pinned; on-screen canvases are reported as external usage against the same budget (CLAUDE.md "every canvas and bitmap goes through the render cache"). Evicted bitmaps are `close()`d; a page with no cached bitmap left gets PDF.js `page.cleanup()`.
 - **New setting `memory.renderCacheMB`** (0 = automatic: 150 MB desktop, 60 MB tablet, per §4). T1.1.4 says the budget comes "from settings" but the settings model had no field for it; added as a validated 0–2048 integer.
-- **Two-stage rendering:** scroll speed is smoothed (one Page Down isn't a fling); above ~1.5 px/ms the wanted widths drop to 0.5×, and 120 ms after the last scroll event an idle pass asks for full quality. Widths are DPR-capped at 2, pixel-capped at 16 MP, and quantized to 16 px so tiny layout changes reuse bitmaps.
+- **Two-stage rendering:** scroll speed is smoothed (one Page Down isn't a fling); above ~1.5 px/ms the wanted widths drop to 0.5×, and 120 ms after the last scroll event an idle pass asks for full quality. Widths are DPR-capped at 2, pixel-capped at 16 MP, and quantized to 16 px so tiny layout changes reuse bitmaps. _(Superseded 2026-11-27: full quality is the exact device width; see "Pixel-exact page display".)_
 - **Tiles at high zoom moved to T1.1.5:** with fit-width only, a page never exceeds the 16 MP cap; tiles become necessary with custom zoom, which T1.1.5 adds.
 - **Frame budgets of one 60 Hz frame are 17.5 ms, not 16.7:** rAF deltas sit at 16.67 ms ± ~0.1 ms of vsync jitter, so a 16.7 ms p95 failed with zero dropped frames; 17.5 still fails any dropped frame (~33 ms). Changed in `bench/budgets.json` for every such budget.
 
@@ -397,3 +397,16 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
   - Markers are borderless pills tinted 14% with their own palette color, darker on hover and press.
   - "Add marker" is a bookmark-plus icon with a "Marker" label, icon-only below 900 px.
   - Heights follow `--tool-size` (44 px on touch). The accessible name is now "Return" (was "↩ Return").
+
+## Pixel-exact page display (2026-11-27, user report: "letters always look kinda blurry on the tablet")
+- **Cause:** the full-quality bitmap never landed 1:1 on device pixels, so the browser resampled every pixel and text stayed soft after the sharp pass ("tries to focus but never to a good amount"). Three offenders, all measured at DPR 1.5:
+  - The render width was quantized to 16 px, while the canvas was stretched to the sheet's CSS width: about 1.5 device px of stretch on a page.
+  - Slots were placed at fractional device offsets. The scroller itself sits at 84.375 CSS px (toolbar heights are `calc(… × --ui-scale)`).
+  - Chrome keeps `scrollTop` in whole CSS px, so at DPR 1.5 every odd scroll offset is half a device pixel. Chrome's compositor does not snap it (a screenshot showed blur there). Snapping our own scroll writes doesn't help, because Chrome rounds them again.
+- **Fix:**
+  - Full quality renders at `round(cssWidth × dpr)`. The low-res stage and 16 MP-capped renders still quantize to 16 px: they are stretched anyway.
+  - A canvas holding the exact-width bitmap gets CSS size `bitmap / dpr` (`pixelExactCss`), at most a third of a CSS px off the sheet; anything else fills the sheet.
+  - Slot and crop offsets snap to the grid relative to the content's live origin, i.e. the container position minus the scroll (`snapToDevice` with an origin). The origin is measured on layout changes only. On scroll, slots are re-snapped only when the grid phase changes: a few transform writes, no layout, no render.
+  - The detail overlay uses the DPR as its scale, so it lands on the same grid.
+- **Evidence:** mean |screen − bitmap| over a text crop, in headless Chrome at DPR 1.5: before 4.2–4.9 in every case; after 1.1–3.0, including the half-pixel scroll. Regression test: `e2e/web-harness/sharpness.spec.ts`. Bench unchanged.
+- **Limit:** a scan is only as sharp as its images. A 300 dpi scan shown wider than its native pixels still looks soft; this fix removes our extra blur, not the scan's.

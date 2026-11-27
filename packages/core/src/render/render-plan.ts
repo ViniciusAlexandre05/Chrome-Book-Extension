@@ -24,8 +24,11 @@ export type RenderPriority = (typeof PRIORITY)[keyof typeof PRIORITY];
 
 /**
  * Device-pixel width to render a page shown `cssWidth` px wide, for a page of aspect
- * `height / width`. Capped by DPR and by total pixels, quantized to 16 px so tiny layout changes
- * reuse cached bitmaps instead of re-rendering.
+ * `height / width`. Capped by DPR and by total pixels.
+ *
+ * Full quality is the exact device width, so the bitmap lands 1:1 on device pixels: even a 0.1%
+ * stretch makes the browser resample every pixel and text looks soft. The low-res stage and
+ * capped renders are stretched anyway, so they quantize to 16 px for cache reuse.
  */
 export function renderWidth(
   cssWidth: number,
@@ -34,10 +37,35 @@ export function renderWidth(
   quality: RenderQuality,
 ): number {
   const ratio = Math.min(MAX_DPR, Math.max(1, dpr || 1));
-  let w = cssWidth * ratio * (quality === 'low' ? LOW_RES_FACTOR : 1);
+  const w = cssWidth * ratio * (quality === 'low' ? LOW_RES_FACTOR : 1);
   const maxW = Math.sqrt(MAX_BITMAP_PIXELS / Math.max(aspect, 1e-3));
-  if (w > maxW) w = maxW;
+  if (w > maxW) return Math.max(16, Math.round(maxW / 16) * 16);
+  if (quality === 'full') return Math.max(16, Math.round(w));
   return Math.max(16, Math.round(w / 16) * 16);
+}
+
+/**
+ * Rounds a CSS-px offset to the device-pixel grid: a canvas at a half-pixel offset blurs.
+ * `origin` is where the offset is measured from, in viewport CSS px (a container that itself
+ * sits off the grid, e.g. below a toolbar of calc()'d height): the sum lands on the grid.
+ */
+export function snapToDevice(cssPx: number, dpr: number, origin = 0): number {
+  const d = dpr || 1;
+  return Math.round((cssPx + origin) * d) / d - origin;
+}
+
+/**
+ * CSS size that shows a `width`×`height` device-px bitmap 1:1, or null when the DPR is above
+ * the cap (the bitmap is upscaled then, so exactness buys nothing).
+ */
+export function pixelExactCss(
+  width: number,
+  height: number,
+  dpr: number,
+): { width: number; height: number } | null {
+  const d = dpr || 1;
+  if (d < 1 || d > MAX_DPR) return null;
+  return { width: width / d, height: height / d };
 }
 
 /** A sub-rectangle of a page render, in device px of the page rendered at `width`. */
