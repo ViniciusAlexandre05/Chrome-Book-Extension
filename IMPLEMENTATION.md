@@ -356,7 +356,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - Palette slots are resolved through the theme. Highlighter blend: `multiply` on light themes, `screen` on dark ones.
   - Ink is baked into cached page bitmaps.
   - Acceptance: ⚡ `ink-latency` (synthetic pointer events) shows no frame over budget; ⚡ `scroll-1000-inked` (200 inked pages) holds the scroll budgets.
-  - _Done 2026-11-30 · HASH · Core `strokeOutline` (perfect-freehand) + Path2D cache; ink baked into the page canvas and detail overlay after the page bitmap; wet layer per pane drawn in the pointer handler; highlighter multiply/screen by theme. ⚡ ink-latency p95 16.7 ms, 0 dropped frames, 0 long tasks; scroll-1000 and theme-switch unchanged. `scroll-1000-inked` moved to T1.5.5 (needs ink loaded from storage)._
+  - _Done 2026-11-30 · eccf6fd · Core `strokeOutline` (perfect-freehand) + Path2D cache; ink baked into the page canvas and detail overlay after the page bitmap; wet layer per pane drawn in the pointer handler; highlighter multiply/screen by theme. ⚡ ink-latency p95 16.7 ms, 0 dropped frames, 0 long tasks; scroll-1000 and theme-switch unchanged. `scroll-1000-inked` moved to T1.5.5 (needs ink loaded from storage)._
 
 - [ ] **T1.5.5 Ink persistence** 🧪
   - Spec: §5.1.
