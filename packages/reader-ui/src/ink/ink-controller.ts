@@ -13,6 +13,7 @@ import {
   type PointerFacts,
   type Stroke,
 } from '@reader/core';
+import type { InkPalette } from './ink-paint';
 
 export interface InkStyle {
   tool: InkTool;
@@ -21,7 +22,10 @@ export interface InkStyle {
   width: number;
 }
 
-/** What changed on a page: an edit (`change`), or the whole page (loaded, unloaded). */
+/** `page` for changes that affect every page (theme colors, pressure curve). */
+export const ALL_PAGES = -1;
+
+/** What changed on a page: an edit (`change`), or the whole page (loaded, unloaded, restyled). */
 export type InkListener = (page: number, change: InkChange | null) => void;
 
 /** Eraser reach around the pointer path, in page points (about a fingertip on a letter page). */
@@ -44,6 +48,10 @@ export class InkController {
   private writing: InkTool = 'pen';
   /** The page edited last: where undo/redo act. */
   private lastPage: number | null = null;
+  private look: { palette: InkPalette; pressureCurve: number } = {
+    palette: { ink: [], highlight: [], blend: 'multiply' },
+    pressureCurve: 1,
+  };
 
   constructor(presets: { pen: readonly InkPreset[]; highlighter: readonly InkPreset[] }) {
     this.penPresets = presets.pen;
@@ -89,6 +97,27 @@ export class InkController {
     const list = tool === 'pen' ? this.penPresets : this.highlighterPresets;
     const p = list[this.preset[tool]] ?? list[0] ?? { slot: 0, width: tool === 'pen' ? 1 : 12 };
     return { tool, slot: p.slot, width: p.width };
+  }
+
+  /** Colors (theme) and pressure response: every page repaints when they change. */
+  setLook(palette: InkPalette, pressureCurve: number): void {
+    const p = this.look.palette;
+    const same =
+      p.blend === palette.blend &&
+      p.ink.join() === palette.ink.join() &&
+      p.highlight.join() === palette.highlight.join() &&
+      this.look.pressureCurve === pressureCurve;
+    if (same) return;
+    this.look = { palette, pressureCurve };
+    this.emit(ALL_PAGES, null);
+  }
+
+  palette(): InkPalette {
+    return this.look.palette;
+  }
+
+  pressureCurve(): number {
+    return this.look.pressureCurve;
   }
 
   /** Tool state changed (toolbar, `D`): views update their cursor, the toolbar its buttons. */

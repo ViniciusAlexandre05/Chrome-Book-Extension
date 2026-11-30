@@ -1683,3 +1683,13 @@
 .page-scroller[data-ink='erase'] {
   cursor: cell;
 }
+
+/* The stroke being written (§5.2 wet layer): over the pages, never in the way of input. */
+.page-scroller__wet {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  display: none;
+  pointer-events: none;
+}

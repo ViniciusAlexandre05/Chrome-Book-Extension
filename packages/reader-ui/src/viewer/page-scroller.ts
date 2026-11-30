@@ -17,10 +17,13 @@ import {
   scrollTopForZoom,
   snapClip,
   snapToDevice,
+  strokeOutline,
   visiblePageRect,
   visibleRange,
   wheelZoomFactor,
   type Crop,
+  type InkChange,
+  type Stroke,
   type PageLayout,
   type PageSize,
   type RenderClip,
@@ -28,8 +31,9 @@ import {
   type WantedRender,
   type ZoomMode,
 } from '@reader/core';
-import type { InkController } from '../ink/ink-controller';
+import { ALL_PAGES, type InkController, type InkStyle } from '../ink/ink-controller';
 import { InkInput, type InkMapper, type WetInk } from '../ink/ink-input';
+import { outlinePath, paintInk, strokeColor, type InkTransform } from '../ink/ink-paint';
 import type { RenderScheduler } from '../render/render-scheduler';
 
 export interface ScrollerOptions {
@@ -70,13 +74,25 @@ export interface ScrollerOptions {
   onZoomChange?: (mode: ZoomMode, zoom: number) => void;
   /** The book's ink (§5): pen/mouse input on the pages, and the strokes to draw. */
   ink?: InkController;
-  /** The stroke-in-progress preview (T1.5.4). */
-  wetInk?: WetInk;
 }
 
 interface Detail {
   canvas: HTMLCanvasElement;
   key: string;
+  /** What the overlay shows: the ideal page width and its clip (for painting ink on it). */
+  width: number;
+  clip: RenderClip;
+}
+
+/** The stroke in progress (§5.2 wet layer): one viewport-sized canvas over the pages. */
+interface Wet {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+  page: number;
+  style: InkStyle;
+  /** Where the canvas sits in content coordinates (CSS px). */
+  left: number;
+  top: number;
 }
 
 export interface PageLink {
@@ -120,7 +136,7 @@ const DETAIL_MARGIN = 96;
  * have DOM nodes; the scheduler renders what each frame needs, in priority order, into its
  * budgeted cache, and slots draw the best bitmap available (a low-res one while moving fast).
  */
-export class PageScroller implements InkMapper {
+export class PageScroller implements InkMapper, WetInk {
   private readonly container: HTMLElement;
   private readonly content: HTMLDivElement;
   private readonly slots = new Map<number, Slot>();
@@ -189,6 +205,7 @@ export class PageScroller implements InkMapper {
   } | null = null;
   private pinchFrame = 0;
   private readonly inkInput: InkInput | null = null;
+  private wet: Wet | null = null;
   private readonly unsubscribeInk: () => void = () => {};
 
   constructor(container: HTMLElement, options: ScrollerOptions) {
@@ -233,10 +250,14 @@ export class PageScroller implements InkMapper {
     this.resizeObserver.observe(container);
     const ink = options.ink;
     if (ink) {
-      this.inkInput = new InkInput(container, this, ink, options.wetInk ?? null);
-      this.unsubscribeInk = ink.subscribe((page) => {
+      this.inkInput = new InkInput(container, this, ink, this);
+      this.unsubscribeInk = ink.subscribe((page, change) => {
+        if (page === ALL_PAGES) {
+          for (const slot of this.slots.values()) this.inkChanged(slot, null);
+          return;
+        }
         const slot = this.slots.get(page);
-        if (slot) this.inkChanged(slot);
+        if (slot) this.inkChanged(slot, change);
       });
     }
     this.update();
@@ -378,6 +399,10 @@ export class PageScroller implements InkMapper {
     this.unsubscribeReady();
     this.inkInput?.destroy();
     this.unsubscribeInk();
+    if (this.wet) {
+      this.wet.canvas.width = this.wet.canvas.height = 0;
+      this.wet = null;
+    }
     for (const page of [...this.slots.keys()]) this.removeSlot(page);
     this.content.remove();
     // Another pane may live on: release this one's renders and canvas pixels.
@@ -762,7 +787,7 @@ export class PageScroller implements InkMapper {
     el.append(sheet);
     const slot: Slot = { page, el, sheet, canvas, drawnWidth: 0, detail: null, phase: '' };
     this.buildLinks(slot);
-    this.inkChanged(slot);
+    this.inkChanged(slot, undefined);
     this.placeSlot(slot, grid);
     this.content.append(el);
     this.slots.set(page, slot);
@@ -890,15 +915,143 @@ export class PageScroller implements InkMapper {
     slot.sheet.append(layer);
   }
 
-  /** The page's ink changed (or the slot is new). */
-  private inkChanged(slot: Slot): void {
-    const n = this.opts.ink?.strokes(slot.page).length ?? 0;
+  /**
+   * The page's ink changed: `undefined` for a new slot (its first draw bakes the ink in), an
+   * edit that only adds on top is painted on top, anything else repaints the page with its ink.
+   */
+  private inkChanged(slot: Slot, change: InkChange | null | undefined): void {
+    const ink = this.opts.ink;
+    const n = ink?.strokes(slot.page).length ?? 0;
     // Stroke count for tests and debugging; empty pages carry no attribute.
     if (n > 0) slot.el.dataset.inkStrokes = String(n);
     else delete slot.el.dataset.inkStrokes;
+    if (change === undefined || !ink) return;
+    if (change && !change.redraw) {
+      const added = change.added;
+      if (slot.drawnWidth > 0) {
+        const ctx = slot.canvas.getContext('2d', { alpha: false });
+        if (ctx) this.paintPageInk(ctx, slot.page, slot.canvas.width, null, added);
+      }
+      const d = slot.detail;
+      if (d?.key) {
+        const ctx = d.canvas.getContext('2d', { alpha: false });
+        if (ctx) this.paintPageInk(ctx, slot.page, d.width, d.clip, added);
+      }
+      return;
+    }
+    slot.drawnWidth = 0; // repaint: page image, then all its ink
+    this.refresh(slot);
+    if (slot.detail) slot.detail.key = '';
+    this.refreshDetail(slot);
   }
 
-  private draw(canvas: HTMLCanvasElement, bitmap: ImageBitmap): boolean {
+  /**
+   * Bakes ink into a page canvas (§5.2 "rendered with the page"): scrolling past an inked page
+   * then costs one bitmap draw, like a plain page. `width` is the whole page's width in canvas
+   * pixels; `clip` the part a detail overlay shows.
+   */
+  private paintPageInk(
+    ctx: CanvasRenderingContext2D,
+    page: number,
+    width: number,
+    clip: RenderClip | null,
+    added: readonly Stroke[] | null = null,
+  ): void {
+    const ink = this.opts.ink;
+    if (!ink) return;
+    const strokes = added ?? ink.strokes(page);
+    if (strokes.length === 0) return;
+    const pageW = this.sizes[page]?.[0] ?? 0;
+    if (!(pageW > 0)) return;
+    const t: InkTransform = { scale: width / pageW, dx: -(clip?.x ?? 0), dy: -(clip?.y ?? 0) };
+    paintInk(ctx, strokes, ink.palette(), ink.pressureCurve(), t, added ? 'as-given' : 'layered');
+  }
+
+  // ---- wet layer (WetInk, T1.5.4) ----
+
+  beginWet(page: number, style: InkStyle): void {
+    const c = this.container;
+    const dpr = this.dpr();
+    let wet = this.wet;
+    if (!wet) {
+      const canvas = document.createElement('canvas');
+      canvas.className = 'page-scroller__wet';
+      // Low-latency path where the GPU supports it; correctness never depends on it.
+      const ctx = canvas.getContext('2d', { desynchronized: true });
+      if (!ctx) return;
+      this.content.append(canvas);
+      wet = { canvas, ctx, page, style, left: 0, top: 0 };
+      this.wet = wet;
+    }
+    wet.page = page;
+    wet.style = style;
+    // Over the viewport, in content coordinates: pens don't scroll while writing.
+    wet.left = c.scrollLeft;
+    wet.top = c.scrollTop;
+    const w = Math.max(1, Math.round(c.clientWidth * dpr));
+    const h = Math.max(1, Math.round(c.clientHeight * dpr));
+    if (wet.canvas.width !== w || wet.canvas.height !== h) {
+      wet.canvas.width = w;
+      wet.canvas.height = h;
+      this.reportCanvasPixels();
+    }
+    const cs = wet.canvas.style;
+    cs.width = `${c.clientWidth}px`;
+    cs.height = `${c.clientHeight}px`;
+    cs.transform = `translate(${wet.left}px, ${wet.top}px)`;
+    cs.mixBlendMode =
+      style.tool === 'highlighter' ? (this.opts.ink?.palette().blend ?? 'normal') : 'normal';
+    cs.display = 'block';
+  }
+
+  updateWet(points: Float32Array, length: number, predicted: Float32Array): void {
+    const wet = this.wet;
+    const ink = this.opts.ink;
+    if (!wet || !ink) return;
+    let all = points;
+    let n = length;
+    if (predicted.length > 0) {
+      all = new Float32Array(length + predicted.length);
+      all.set(points.subarray(0, length));
+      all.set(predicted, length);
+      n = all.length;
+    }
+    const outline = strokeOutline(
+      wet.style.tool,
+      wet.style.width,
+      all,
+      { pressureCurve: ink.pressureCurve(), last: false },
+      n,
+    );
+    const { ctx, canvas, page } = wet;
+    // Drawn now, in the input handler: no extra frame of waiting for rAF (§10.2 pen latency).
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const dpr = this.dpr();
+    const z = this.layout.zoom;
+    const [pw, ph] = this.sizes[page] ?? [0, 0];
+    const crop = this.cropOf(page);
+    const left = this.slotX(page) - crop[0] * pw * z;
+    const top = (this.layout.tops[page] ?? 0) - crop[1] * ph * z;
+    ctx.setTransform(z * dpr, 0, 0, z * dpr, (left - wet.left) * dpr, (top - wet.top) * dpr);
+    ctx.fillStyle = strokeColor(ink.palette(), wet.style.tool, wet.style.slot);
+    ctx.fill(outlinePath(outline));
+  }
+
+  endWet(): void {
+    const wet = this.wet;
+    if (!wet) return;
+    wet.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    wet.ctx.clearRect(0, 0, wet.canvas.width, wet.canvas.height);
+    wet.canvas.style.display = 'none';
+  }
+
+  private draw(
+    canvas: HTMLCanvasElement,
+    bitmap: ImageBitmap,
+    page: number,
+    detail: { width: number; clip: RenderClip } | null = null,
+  ): boolean {
     if (canvas.width !== bitmap.width || canvas.height !== bitmap.height) {
       canvas.width = bitmap.width;
       canvas.height = bitmap.height;
@@ -909,6 +1062,7 @@ export class PageScroller implements InkMapper {
     ctx.filter = this.filter;
     ctx.drawImage(bitmap, 0, 0);
     ctx.filter = 'none';
+    this.paintPageInk(ctx, page, detail?.width ?? canvas.width, detail?.clip ?? null);
     return true;
   }
 
@@ -916,7 +1070,7 @@ export class PageScroller implements InkMapper {
   private refresh(slot: Slot): void {
     const best = this.scheduler.best(slot.page, this.fullWidth(slot.page));
     if (!best || best.width === slot.drawnWidth) return;
-    if (!this.draw(slot.canvas, best.bitmap)) return;
+    if (!this.draw(slot.canvas, best.bitmap, slot.page)) return;
     slot.drawnWidth = best.width;
     this.sizeCanvas(slot);
     this.reportCanvasPixels();
@@ -944,10 +1098,12 @@ export class PageScroller implements InkMapper {
       const canvas = document.createElement('canvas');
       canvas.className = 'page-scroller__detail';
       slot.sheet.append(canvas);
-      slot.detail = { canvas, key: '' };
+      slot.detail = { canvas, key: '', width: d.width, clip: d.clip };
     }
     const { canvas } = slot.detail;
-    if (!this.draw(canvas, bitmap)) return;
+    slot.detail.width = d.width;
+    slot.detail.clip = d.clip;
+    if (!this.draw(canvas, bitmap, slot.page, d)) return;
     canvas.style.left = `${d.clip.x / d.scale}px`;
     canvas.style.top = `${d.clip.y / d.scale}px`;
     canvas.style.width = `${d.clip.width / d.scale}px`;
@@ -971,6 +1127,7 @@ export class PageScroller implements InkMapper {
       px += s.canvas.width * s.canvas.height;
       if (s.detail) px += s.detail.canvas.width * s.detail.canvas.height;
     }
+    if (this.wet) px += this.wet.canvas.width * this.wet.canvas.height;
     this.scheduler.setExternalPixels(px, this.opts.owner);
   }
 

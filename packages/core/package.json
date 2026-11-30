@@ -11,5 +11,8 @@
   },
   "devDependencies": {
     "fast-check": "4.10.2"
+  },
+  "dependencies": {
+    "perfect-freehand": "1.2.3"
   }
 }

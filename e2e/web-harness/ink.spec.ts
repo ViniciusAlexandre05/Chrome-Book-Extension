@@ -11,7 +11,7 @@ const firstPage = (page: Page) => page.locator('.page-scroller__page[data-page="
 const strokes = async (page: Page) =>
   Number((await firstPage(page).getAttribute('data-ink-strokes')) ?? 0);
 
-/** A point inside page 1, away from links: fractions of the page box. */
+/** A point inside page 1 (fractions of its box; 0.3, 0.15 is blank paper above the heading). */
 async function at(page: Page, fx: number, fy: number) {
   const box = await firstPage(page).boundingBox();
   if (!box) throw new Error('page 1 not laid out');
@@ -19,7 +19,7 @@ async function at(page: Page, fx: number, fy: number) {
 }
 
 async function mouseStroke(page: Page) {
-  const a = await at(page, 0.3, 0.3);
+  const a = await at(page, 0.3, 0.15);
   await page.mouse.move(a.x, a.y);
   await page.mouse.down();
   for (let i = 1; i <= 8; i++) await page.mouse.move(a.x + i * 12, a.y + i * 4);
@@ -28,7 +28,7 @@ async function mouseStroke(page: Page) {
 
 /** A pen stroke through CDP (pointerType pen); `button` 'right' = the barrel button held. */
 async function penStroke(cdp: CDPSession, page: Page, button: 'left' | 'right' = 'left') {
-  const a = await at(page, 0.3, 0.3);
+  const a = await at(page, 0.3, 0.15);
   const buttons = button === 'left' ? 1 : 2;
   const send = (type: string, x: number, y: number, extra = {}) =>
     cdp.send('Input.dispatchMouseEvent', {
@@ -91,7 +91,7 @@ test('touch never writes, even in draw mode', async ({ browser }) => {
   await open(page);
   await page.keyboard.press('d');
   const cdp = await page.context().newCDPSession(page);
-  const a = await at(page, 0.3, 0.3);
+  const a = await at(page, 0.3, 0.15);
   await cdp.send('Input.dispatchTouchEvent', {
     type: 'touchStart',
     touchPoints: [{ x: a.x, y: a.y, id: 1 }],
@@ -106,4 +106,76 @@ test('touch never writes, even in draw mode', async ({ browser }) => {
   await page.waitForTimeout(200);
   expect(await strokes(page)).toBe(0);
   await context.close();
+});
+
+/** Darkest and lightest luma in a 7×7 device-pixel patch of page 1's canvas around a point. */
+async function patch(page: Page, x: number, y: number) {
+  return page.evaluate(
+    ({ x, y }) => {
+      type Ctx = {
+        getImageData(x: number, y: number, w: number, h: number): { data: Uint8ClampedArray };
+      };
+      type Canvas = {
+        width: number;
+        getBoundingClientRect(): { left: number; top: number; width: number };
+        getContext(t: '2d'): Ctx | null;
+      };
+      const doc = (
+        globalThis as unknown as { document: { querySelector(s: string): Canvas | null } }
+      ).document;
+      const c = doc.querySelector('.page-scroller__sheet > canvas[data-page="0"]');
+      const ctx = c?.getContext('2d');
+      if (!c || !ctx) return { min: -1, max: -1 };
+      const r = c.getBoundingClientRect();
+      const k = c.width / r.width;
+      const px = Math.round((x - r.left) * k) - 3;
+      const py = Math.round((y - r.top) * k) - 3;
+      const d = ctx.getImageData(px, py, 7, 7).data;
+      let min = 255;
+      let max = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        const l = 0.2126 * (d[i] ?? 0) + 0.7152 * (d[i + 1] ?? 0) + 0.0722 * (d[i + 2] ?? 0);
+        min = Math.min(min, l);
+        max = Math.max(max, l);
+      }
+      return { min, max };
+    },
+    { x, y },
+  );
+}
+
+/** The middle of the strokes the helpers above draw. */
+const mid = async (page: Page) => {
+  const a = await at(page, 0.3, 0.15);
+  return { x: a.x + 48, y: a.y + 16 };
+};
+
+test('ink is drawn on the page in the theme ink color; erasing restores the page', async ({
+  page,
+}) => {
+  await open(page);
+  const m = await mid(page);
+  const before = await patch(page, m.x, m.y);
+  expect(before.min).toBeGreaterThan(150); // blank paper there
+
+  await page.keyboard.press('d');
+  await mouseStroke(page);
+  await expect.poll(async () => (await patch(page, m.x, m.y)).min).toBeLessThan(80);
+  // The wet layer is put away once the stroke is on the page.
+  await expect(page.locator('.page-scroller__wet')).toBeHidden();
+
+  // Night: the same stroke turns light on the dark page (palette slot, not a stored color).
+  await page.getByRole('button', { name: 'Appearance' }).click();
+  await page
+    .getByRole('dialog', { name: 'Appearance' })
+    .getByRole('radio', { name: 'Night' })
+    .check();
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await patch(page, m.x, m.y)).max).toBeGreaterThan(150);
+
+  // Erase (pen barrel) brings the plain page back.
+  const cdp = await page.context().newCDPSession(page);
+  await penStroke(cdp, page, 'right');
+  await expect.poll(() => strokes(page)).toBe(0);
+  await expect.poll(async () => (await patch(page, m.x, m.y)).max).toBeLessThan(90);
 });

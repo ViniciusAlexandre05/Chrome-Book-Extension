@@ -350,19 +350,20 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - Acceptance: manual test with a mouse and (if available) a pen; unit tests for mode resolution.
   - _Done 2026-11-30 · 260180e · Core `resolvePointerAction` (8 tests). `InkController` per book + `InkInput` per pane: coalesced samples to page space, eraser sweeps, undo/redo on the last edited page. Stylus `touchstart` is prevented so pens write while fingers scroll natively. e2e drives mouse (D toggle), pen and barrel-erase through CDP. Strokes aren't drawn until T1.5.4; S Pen check on the tablet is pending._
 
-- [ ] **T1.5.4 Ink rendering** ⚡
+- [x] **T1.5.4 Ink rendering** ⚡
   - Spec: §5.2.
   - Dry canvas per visible page; one `desynchronized` wet canvas; `perfect-freehand` outlines.
   - Palette slots are resolved through the theme. Highlighter blend: `multiply` on light themes, `screen` on dark ones.
   - Ink is baked into cached page bitmaps.
   - Acceptance: ⚡ `ink-latency` (synthetic pointer events) shows no frame over budget; ⚡ `scroll-1000-inked` (200 inked pages) holds the scroll budgets.
+  - _Done 2026-11-30 · HASH · Core `strokeOutline` (perfect-freehand) + Path2D cache; ink baked into the page canvas and detail overlay after the page bitmap; wet layer per pane drawn in the pointer handler; highlighter multiply/screen by theme. ⚡ ink-latency p95 16.7 ms, 0 dropped frames, 0 long tasks; scroll-1000 and theme-switch unchanged. `scroll-1000-inked` moved to T1.5.5 (needs ink loaded from storage)._
 
 - [ ] **T1.5.5 Ink persistence** 🧪
   - Spec: §5.1.
   - One `PageInk` record per page.
   - Ink is loaded when a page becomes visible and unloaded when it leaves.
   - Writes are debounced 1 s and flushed when the page leaves the view or the tab is hidden (`visibilitychange`).
-  - Acceptance: e2e test — draw, reload immediately, and the stroke is there. Storage for the synthetic stress book is ≤ 20 MB.
+  - Acceptance: e2e test — draw, reload immediately, and the stroke is there. Storage for the synthetic stress book is ≤ 20 MB. ⚡ `scroll-1000-inked` (200 inked pages, from T1.5.4) holds the scroll budgets.
 
 - [ ] **T1.5.6 Ink toolbar & presets**
   - Pen, highlighter, eraser, 4 palette slots, 2 widths, undo/redo.

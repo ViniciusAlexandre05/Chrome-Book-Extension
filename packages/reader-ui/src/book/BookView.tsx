@@ -53,6 +53,7 @@ import { Indexer } from '../indexer/indexer';
 import { useSettings, useSettingsStore } from '../app-context';
 import { useKeepAwake } from './use-keep-awake';
 import { InkController } from '../ink/ink-controller';
+import { inkPalette } from '../ink/ink-paint';
 import { EquationPopup } from './EquationPopup';
 import { EquationWindow } from './EquationWindow';
 import { EquationSheet } from './EquationSheet';
@@ -243,7 +244,9 @@ export function BookView({
   const schedulerRef = useRef<RenderScheduler | null>(null);
   const settings = useSettings();
   useKeepAwake(settings.ui.keepScreenOnMinutes);
-  const { penPresets, highlighterPresets, drawToggleKey } = settings.ink;
+  const { penPresets, highlighterPresets, drawToggleKey, pressureCurve } = settings.ink;
+  // Ink colors come from the theme (palette slots, §10.1); pages repaint when they change.
+  useEffect(() => ink.setLook(inkPalette(theme), pressureCurve), [ink, theme, pressureCurve]);
   useEffect(
     () => ink.setPresets({ pen: penPresets, highlighter: highlighterPresets }),
     [ink, penPresets, highlighterPresets],

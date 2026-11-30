@@ -11,10 +11,10 @@ export interface InkMapper {
 
 /** Draws the stroke in progress (the wet layer, T1.5.4). */
 export interface WetInk {
-  begin(page: number, style: InkStyle): void;
+  beginWet(page: number, style: InkStyle): void;
   /** All points so far (page space, `[x, y, pressure]…`), plus predicted ones not yet real. */
-  update(points: Float32Array, length: number, predicted: Float32Array): void;
-  end(): void;
+  updateWet(points: Float32Array, length: number, predicted: Float32Array): void;
+  endWet(): void;
 }
 
 /** A press on these is theirs, not ink (equation links, buttons on the page). */
@@ -146,8 +146,8 @@ export class InkInput {
     };
     this.active = a;
     this.push(a, hit.x, hit.y, e.pressure);
-    this.wet?.begin(hit.page, style);
-    this.wet?.update(a.points, a.length, new Float32Array(0));
+    this.wet?.beginWet(hit.page, style);
+    this.wet?.updateWet(a.points, a.length, new Float32Array(0));
   };
 
   private readonly onMove = (e: PointerEvent): void => {
@@ -171,7 +171,7 @@ export class InkInput {
       const p = this.mapper.toPage(a.page, s.clientX, s.clientY);
       ahead.set([p.x, p.y, this.pressure(a, s.pressure)], i * POINT_STRIDE);
     });
-    this.wet.update(a.points, a.length, ahead);
+    this.wet.updateWet(a.points, a.length, ahead);
   };
 
   private readonly onUp = (e: PointerEvent): void => {
@@ -182,7 +182,7 @@ export class InkInput {
       a.gesture.end();
       return;
     }
-    this.wet?.end();
+    this.wet?.endWet();
     this.ink.commit(a.page, a.points.slice(0, a.length), a.style);
   };
 
@@ -196,7 +196,7 @@ export class InkInput {
     this.active = null;
     if (!a) return;
     if (a.kind === 'erase') a.gesture.end();
-    else this.wet?.end();
+    else this.wet?.endWet();
   }
 
   private eraseTo(a: Extract<Active, { kind: 'erase' }>, clientX: number, clientY: number): void {
