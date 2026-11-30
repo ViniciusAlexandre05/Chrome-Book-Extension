@@ -51,6 +51,7 @@ import { TrimMeasurer } from '../pdf/trim-measurer';
 import { makeThumbnail } from '../pdf/thumbnail';
 import { Indexer } from '../indexer/indexer';
 import { useSettings, useSettingsStore } from '../app-context';
+import { useKeepAwake } from './use-keep-awake';
 import { EquationPopup } from './EquationPopup';
 import { EquationWindow } from './EquationWindow';
 import { EquationSheet } from './EquationSheet';
@@ -237,6 +238,7 @@ export function BookView({
   const referencesRef = useRef<IndexSnapshot['references']>([]);
   const schedulerRef = useRef<RenderScheduler | null>(null);
   const settings = useSettings();
+  useKeepAwake(settings.ui.keepScreenOnMinutes);
   const hoverDelay = useRef(settings.equations.hoverDelayMs);
   hoverDelay.current = settings.equations.hoverDelayMs;
   /** The equation preview under the pointer (set once per hover, not per frame). */

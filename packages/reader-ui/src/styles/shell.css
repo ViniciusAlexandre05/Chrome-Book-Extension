@@ -284,7 +284,8 @@
   gap: var(--space-2);
 }
 
-.appearance__number input {
+.appearance__number input,
+.appearance__number select {
   width: 6em;
   height: var(--control-height);
   padding: 0 var(--space-2);
@@ -295,9 +296,37 @@
   font: inherit;
 }
 
-.appearance__number input:focus-visible {
+/* The keep-screen-on choices are words, not a number: their own width. */
+.appearance__number select {
+  width: auto;
+  min-width: 0;
+}
+
+.appearance__number input:focus-visible,
+.appearance__number select:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
+}
+
+/* Rotation lock: Auto · Portrait · Landscape on one row (T2.2.4). */
+.appearance__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.appearance__choices legend {
+  margin-bottom: var(--space-1);
+}
+
+.appearance__choices label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-height);
 }
 
 /* Page image sliders (T2.2.5). */

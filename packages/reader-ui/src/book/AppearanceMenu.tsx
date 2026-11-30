@@ -3,10 +3,12 @@ import {
   DEFAULT_PAGE_IMAGE,
   THEME_PRESET_IDS,
   THEME_PRESETS,
+  type OrientationLock,
   type PageImageAdjust,
   type ThemePresetId,
 } from '@reader/core';
 import { useSettings, useSettingsStore } from '../app-context';
+import { usePlatform } from '../platform-context';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
@@ -27,6 +29,17 @@ const PAGE_IMAGE_SLIDERS: {
   { key: 'sharpen', label: 'Sharpen (scans)', min: 0, max: 1, text: pct },
 ];
 
+/** Keep-screen-on choices (T2.2.4): idle minutes, 0 = off. */
+const KEEP_ON_MINUTES = [0, 5, 10, 30, 60, 120];
+const keepOnText = (m: number) =>
+  m === 0 ? 'Off' : m < 60 ? `Until ${m} min idle` : `Until ${m / 60} h idle`;
+
+const ORIENTATIONS: { value: OrientationLock; label: string }[] = [
+  { value: 'auto', label: 'Auto' },
+  { value: 'portrait', label: 'Portrait' },
+  { value: 'landscape', label: 'Landscape' },
+];
+
 /**
  * Appearance popover (§10.1): theme presets, this book's original colors, warm filter, extra dim,
  * and when dark themes apply. Every control previews live; the store saves.
@@ -39,6 +52,8 @@ export function AppearanceMenu({ onAdjustTrim }: { onAdjustTrim?: () => void }) 
   const panel = useRef<HTMLDivElement>(null);
   const id = useId();
   const t = settings.theme;
+  const canRotate = usePlatform().setOrientation !== undefined;
+  const keepOn = settings.ui.keepScreenOnMinutes;
 
   // Esc closes and returns focus; a click outside closes.
   useEffect(() => {
@@ -281,6 +296,45 @@ export function AppearanceMenu({ onAdjustTrim }: { onAdjustTrim?: () => void }) 
             />
             {THEME_PRESETS[t.darkPreset].name} from {t.darkSchedule.from} to {t.darkSchedule.to}
           </label>
+
+          <fieldset className="appearance__group">
+            <legend>Screen</legend>
+            <label className="appearance__number">
+              <span>Keep screen on</span>
+              <select
+                value={keepOn}
+                onChange={(e) =>
+                  store.update('global', {
+                    ui: { keepScreenOnMinutes: Number(e.currentTarget.value) },
+                  })
+                }
+              >
+                {[...new Set([...KEEP_ON_MINUTES, keepOn])]
+                  .sort((a, b) => a - b)
+                  .map((m) => (
+                    <option key={m} value={m}>
+                      {keepOnText(m)}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            {canRotate && (
+              <fieldset className="appearance__choices">
+                <legend>Rotation</legend>
+                {ORIENTATIONS.map((o) => (
+                  <label key={o.value}>
+                    <input
+                      type="radio"
+                      name={`${id}-rotation`}
+                      checked={settings.ui.orientation === o.value}
+                      onChange={() => store.update('global', { ui: { orientation: o.value } })}
+                    />
+                    {o.label}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+          </fieldset>
         </div>
       )}
     </div>

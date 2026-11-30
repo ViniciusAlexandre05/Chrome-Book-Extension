@@ -125,6 +125,15 @@ export function ReaderApp({ platform, settings, initialUrl, repos }: ReaderAppPr
     );
   }, [theme, resolved, minutes]);
 
+  // Rotation lock (T2.2.4): app-wide, on hosts that can lock it.
+  const orientation = resolved.ui.orientation;
+  useEffect(() => {
+    if (!ready) return;
+    platform.setOrientation?.(orientation).catch((err: unknown) => {
+      if (import.meta.env.DEV) console.error('rotation lock failed', err);
+    });
+  }, [platform, orientation, ready]);
+
   if (!ready) return null;
   return (
     <PlatformProvider platform={platform}>

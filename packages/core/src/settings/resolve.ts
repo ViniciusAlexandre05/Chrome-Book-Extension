@@ -56,6 +56,8 @@ const RULES: Record<string, Rule> = {
   'ui.density': oneOf('comfortable', 'compact'),
   'ui.focusModeDelayMs': range(500, 10000, true),
   'ui.reduceMotion': oneOf('system', 'on', 'off'),
+  'ui.keepScreenOnMinutes': range(0, 120, true),
+  'ui.orientation': oneOf('auto', 'portrait', 'landscape'),
   'input.gestures.twoFingerTap': GESTURES,
   'input.gestures.threeFingerTap': GESTURES,
   'memory.renderCacheMB': range(0, 2048, true),

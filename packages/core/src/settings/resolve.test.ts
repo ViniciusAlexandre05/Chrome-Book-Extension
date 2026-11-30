@@ -226,3 +226,20 @@ describe('page.manualCrop', () => {
     }
   });
 });
+
+describe('tablet comfort settings (T2.2.4)', () => {
+  it('defaults: screen kept on for 10 idle minutes, rotation follows the device', () => {
+    expect(resolveSettings().ui.keepScreenOnMinutes).toBe(10);
+    expect(resolveSettings().ui.orientation).toBe('auto');
+  });
+
+  it('clamps minutes to whole 0–120 and rejects unknown orientations', () => {
+    const s = resolveSettings({
+      ui: { keepScreenOnMinutes: 500, orientation: 'sideways' as 'auto' },
+    });
+    expect(s.ui.keepScreenOnMinutes).toBe(120);
+    expect(s.ui.orientation).toBe('auto');
+    expect(resolveSettings({ ui: { keepScreenOnMinutes: 2.6 } }).ui.keepScreenOnMinutes).toBe(3);
+    expect(resolveSettings({ ui: { orientation: 'landscape' } }).ui.orientation).toBe('landscape');
+  });
+});

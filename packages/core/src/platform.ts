@@ -67,6 +67,9 @@ export type SaveResult = 'saved' | 'cancelled';
 /** `saved` means sharing wasn't available and the file was saved instead. */
 export type ShareResult = 'shared' | 'saved' | 'cancelled';
 
+/** Rotation lock: `auto` follows the device (and the system rotation setting). */
+export type OrientationLock = 'auto' | 'portrait' | 'landscape';
+
 export interface WakeLockHandle {
   /** False when the platform can't keep the screen on, or the lock was lost and not regained. */
   readonly active: boolean;
@@ -116,6 +119,12 @@ export interface Platform {
 
   /** Keep the screen on until released. The host re-acquires it when the page becomes visible. */
   keepAwake(): Promise<WakeLockHandle>;
+
+  /**
+   * Lock the screen rotation (T2.2.4). Hosts that can't (browsers outside fullscreen) leave this
+   * out, and the UI hides the setting.
+   */
+  setOrientation?(lock: OrientationLock): Promise<void>;
 
   /**
    * Files the host hands to the app from outside (Android "Open with" or share, v2): the listener

@@ -2,6 +2,7 @@
  * Settings (PLAN.md §10.3). Stored as one partial record per level (global → folder → book);
  * `resolveSettings` merges them over the defaults, the more specific level winning.
  */
+import type { OrientationLock } from '../platform.ts';
 import type { ThemePresetId } from '../theme/presets.ts';
 
 /** `HH:MM`, 24-hour, local time. */
@@ -92,6 +93,13 @@ export interface UiSettings {
   reduceMotion: 'system' | 'on' | 'off';
   /** Optional 20-20-20 nudge, off by default (§10.1). */
   breakReminder: boolean;
+  /**
+   * Keep the screen on while a book is open (§10.1, T2.2.4), until this many minutes pass with
+   * no input; 0 = off (the system timeout applies), 1–120.
+   */
+  keepScreenOnMinutes: number;
+  /** Rotation lock (T2.2.4); only hosts with `Platform.setOrientation` apply it. */
+  orientation: OrientationLock;
 }
 
 export type GestureAction = 'none' | 'undo' | 'redo' | 'return' | 'toggle-focus-mode';

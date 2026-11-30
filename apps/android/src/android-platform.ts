@@ -2,6 +2,7 @@ import {
   checkRange,
   PlatformError,
   type OpenedFile,
+  type OrientationLock,
   type Platform,
   type RestoreResult,
   type WakeLockHandle,
@@ -25,6 +26,8 @@ export interface NativeBridge {
   /** Gives up the kept access (the book was removed from the Library). */
   release(uri: string): Promise<void>;
   setKeepAwake(on: boolean): Promise<void>;
+  /** Activity orientation: sensor-follows (auto) or locked to portrait / landscape. */
+  setOrientation(lock: OrientationLock): Promise<void>;
   /**
    * Documents handed over by other apps ("Open with", share). The native side holds back the ones
    * that arrive before anyone listens (the launch intent). Returns an unsubscribe function.
@@ -138,6 +141,8 @@ export function createAndroidPlatform(env: AndroidEnv): Platform {
         },
       };
     },
+
+    setOrientation: (lock) => native.setOrientation(lock),
 
     onIncomingFile(listener) {
       return native.onIncoming((doc) => listener(register(doc)));

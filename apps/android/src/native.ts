@@ -1,4 +1,5 @@
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
+import type { OrientationLock } from '@reader/core';
 import type { NativeBridge, NativeDoc } from './android-platform';
 
 /** Mirrors `ReaderNativePlugin.java`. */
@@ -8,6 +9,7 @@ interface ReaderNativePlugin {
   persist(options: { uri: string }): Promise<{ ok: boolean }>;
   release(options: { uri: string }): Promise<void>;
   setKeepAwake(options: { on: boolean }): Promise<void>;
+  setOrientation(options: { lock: OrientationLock }): Promise<void>;
   addListener(event: 'incoming', listener: (doc: NativeDoc) => void): Promise<PluginListenerHandle>;
 }
 
@@ -23,6 +25,7 @@ export function nativeBridge(): NativeBridge {
     persist: async (uri) => (await ReaderNative.persist({ uri })).ok,
     release: (uri) => ReaderNative.release({ uri }),
     setKeepAwake: (on) => ReaderNative.setKeepAwake({ on }),
+    setOrientation: (lock) => ReaderNative.setOrientation({ lock }),
     onIncoming(listener) {
       const handle = ReaderNative.addListener('incoming', listener);
       return () => void handle.then((h) => h.remove());

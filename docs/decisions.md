@@ -446,3 +446,10 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **Fling preview at ¼ scale** above 4 CSS px/ms (`PREVIEW_FACTOR`): a small gain in portrait (p95 50 → 33–50).
 - **Results:** landscape fling p95 16.8 ms (budget 22) ✓; pinch ✓; portrait fling still 33–50 ms → T2.2.3b.
 
+
+## T2.2.4 Keep screen on, rotation lock, extra dim (2026-11-30)
+- **Keep screen on while reading** (§10.1): new global setting `ui.keepScreenOnMinutes` (0 = off, 1–120, default 10). The lock is held while a book is open and released after that many minutes without input (scroll, tap, key, wheel), then retaken on the next input. Without the idle limit a tablet left on the desk with a book open would never sleep. Core `KeepAwakePolicy` holds the logic; reader-ui `useKeepAwake` (in BookView) listens to input in the capture phase and costs one comparison per event while the lock is held. The Library never holds it. Uses `Platform.keepAwake`, which existed but was never called (web: Wake Lock API; Android: `FLAG_KEEP_SCREEN_ON`).
+- **Rotation lock:** new optional `Platform.setOrientation('auto' | 'portrait' | 'landscape')` and global setting `ui.orientation` (default auto). Android implements it with `setRequestedOrientation`: `USER_PORTRAIT` / `USER_LANDSCAPE` (the 180° flip still follows the sensor), `UNSPECIFIED` for auto (back to the system rotation setting). Browsers can lock only in fullscreen, so the web hosts leave it out and the Appearance menu hides the control.
+- **Extra dim** already existed (T1.1.6b, overlay 0–80% over everything, including the bars), which goes below the system's minimum brightness. Nothing changed.
+- **UI:** an Appearance "Screen" group: Keep screen on (Off, until 5/10/30 min, 1/2 h idle) and Rotation (Auto, Portrait, Landscape) where supported.
+- **Not verified on the tablet** (it wasn't available): the native orientation call compiles and is unit-tested through the bridge fake; check it on the device next time.

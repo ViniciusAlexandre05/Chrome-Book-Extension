@@ -3,6 +3,7 @@ package app.equationreader.reader;
 import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
@@ -26,8 +27,8 @@ import java.util.concurrent.Executors;
 
 /**
  * What the WebView can't do itself (mirrored by apps/android/src/native.ts): pick PDFs and keep
- * access to them where they are (books are never copied), receive PDFs from other apps, and
- * keep the screen on. The bytes are read by {@link DocRangeHandler}.
+ * access to them where they are (books are never copied), receive PDFs from other apps, keep
+ * the screen on and lock the rotation. The bytes are read by {@link DocRangeHandler}.
  */
 @CapacitorPlugin(name = "ReaderNative")
 public class ReaderNativePlugin extends Plugin {
@@ -123,6 +124,23 @@ public class ReaderNativePlugin extends Plugin {
             } else {
                 getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             }
+            call.resolve();
+        });
+    }
+
+    /**
+     * Rotation lock (T2.2.4). The USER_ variants still honor the system rotation lock and allow
+     * the upside-down flip of the chosen orientation; "auto" hands control back to the system.
+     */
+    @PluginMethod
+    public void setOrientation(PluginCall call) {
+        String lock = call.getString("lock", "auto");
+        int requested;
+        if ("portrait".equals(lock)) requested = ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT;
+        else if ("landscape".equals(lock)) requested = ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE;
+        else requested = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
+        getActivity().runOnUiThread(() -> {
+            getActivity().setRequestedOrientation(requested);
             call.resolve();
         });
     }

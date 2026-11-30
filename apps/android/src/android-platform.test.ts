@@ -41,6 +41,7 @@ function fakeNative() {
     persistable: new Set([BOOK.uri]),
     kept: new Set<string>(),
     awake: false,
+    orientation: 'auto' as string,
     pending: null as NativeDoc | null,
   };
   const native: NativeBridge = {
@@ -56,6 +57,9 @@ function fakeNative() {
     },
     async setKeepAwake(on) {
       state.awake = on;
+    },
+    async setOrientation(lock) {
+      state.orientation = lock;
     },
     onIncoming(l) {
       listeners.add(l);
@@ -202,5 +206,13 @@ describe('createAndroidPlatform', () => {
     await b.release();
     expect(state.awake).toBe(false);
     expect(b.active).toBe(false);
+  });
+
+  it('locks the rotation natively', async () => {
+    const { platform, state } = setup();
+    await platform.setOrientation?.('landscape');
+    expect(state.orientation).toBe('landscape');
+    await platform.setOrientation?.('auto');
+    expect(state.orientation).toBe('auto');
   });
 });
