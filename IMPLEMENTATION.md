@@ -348,7 +348,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - The pen's barrel button and eraser end erase.
   - `touch-action` is managed so the browser's own gestures don't interfere.
   - Acceptance: manual test with a mouse and (if available) a pen; unit tests for mode resolution.
-  - _Done 2026-11-30 · HASH · Core `resolvePointerAction` (8 tests). `InkController` per book + `InkInput` per pane: coalesced samples to page space, eraser sweeps, undo/redo on the last edited page. Stylus `touchstart` is prevented so pens write while fingers scroll natively. e2e drives mouse (D toggle), pen and barrel-erase through CDP. Strokes aren't drawn until T1.5.4; S Pen check on the tablet is pending._
+  - _Done 2026-11-30 · 260180e · Core `resolvePointerAction` (8 tests). `InkController` per book + `InkInput` per pane: coalesced samples to page space, eraser sweeps, undo/redo on the last edited page. Stylus `touchstart` is prevented so pens write while fingers scroll natively. e2e drives mouse (D toggle), pen and barrel-erase through CDP. Strokes aren't drawn until T1.5.4; S Pen check on the tablet is pending._
 
 - [ ] **T1.5.4 Ink rendering** ⚡
   - Spec: §5.2.
