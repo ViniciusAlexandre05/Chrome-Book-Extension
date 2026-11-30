@@ -1674,3 +1674,12 @@
     padding: 0 var(--space-2);
   }
 }
+
+/* Mouse draw mode (§5.3, the D toggle): the cursor says the mouse writes now. */
+.page-scroller[data-ink='draw'] {
+  cursor: crosshair;
+}
+
+.page-scroller[data-ink='erase'] {
+  cursor: cell;
+}

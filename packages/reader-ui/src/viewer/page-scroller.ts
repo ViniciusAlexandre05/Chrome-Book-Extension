@@ -28,6 +28,8 @@ import {
   type WantedRender,
   type ZoomMode,
 } from '@reader/core';
+import type { InkController } from '../ink/ink-controller';
+import { InkInput, type InkMapper, type WetInk } from '../ink/ink-input';
 import type { RenderScheduler } from '../render/render-scheduler';
 
 export interface ScrollerOptions {
@@ -66,6 +68,10 @@ export interface ScrollerOptions {
   onLinkHover?: (label: string, page: number, rect: DOMRect | null) => void;
   /** Called when the zoom (mode or value) changes. */
   onZoomChange?: (mode: ZoomMode, zoom: number) => void;
+  /** The book's ink (§5): pen/mouse input on the pages, and the strokes to draw. */
+  ink?: InkController;
+  /** The stroke-in-progress preview (T1.5.4). */
+  wetInk?: WetInk;
 }
 
 interface Detail {
@@ -114,7 +120,7 @@ const DETAIL_MARGIN = 96;
  * have DOM nodes; the scheduler renders what each frame needs, in priority order, into its
  * budgeted cache, and slots draw the best bitmap available (a low-res one while moving fast).
  */
-export class PageScroller {
+export class PageScroller implements InkMapper {
   private readonly container: HTMLElement;
   private readonly content: HTMLDivElement;
   private readonly slots = new Map<number, Slot>();
@@ -182,6 +188,8 @@ export class PageScroller {
     scale: number;
   } | null = null;
   private pinchFrame = 0;
+  private readonly inkInput: InkInput | null = null;
+  private readonly unsubscribeInk: () => void = () => {};
 
   constructor(container: HTMLElement, options: ScrollerOptions) {
     this.container = container;
@@ -223,6 +231,14 @@ export class PageScroller {
     container.addEventListener('pointercancel', this.onPointerUp);
     this.resizeObserver = new ResizeObserver(() => this.onResize());
     this.resizeObserver.observe(container);
+    const ink = options.ink;
+    if (ink) {
+      this.inkInput = new InkInput(container, this, ink, options.wetInk ?? null);
+      this.unsubscribeInk = ink.subscribe((page) => {
+        const slot = this.slots.get(page);
+        if (slot) this.inkChanged(slot);
+      });
+    }
     this.update();
     this.opts.onZoomChange?.(this.mode, this.layout.zoom);
   }
@@ -312,6 +328,33 @@ export class PageScroller {
     };
   }
 
+  // ---- ink mapping (InkMapper, T1.5.3) ----
+
+  pageAt(clientX: number, clientY: number): { page: number; x: number; y: number } | null {
+    // The cached origin (layout changes re-measure it): no forced layout per pointer sample.
+    const cx = clientX - this.origin.x + this.container.scrollLeft;
+    const cy = clientY - this.origin.y + this.container.scrollTop;
+    const page = positionAt(this.layout, cy).page;
+    const top = this.layout.tops[page] ?? 0;
+    const x0 = this.slotX(page);
+    const w = this.layout.widths[page] ?? 0;
+    const h = this.layout.heights[page] ?? 0;
+    if (cx < x0 || cx > x0 + w || cy < top || cy > top + h) return null;
+    return { page, ...this.toPage(page, clientX, clientY) };
+  }
+
+  toPage(page: number, clientX: number, clientY: number): { x: number; y: number } {
+    const cx = clientX - this.origin.x + this.container.scrollLeft;
+    const cy = clientY - this.origin.y + this.container.scrollTop;
+    const z = this.layout.zoom || 1;
+    const [w, h] = this.sizes[page] ?? [0, 0];
+    const crop = this.cropOf(page);
+    return {
+      x: (cx - this.slotX(page)) / z + crop[0] * w,
+      y: (cy - (this.layout.tops[page] ?? 0)) / z + crop[1] * h,
+    };
+  }
+
   /** Live page slots (for tests: virtualization must keep this small). */
   slotCount(): number {
     return this.slots.size;
@@ -333,6 +376,8 @@ export class PageScroller {
     this.container.removeEventListener('pointercancel', this.onPointerUp);
     this.resizeObserver.disconnect();
     this.unsubscribeReady();
+    this.inkInput?.destroy();
+    this.unsubscribeInk();
     for (const page of [...this.slots.keys()]) this.removeSlot(page);
     this.content.remove();
     // Another pane may live on: release this one's renders and canvas pixels.
@@ -717,6 +762,7 @@ export class PageScroller {
     el.append(sheet);
     const slot: Slot = { page, el, sheet, canvas, drawnWidth: 0, detail: null, phase: '' };
     this.buildLinks(slot);
+    this.inkChanged(slot);
     this.placeSlot(slot, grid);
     this.content.append(el);
     this.slots.set(page, slot);
@@ -842,6 +888,14 @@ export class PageScroller {
       layer.append(a);
     }
     slot.sheet.append(layer);
+  }
+
+  /** The page's ink changed (or the slot is new). */
+  private inkChanged(slot: Slot): void {
+    const n = this.opts.ink?.strokes(slot.page).length ?? 0;
+    // Stroke count for tests and debugging; empty pages carry no attribute.
+    if (n > 0) slot.el.dataset.inkStrokes = String(n);
+    else delete slot.el.dataset.inkStrokes;
   }
 
   private draw(canvas: HTMLCanvasElement, bitmap: ImageBitmap): boolean {

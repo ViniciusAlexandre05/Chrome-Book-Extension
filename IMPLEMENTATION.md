@@ -339,7 +339,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - Acceptance: unit tests; erasing on a page with 10k strokes is ≤ 2 ms per pointer move (micro-bench).
   - _Done 2026-11-26 · 653838c · 17 tests. Eraser hits match a brute-force scan (property test), and undo restores the page exactly. Micro-bench: 10k letter-sized strokes, a 400-move eraser sweep, median and p95 both ≤ 2 ms per move. Model, grid and undo are in core/ink; the UI wiring comes in T1.5.3/T1.5.4._
 
-- [ ] **T1.5.3 Input layer**
+- [x] **T1.5.3 Input layer**
   - Spec: §5.3.
   - Pointer Events with `getCoalescedEvents()` and `getPredictedEvents()`.
   - Input modes:
@@ -348,6 +348,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - The pen's barrel button and eraser end erase.
   - `touch-action` is managed so the browser's own gestures don't interfere.
   - Acceptance: manual test with a mouse and (if available) a pen; unit tests for mode resolution.
+  - _Done 2026-11-30 · HASH · Core `resolvePointerAction` (8 tests). `InkController` per book + `InkInput` per pane: coalesced samples to page space, eraser sweeps, undo/redo on the last edited page. Stylus `touchstart` is prevented so pens write while fingers scroll natively. e2e drives mouse (D toggle), pen and barrel-erase through CDP. Strokes aren't drawn until T1.5.4; S Pen check on the tablet is pending._
 
 - [ ] **T1.5.4 Ink rendering** ⚡
   - Spec: §5.2.

@@ -453,3 +453,11 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **Extra dim** already existed (T1.1.6b, overlay 0–80% over everything, including the bars), which goes below the system's minimum brightness. Nothing changed.
 - **UI:** an Appearance "Screen" group: Keep screen on (Off, until 5/10/30 min, 1/2 h idle) and Rotation (Auto, Portrait, Landscape) where supported.
 - **Not verified on the tablet** (it wasn't available): the native orientation call compiles and is unit-tested through the bridge fake; check it on the device next time.
+
+## T1.5.3 Ink input layer (2026-11-30)
+- **Who writes (core `resolvePointerAction`):** a pen always writes (PC and tablet), its barrel button (`buttons & 2`) or eraser end (`buttons & 32` / `button 5`) erases; a mouse writes only in draw mode, main button only; touch and unknown pointer types never write. A press on a link or control on the page navigates, so a pen tap still opens an equation.
+- **Pens vs. native scrolling:** Chrome applies `touch-action` to pens like fingers, so a pen drag would scroll. A non-passive `touchstart` listener prevents only touches whose `touchType` is `stylus`; fingers keep native, compositor-driven scrolling. Cost: Chrome waits for the main thread at the start of each touch sequence (the handler is a few comparisons). `touchmove` listeners were avoided on purpose.
+- **Samples:** every coalesced event is a point; predicted events only feed the wet preview (T1.5.4). Mouse pressure is a constant 0.5. Points are in whole-page space (points), computed from the cached container origin, so no layout is forced per sample. Strokes are thinned (RDP 0.3 pt) on pen-up.
+- **One controller per open book** (`InkController`, React-free): tool state, loaded page models, change events; every pane gets the same one. Undo/redo act on the page edited last (Ctrl+Z, Ctrl+Y / Ctrl+Shift+Z). An eraser drag that crosses onto another page starts a new undo step there.
+- **Draw mode:** the key is the `ink.drawToggleKey` setting (default `d`), listed in shortcuts.ts. Esc leaves draw mode. The cursor is a crosshair while drawing.
+- A pointer cancel (palm, system gesture) drops the unfinished stroke.

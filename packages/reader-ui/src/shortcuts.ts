@@ -28,6 +28,13 @@ export const SHORTCUTS = [
   { id: 'history-back', keys: ['Alt+ArrowLeft'], description: 'Previous place (jump history)' },
   { id: 'marker-add', keys: ['Alt+m'], description: 'Add a marker here' },
   {
+    id: 'ink-draw-mode',
+    keys: ['d'],
+    description: 'Draw with the mouse (toggle; the key is the ink.drawToggleKey setting)',
+  },
+  { id: 'ink-undo', keys: ['Ctrl+z'], description: 'Undo ink on the last edited page' },
+  { id: 'ink-redo', keys: ['Ctrl+y', 'Ctrl+Shift+z'], description: 'Redo ink' },
+  {
     id: 'marker-jump',
     keys: ['Alt+1', 'Alt+2', 'Alt+3', 'Alt+4', 'Alt+5', 'Alt+6', 'Alt+7', 'Alt+8', 'Alt+9'],
     description: 'Go to marker 1–9',

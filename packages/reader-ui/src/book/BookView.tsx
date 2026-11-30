@@ -52,6 +52,7 @@ import { makeThumbnail } from '../pdf/thumbnail';
 import { Indexer } from '../indexer/indexer';
 import { useSettings, useSettingsStore } from '../app-context';
 import { useKeepAwake } from './use-keep-awake';
+import { InkController } from '../ink/ink-controller';
 import { EquationPopup } from './EquationPopup';
 import { EquationWindow } from './EquationWindow';
 import { EquationSheet } from './EquationSheet';
@@ -197,6 +198,9 @@ export function BookView({
       ac.abort();
     };
   }, [session]);
+  // The book's ink (§5), shared by every pane; tool state lives here, not in React state.
+  // BookView is keyed per book, so one controller per open book.
+  const ink = useMemo(() => new InkController({ pen: [], highlighter: [] }), []);
   const markerJournal = useMemo(
     () => new MarkerJournal(browserJournalStore(), session.book.id),
     [session.book.id],
@@ -239,6 +243,13 @@ export function BookView({
   const schedulerRef = useRef<RenderScheduler | null>(null);
   const settings = useSettings();
   useKeepAwake(settings.ui.keepScreenOnMinutes);
+  const { penPresets, highlighterPresets, drawToggleKey } = settings.ink;
+  useEffect(
+    () => ink.setPresets({ pen: penPresets, highlighter: highlighterPresets }),
+    [ink, penPresets, highlighterPresets],
+  );
+  const drawKey = useRef(drawToggleKey);
+  drawKey.current = drawToggleKey;
   const hoverDelay = useRef(settings.equations.hoverDelayMs);
   hoverDelay.current = settings.equations.hoverDelayMs;
   /** The equation preview under the pointer (set once per hover, not per frame). */
@@ -351,6 +362,7 @@ export function BookView({
         scheduler,
         owner: `pane-${index}`,
         maxPagePixels: MAX_PAGE_PIXELS[touchUi ? 'tablet' : 'desktop'],
+        ink,
         filter: initialFilter.current ?? 'none',
         initialPosition: from?.position ?? startPosition,
         initialZoom: from?.zoom ?? initialZoom(zoomSetting, startPosition?.zoom),
@@ -453,7 +465,7 @@ export function BookView({
     };
     // The cache budget is fixed for a session; a change applies on the next open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, repos]);
+  }, [session, repos, ink]);
 
   // Split view (T1.4.1): open or close pane views to match the layout.
   useEffect(() => {
@@ -759,6 +771,8 @@ export function BookView({
       ['history-back', () => navigate(historyBack)],
       ['history-forward', () => navigate(historyForward)],
       ['marker-add', () => addMarker()],
+      ['ink-undo', () => ink.undo()],
+      ['ink-redo', () => ink.redo()],
     ];
     const onKey = (e: KeyboardEvent) => {
       // Alt+1…9: the first nine markers in the bar.
@@ -796,6 +810,23 @@ export function BookView({
         return;
       }
       if (isTypingTarget(e.target)) return;
+      // The mouse draw toggle (§5.3): its key is a setting (`ink.drawToggleKey`).
+      if (
+        e.key.toLowerCase() === drawKey.current.toLowerCase() &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !e.metaKey &&
+        !e.shiftKey
+      ) {
+        e.preventDefault();
+        ink.toggleDrawMode();
+        return;
+      }
+      if (e.key === 'Escape' && !e.defaultPrevented && ink.inputState().drawMode) {
+        e.preventDefault();
+        ink.setDrawMode(false);
+        return;
+      }
       for (const [id, run] of actions) {
         const s = shortcut(id);
         if (s && matchesShortcut(e, s)) {
