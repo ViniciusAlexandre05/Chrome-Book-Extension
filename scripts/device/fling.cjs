@@ -11,7 +11,15 @@ const ADB = process.env.LOCALAPPDATA + '/Android/Sdk/platform-tools/adb.exe';
   const runs = Number(process.argv[2] ?? 2);
   const all = [];
   for (let r = 0; r < runs; r++) {
-    const dir = r % 2 === 0 ? ['600', '1600', '600', '400'] : ['600', '400', '600', '1600'];
+    // Swipe along the middle of the screen as currently rotated (portrait or landscape).
+    const frame = /logicalFrame=\[0, 0, (\d+), (\d+)\]/.exec(
+      execFileSync(ADB, ['shell', 'dumpsys', 'input']).toString(),
+    );
+    const [W, H] = frame ? [Number(frame[1]), Number(frame[2])] : [1200, 2000];
+    const x = String(Math.round(W / 2));
+    const lo = String(Math.round(H * 0.2));
+    const hi = String(Math.round(H * 0.8));
+    const dir = r % 2 === 0 ? [x, hi, x, lo] : [x, lo, x, hi];
     await page.evaluate(() => {
       window.__f = [];
       window.__lt = [];

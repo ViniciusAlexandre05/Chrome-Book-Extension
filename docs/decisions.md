@@ -438,3 +438,11 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **Rules (core `numberChapters`):** the top-level entries are chapters, unless they are "Part …" entries, whose children are the chapters (counted continuously). A list of front and back matter names (English and Portuguese: Preface, Contents, Index, Bibliography, Sumário, Prefácio…), plus appendices, stays unnumbered. A title that already starts with a number ("1 Introduction", "Chapter 2", "IV.") is left alone, and its number sets the count.
 - Display only: titles and destinations are untouched; the number is a muted span inside the same button, so screen readers hear "1 – Introduction".
 
+## T2.2.3a Pinch + main-thread fixes (2026-11-30, measured on the Tab S6 Lite)
+- **Pinch preview by transform:** while two fingers move, only `transform: scale(s)` on the content (origin at the pinch point in content coordinates), at most once per frame; one `zoomBy` on release. The release anchor is recomputed from the content point, since two fingers also pan natively (`touch-action: pan-x pan-y`). Ctrl+wheel keeps per-frame relayout (desktop, no issue).
+- **Per-device whole-page cap** (`MAX_PAGE_PIXELS`: desktop 16 MP, tablet 6 MP): at 180% three 16 MP canvases (~190 MB) made 150–1500 ms release frames. 6 MP still holds a landscape fit-width page whole (≈5.4 MP), so normal reading stays pixel-exact; above it the existing detail render sharpens the visible part.
+- **Forced layouts (a regression from the sharpness fix):** `gridOrigin` read scroll offsets per slot after style writes, and `update`/`detailFor` read scroll/client sizes after canvas draws. One viewport snapshot per update (`view`); grid re-snapping only once motion settles. This removed nine 54 ms long tasks per fling run, which I had first blamed on the SVG filter.
+- **Measured and ruled out:** CSS `filter: url(#…)` on canvases does not render in this Android WebView (the page showed unfiltered), so the theme filter can't move to the compositor that way. An isolated filtered `drawImage` costs ~1 ms.
+- **Fling preview at ¼ scale** above 4 CSS px/ms (`PREVIEW_FACTOR`): a small gain in portrait (p95 50 → 33–50).
+- **Results:** landscape fling p95 16.8 ms (budget 22) ✓; pinch ✓; portrait fling still 33–50 ms → T2.2.3b.
+

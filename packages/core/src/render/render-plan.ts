@@ -7,10 +7,22 @@
 export const MAX_DPR = 2;
 /** Per-bitmap pixel cap (~16 MP): larger canvases fail or thrash GPU memory. */
 export const MAX_BITMAP_PIXELS = 16_000_000;
+/**
+ * Whole-page bitmap cap per device class (T2.2.3). Above it, the page is shown stretched and the
+ * visible part gets a sharp detail render (§4 "tiles"). On the Tab S6 Lite, three 16 MP pages at
+ * 180% cost 150–1500 ms frames on release (texture uploads); 6 MP still fits a landscape
+ * fit-width page whole (≈5.4 MP), so ordinary reading stays pixel-exact.
+ */
+export const MAX_PAGE_PIXELS = { desktop: MAX_BITMAP_PIXELS, tablet: 6_000_000 } as const;
 /** Scale of the cheap first stage while scrolling fast. */
 export const LOW_RES_FACTOR = 0.5;
+/**
+ * Scale while flinging very fast (T2.2.3): pages fly past unreadably, and each one still costs
+ * a render, a transfer, a draw and a texture upload. A quarter of the low stage's pixels.
+ */
+export const PREVIEW_FACTOR = 0.25;
 
-export type RenderQuality = 'full' | 'low';
+export type RenderQuality = 'full' | 'low' | 'preview';
 
 /** Render priority, lower first (T1.1.4): */
 export const PRIORITY = {
@@ -35,10 +47,12 @@ export function renderWidth(
   aspect: number,
   dpr: number,
   quality: RenderQuality,
+  maxPixels: number = MAX_BITMAP_PIXELS,
 ): number {
   const ratio = Math.min(MAX_DPR, Math.max(1, dpr || 1));
-  const w = cssWidth * ratio * (quality === 'low' ? LOW_RES_FACTOR : 1);
-  const maxW = Math.sqrt(MAX_BITMAP_PIXELS / Math.max(aspect, 1e-3));
+  const factor = quality === 'low' ? LOW_RES_FACTOR : quality === 'preview' ? PREVIEW_FACTOR : 1;
+  const w = cssWidth * ratio * factor;
+  const maxW = Math.sqrt(Math.min(maxPixels, MAX_BITMAP_PIXELS) / Math.max(aspect, 1e-3));
   if (w > maxW) return Math.max(16, Math.round(maxW / 16) * 16);
   if (quality === 'full') return Math.max(16, Math.round(w));
   return Math.max(16, Math.round(w / 16) * 16);

@@ -2,7 +2,7 @@
 
 **Read this right after `CLAUDE.md`.** It holds what a new agent session needs to continue the work: where the project stands, what the user has decided, how they like to work, and what past sessions learned the hard way. Keep it current: update it at the end of every task, in the same commit as the completion note.
 
-_Last updated: 2026-11-27, after T2.2.6 (marker management) and T2.2.5 (page text quality)._
+_Last updated: 2026-11-30, after T2.2.3a (pinch + main-thread fixes, measured on the tablet)._
 
 ## Where we are
 - **Current focus: the Android app (v2).** On 2026-11-26 the user asked to focus on Android and make it "usable and efficient", before the v1 gate. See `docs/decisions.md` "v2 started before the v1 gate".
@@ -16,19 +16,12 @@ _Last updated: 2026-11-27, after T2.2.6 (marker management) and T2.2.5 (page tex
   - Test only with synthetic fixtures pushed to `/sdcard/Download/reader-test-*.pdf` (media-scan them). Never open the user's own books.
 - **User-requested, in order (2026-11-27):** T2.2.6 marker management ✓, T2.2.5 page text quality ✓, T2.2.7 printed page numbers ✓, T2.2.8 numbered chapters ✓; now the roadmap below. Folder add flow: keep in place / copy / move (see decisions.md).
 - **Next for Android, in order:**
-  1. **T2.2.3 (in progress): pinch + fling smoothness.** Done before it: T2.2.1 (equation sheet), T2.2.2 (touch toolbar), and the toolbar and marker-bar review.
-     - **Pinch works** (CDP two-finger test → 206%, sharp). But each move relayouts and re-renders, so pinch frames reach p95 50 ms and max 167 ms. **Next:** during the gesture, CSS-`transform: scale` the pages container; relayout and render once on release.
-     - **Fling:** p95 50 ms, 145 of 717 frames over 33 ms, no JS long tasks.
-       - The CPU profile shows the main thread idle about 60% of the time; `drawImage` takes ~155 ms per 3 s.
-       - The trace shows GPU thread and `DrawFn_DrawGL` busy: the cost is uploading full-page textures (~7 MB each at DPR 1.5).
-       - Tried: a per-frame draw budget (6 ms, paint in rAF, centre-first). No p95 gain, so it was reverted.
-       - **Ideas to try next:** smaller canvases during fast scroll (draw the low-res bitmap at its own size, CSS-scaled up); `bitmaprenderer` (`transferFromImageBitmap`, zero-copy) when the theme filter is none; render width capped below DPR while flinging.
-     - Device scripts are in `scripts/device/`: `cdp.cjs` (eval in the WebView), `fling.cjs` (frame stats), `pinch.cjs`, `trace-fling.cjs`, `profile-fling.cjs`. Run them with node from the repo root after the adb forward to :9333.
+  1. **T2.2.3b: portrait fling ≤ 22 ms p95** (now 33–50; landscape 16.8 ✓, pinch ✓ in T2.2.3a). See IMPLEMENTATION.md for the profile and ideas. Device scripts in `scripts/device/` (`fling.cjs`, `profile-fling.cjs` swipe along the current orientation; `trace-fling.cjs`, `pinch.cjs`). Rebuild + reinstall + reopen the test book: build:android, adb install -r, launch, forward :9333, click the "reader-test-long-book" library entry.
   2. Ink: T1.5.3 (input), T1.5.4 (rendering ⚡), then 2.3 (S Pen).
   3. Then 2.4 onward.
 - **v1 still open:** T1.5.3–T1.5.4 (shared with Android) and Phase 1.7. Phases 1.0–1.4, T1.5.1 and T1.5.2 are done.
 - **Needs the user (👤):** OCR on their real scanned book (on-device), store submissions.
-- **Last full check (2026-11-27):** 687 unit tests, 72 e2e, all bench scenarios, lint and typecheck green. (One full e2e run took 1.1 h with 2 index-wait timeouts under machine load; reruns were green in 1.8 min.)
+- **Last full check (2026-11-30):** 689 unit tests, 73 e2e, all bench scenarios, lint and typecheck green.
 
 ## How the user wants to work
 - **Keep implementing `IMPLEMENTATION.md` tasks in order until the user says stop.** "continue" means: go on to the next task.

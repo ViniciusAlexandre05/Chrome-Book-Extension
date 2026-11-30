@@ -35,6 +35,8 @@ export interface ScrollerOptions {
   scheduler: RenderScheduler;
   /** This scroller's name in the shared scheduler (split panes, T1.4.1). Default 'primary'. */
   owner?: string;
+  /** Whole-page bitmap cap in device pixels (core `MAX_PAGE_PIXELS` by device class). */
+  maxPagePixels?: number;
   /** Canvas `filter` for drawing pages (theme recolor), see theme/page-colors-filter. */
   filter: string;
   /** CSS px between pages and around the book. */
@@ -101,6 +103,8 @@ const POSITION_DEBOUNCE_MS = 300;
 const IDLE_MS = 120;
 /** Above this speed (CSS px per ms, ~1.5 screens/s) render the cheap stage first. */
 const FAST_PX_PER_MS = 1.5;
+/** Above this (~3 portrait screens/s on the tablet), the cheaper fling preview (T2.2.3). */
+const VERY_FAST_PX_PER_MS = 4;
 /** Detail render margin around the viewport, CSS px (small pans stay sharp). */
 const DETAIL_MARGIN = 96;
 
@@ -142,6 +146,12 @@ export class PageScroller {
    * layout changes only: a per-frame getBoundingClientRect would force layout.
    */
   private origin = { x: 0, y: 0 };
+  /**
+   * The viewport as of the start of the current update. Every per-frame computation uses it:
+   * reading scroll offsets or client sizes after a DOM write (slot creation, a canvas draw)
+   * forces a synchronous layout, which cost ~95 ms per 3 s of fling (T2.2.3).
+   */
+  private view = { top: 0, left: 0, width: 0, height: 0 };
   // Scroll speed tracking for two-stage rendering.
   private lastScrollTop = 0;
   /**
@@ -160,6 +170,18 @@ export class PageScroller {
   private zoomFrame = 0;
   private readonly touches = new Map<number, { x: number; y: number }>();
   private pinchDistance = 0;
+  /**
+   * A pinch in progress (T2.2.3): the content is only CSS-scaled while the fingers move, and
+   * laid out and rendered once on release. Relayout + render per move cost 50–580 ms frames.
+   */
+  private pinch: {
+    startZoom: number;
+    startDistance: number;
+    /** The pinch point in content coordinates (the CSS transform origin). */
+    origin: { x: number; y: number };
+    scale: number;
+  } | null = null;
+  private pinchFrame = 0;
 
   constructor(container: HTMLElement, options: ScrollerOptions) {
     this.container = container;
@@ -301,6 +323,7 @@ export class PageScroller {
     this.destroyed = true;
     cancelAnimationFrame(this.frame);
     cancelAnimationFrame(this.zoomFrame);
+    cancelAnimationFrame(this.pinchFrame);
     if (this.idleTimer) clearTimeout(this.idleTimer);
     this.container.removeEventListener('scroll', this.onScroll);
     this.container.removeEventListener('wheel', this.onWheel);
@@ -378,7 +401,8 @@ export class PageScroller {
     );
     this.lastScrollTop = this.container.scrollTop;
     this.measureOrigin();
-    for (const slot of this.slots.values()) this.placeSlot(slot);
+    const grid = this.gridOrigin();
+    for (const slot of this.slots.values()) this.placeSlot(slot, grid);
     if (prev.zoom !== this.layout.zoom) {
       // Moving (zoom gesture): show stretched bitmaps now, render sharp ones when it settles.
       this.fast = true;
@@ -391,7 +415,10 @@ export class PageScroller {
   private onResize(): void {
     if (this.destroyed) return;
     // The observer also fires once on attach: the container may have moved since construction.
-    if (this.measureOrigin()) for (const slot of this.slots.values()) this.placeSlot(slot);
+    if (this.measureOrigin()) {
+      const grid = this.gridOrigin();
+      for (const slot of this.slots.values()) this.placeSlot(slot, grid);
+    }
     const { clientWidth: w, clientHeight: h } = this.container;
     if (w === this.lastWidth && h === this.lastHeight) return;
     // Detached or hidden (0 × 0): nothing to lay out, and a fit-width zoom of 0 would lose the place.
@@ -436,27 +463,69 @@ export class PageScroller {
   private readonly onPointerDown = (e: PointerEvent): void => {
     if (e.pointerType !== 'touch') return;
     this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (this.touches.size === 2) this.pinchDistance = this.touchDistance();
+    if (this.touches.size === 2) {
+      this.pinchDistance = this.touchDistance();
+      this.startPinch();
+    }
   };
+
+  private startPinch(): void {
+    const [a, b] = [...this.touches.values()];
+    if (!a || !b || this.pinchDistance <= 0) return;
+    const rect = this.container.getBoundingClientRect();
+    const anchor = { x: (a.x + b.x) / 2 - rect.left, y: (a.y + b.y) / 2 - rect.top };
+    // Scale about the point between the fingers, in content coordinates.
+    const origin = {
+      x: anchor.x + this.container.scrollLeft,
+      y: anchor.y + this.container.scrollTop,
+    };
+    this.pinch = {
+      startZoom: this.layout.zoom,
+      startDistance: this.pinchDistance,
+      origin,
+      scale: 1,
+    };
+    this.content.style.transformOrigin = `${origin.x}px ${origin.y}px`;
+  }
+
+  /** Release: one relayout at the final zoom, keeping the pinch point still. */
+  private endPinch(): void {
+    const p = this.pinch;
+    this.pinch = null;
+    cancelAnimationFrame(this.pinchFrame);
+    this.pinchFrame = 0;
+    this.content.style.transform = '';
+    this.content.style.transformOrigin = '';
+    if (!p || Math.abs(p.scale - 1) <= 0.005) return;
+    // Where the pinch point is now: two fingers may also have panned the view natively.
+    this.zoomBy(p.scale, {
+      x: p.origin.x - this.container.scrollLeft,
+      y: p.origin.y - this.container.scrollTop,
+    });
+  }
 
   private readonly onPointerMove = (e: PointerEvent): void => {
     if (!this.touches.has(e.pointerId)) return;
     this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (this.touches.size !== 2 || this.pinchDistance <= 0) return;
+    const p = this.pinch;
+    if (this.touches.size !== 2 || !p) return;
     const d = this.touchDistance();
-    const [a, b] = [...this.touches.values()];
-    if (!a || !b) return;
-    const rect = this.container.getBoundingClientRect();
-    this.queueZoom(d / this.pinchDistance, {
-      x: (a.x + b.x) / 2 - rect.left,
-      y: (a.y + b.y) / 2 - rect.top,
+    // Within the zoom limits, as the relayout on release will be.
+    p.scale = clampZoom((p.startZoom * d) / p.startDistance) / p.startZoom;
+    if (this.pinchFrame) return;
+    this.pinchFrame = requestAnimationFrame(() => {
+      this.pinchFrame = 0;
+      // transform only (compositor): no layout, no render while the fingers move.
+      if (this.pinch) this.content.style.transform = `scale(${this.pinch.scale})`;
     });
-    this.pinchDistance = d;
   };
 
   private readonly onPointerUp = (e: PointerEvent): void => {
     this.touches.delete(e.pointerId);
-    if (this.touches.size < 2) this.pinchDistance = 0;
+    if (this.touches.size < 2) {
+      this.pinchDistance = 0;
+      if (this.pinch) this.endPinch();
+    }
   };
 
   private touchDistance(): number {
@@ -509,10 +578,16 @@ export class PageScroller {
   }
 
   private fullWidth = (page: number): number =>
-    renderWidth(this.sheet(page).w, this.aspect(page), this.dpr(), 'full');
+    renderWidth(this.sheet(page).w, this.aspect(page), this.dpr(), 'full', this.opts.maxPagePixels);
 
   private lowWidth = (page: number): number =>
-    renderWidth(this.sheet(page).w, this.aspect(page), this.dpr(), 'low');
+    renderWidth(
+      this.sheet(page).w,
+      this.aspect(page),
+      this.dpr(),
+      this.speed > VERY_FAST_PX_PER_MS ? 'preview' : 'low',
+      this.opts.maxPagePixels,
+    );
 
   /** Uncapped device width at full sharpness (what the 16 MP cap may cut down). */
   private idealWidth(page: number): number {
@@ -543,10 +618,10 @@ export class PageScroller {
         height: sh.h,
       },
       {
-        x: this.container.scrollLeft,
-        y: this.container.scrollTop,
-        width: this.container.clientWidth,
-        height: this.container.clientHeight,
+        x: this.view.left,
+        y: this.view.top,
+        width: this.view.width,
+        height: this.view.height,
       },
       DETAIL_MARGIN,
     );
@@ -571,20 +646,29 @@ export class PageScroller {
   private update(): void {
     this.frame = 0;
     if (this.destroyed) return;
-    const visible = visibleRange(
-      this.layout,
-      this.container.scrollTop,
-      this.container.clientHeight,
-    );
+    // All viewport reads happen here, before any DOM write below (see `view`).
+    const c = this.container;
+    this.view = {
+      top: c.scrollTop,
+      left: c.scrollLeft,
+      width: c.clientWidth,
+      height: c.clientHeight,
+    };
+    const visible = visibleRange(this.layout, this.view.top, this.view.height);
+    const grid = { x: this.origin.x - this.view.left, y: this.origin.y - this.view.top };
     const keep = expandRange(visible, 1, this.layout.count);
     for (const page of [...this.slots.keys()]) {
       if (page < keep.first || page > keep.last) this.removeSlot(page);
     }
     for (let p = keep.first; p <= keep.last; p++) {
-      if (!this.slots.has(p)) this.createSlot(p);
+      if (!this.slots.has(p)) this.createSlot(p, grid);
     }
-    const phase = this.gridPhase(this.gridOrigin());
-    for (const slot of this.slots.values()) if (slot.phase !== phase) this.positionSlot(slot);
+    // Re-snap once the motion settles: mid-fling, half-pixel offsets aren't visible.
+    if (!this.fast) {
+      const phase = this.gridPhase(grid);
+      for (const slot of this.slots.values())
+        if (slot.phase !== phase) this.positionSlot(slot, grid);
+    }
     const wanted: WantedRender[] = planRenders({
       first: visible.first,
       last: visible.last,
@@ -612,10 +696,7 @@ export class PageScroller {
     }
     this.reportCanvasPixels();
     // The page counted as "current": the one under a point a little below the top edge.
-    const page = positionAt(
-      this.layout,
-      this.container.scrollTop + this.container.clientHeight * 0.25,
-    ).page;
+    const page = positionAt(this.layout, this.view.top + this.view.height * 0.25).page;
     if (page !== this.currentPage) {
       this.currentPage = page;
       this.opts.onPageChange?.(page);
@@ -624,7 +705,7 @@ export class PageScroller {
 
   // ---- slots ----
 
-  private createSlot(page: number): Slot {
+  private createSlot(page: number, grid: { x: number; y: number }): Slot {
     const el = document.createElement('div');
     el.className = 'page-scroller__page';
     el.dataset.page = String(page);
@@ -636,16 +717,16 @@ export class PageScroller {
     el.append(sheet);
     const slot: Slot = { page, el, sheet, canvas, drawnWidth: 0, detail: null, phase: '' };
     this.buildLinks(slot);
-    this.placeSlot(slot);
+    this.placeSlot(slot, grid);
     this.content.append(el);
     this.slots.set(page, slot);
     return slot;
   }
 
-  private placeSlot(slot: Slot): void {
+  private placeSlot(slot: Slot, grid: { x: number; y: number }): void {
     const w = this.layout.widths[slot.page] ?? 0;
     const h = this.layout.heights[slot.page] ?? 0;
-    this.positionSlot(slot);
+    this.positionSlot(slot, grid);
     const dpr = this.dpr();
     slot.el.style.width = `${w}px`;
     slot.el.style.height = `${h}px`;
@@ -682,9 +763,8 @@ export class PageScroller {
    * snaps so the page lands on whole device pixels: a canvas at a half-pixel offset is
    * resampled and its text blurs.
    */
-  private positionSlot(slot: Slot): void {
+  private positionSlot(slot: Slot, o: { x: number; y: number }): void {
     const dpr = this.dpr();
-    const o = this.gridOrigin();
     const x = snapToDevice(this.slotX(slot.page), dpr, o.x);
     const y = snapToDevice(this.layout.tops[slot.page] ?? 0, dpr, o.y);
     slot.el.style.transform = `translate(${x}px, ${y}px)`;

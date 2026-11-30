@@ -12,8 +12,15 @@ const ADB = process.env.LOCALAPPDATA + '/Android/Sdk/platform-tools/adb.exe';
   await cdp.send('Profiler.enable');
   await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
   await cdp.send('Profiler.start');
-  const dir =
-    process.argv[2] === 'up' ? ['600', '400', '600', '1600'] : ['600', '1600', '600', '400'];
+  // Swipe along the middle of the screen as currently rotated (portrait or landscape).
+  const frame = /logicalFrame=\[0, 0, (\d+), (\d+)\]/.exec(
+    execFileSync(ADB, ['shell', 'dumpsys', 'input']).toString(),
+  );
+  const [W, H] = frame ? [Number(frame[1]), Number(frame[2])] : [1200, 2000];
+  const x = String(Math.round(W / 2));
+  const lo = String(Math.round(H * 0.2));
+  const hi = String(Math.round(H * 0.8));
+  const dir = process.argv[2] === 'up' ? [x, lo, x, hi] : [x, hi, x, lo];
   for (let i = 0; i < 6; i++) execFileSync(ADB, ['shell', 'input', 'swipe', ...dir, '120']);
   await new Promise((r) => setTimeout(r, 1500));
   const { profile } = await cdp.send('Profiler.stop');

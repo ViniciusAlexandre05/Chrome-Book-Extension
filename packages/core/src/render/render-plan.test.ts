@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAX_BITMAP_PIXELS,
+  MAX_PAGE_PIXELS,
   PRIORITY,
   bestCachedWidth,
   parseRenderKey,
@@ -21,8 +22,25 @@ describe('renderWidth', () => {
     expect(renderWidth(800, 1.3, 0.5, 'full')).toBe(800); // never below 1×
   });
 
-  it('halves for the low-res stage', () => {
+  it('halves for the low-res stage, quarters for the fling preview', () => {
     expect(renderWidth(800, 1.3, 2, 'low')).toBe(800);
+    expect(renderWidth(800, 1.3, 2, 'preview')).toBe(400);
+  });
+
+  it('takes a lower per-device cap (tablet), keeping fit-width pages exact', () => {
+    const aspect = 1.428;
+    // Landscape fit-width on the Tab S6 Lite: 1301⅓ CSS px at DPR 1.5 → exact, under 6 MP.
+    const fit = renderWidth(1301.33, aspect, 1.5, 'full', MAX_PAGE_PIXELS.tablet);
+    expect(fit).toBe(Math.round(1301.33 * 1.5));
+    // At 180% it is capped (the detail render covers what's visible).
+    const big = renderWidth(2342, aspect, 1.5, 'full', MAX_PAGE_PIXELS.tablet);
+    expect(big * big * aspect).toBeLessThanOrEqual(MAX_PAGE_PIXELS.tablet * 1.01);
+    expect(big % 16).toBe(0);
+  });
+
+  it('never exceeds the global cap, whatever is asked', () => {
+    const w = renderWidth(9000, 1.3, 2, 'full', 1e9);
+    expect(w * w * 1.3).toBeLessThanOrEqual(MAX_BITMAP_PIXELS * 1.01);
   });
 
   it('caps total pixels at ~16 MP', () => {
