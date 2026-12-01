@@ -463,7 +463,7 @@ v2 tasks are coarser on purpose. Refine each phase into `T2.x.y` tasks (same for
 - [ ] **2.4 Study folders**
   - Spec: §9.1–9.2.
   - [x] **T2.4.1 Folder data model** 🧪: Dexie version 2 adds `folders`, `folderItems`, `notebooks`, `notebookPages`, `storedFiles`; repositories; migration test.
-    - _Done 2026-12-01 · HASH · New tables only (v1 rows need no upgrade). `FolderItem` is the single source of folder membership and order (`Book.folderIds` stays unused). Deleting a folder tombstones it and its items, never the books. Stored files are deduplicated by hash. Folder colors are palette slots. Upgraded the tablet's real database in place: v1 data intact._
+    - _Done 2026-12-01 · d7bd06d · New tables only (v1 rows need no upgrade). `FolderItem` is the single source of folder membership and order (`Book.folderIds` stays unused). Deleting a folder tombstones it and its items, never the books. Stored files are deduplicated by hash. Folder colors are palette slots. Upgraded the tablet's real database in place: v1 data intact._
   - [ ] **T2.4.2 Folder home**: folder cards on the start screen (name, color, item count, last opened); create, rename, recolor, delete; inside a folder, the Files tab lists its books, which open in the reader; add books already in the library.
   - [ ] **T2.4.3 Adding files**: "+" opens the system picker for several files; for each PDF ask keep in place / copy / move (user decision 2026-11-27); images and other files stored by hash; other files open in an external app.
   - [ ] **T2.4.4 Share → Add to folder…** (Android intent), plus Notebooks and Annotations tabs placeholders.
