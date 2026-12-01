@@ -15,6 +15,8 @@ describe('parseUpdateState', () => {
         notes: 'New: updates',
         size: 1234,
         prerelease: false,
+        significant: ['Big', 7],
+        minor: ['Small'],
       },
       versions: [
         { tag: 'v0.3.0', versionName: '0.3.0', versionCode: 3, relation: 'newer', size: 1 },
@@ -22,7 +24,7 @@ describe('parseUpdateState', () => {
       ],
       download: { tag: 'v0.3.0', done: 10, total: 1234 },
       installing: true,
-      updatedTo: { version: '0.2.0', notes: 'hi' },
+      updatedTo: { version: '0.2.0', notes: 'hi', from: '0.1.0' },
     });
     expect(s.versionName).toBe('0.2.0');
     expect(s.available).toEqual({
@@ -33,6 +35,7 @@ describe('parseUpdateState', () => {
       notes: 'New: updates',
       size: 1234,
       prerelease: false,
+      changes: { structured: true, significant: ['Big'], minor: ['Small'] },
     });
     expect(s.versions?.map((v) => [v.versionName, v.relation])).toEqual([
       ['0.3.0', 'newer'],
@@ -40,7 +43,8 @@ describe('parseUpdateState', () => {
     ]);
     expect(s.download).toEqual({ tag: 'v0.3.0', done: 10, total: 1234 });
     expect(s.installing).toBe(true);
-    expect(s.updatedTo).toEqual({ version: '0.2.0', notes: 'hi' });
+    expect(s.updatedTo).toEqual({ version: '0.2.0', notes: 'hi', from: '0.1.0' });
+    expect(s.versions?.[0]?.changes).toBeNull();
   });
 
   it('treats missing keys (native drops nulls) as null / false', () => {

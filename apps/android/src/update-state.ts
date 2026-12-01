@@ -1,4 +1,10 @@
-import type { AppRelease, AppReleaseChoice, AppUpdateState, ReleaseRelation } from '@reader/core';
+import type {
+  ChangeLists,
+  AppRelease,
+  AppReleaseChoice,
+  AppUpdateState,
+  ReleaseRelation,
+} from '@reader/core';
 
 /**
  * Narrows the `ReaderUpdater` plugin's JSON (UpdaterPlugin.kt `toJs`) into `AppUpdateState`.
@@ -14,6 +20,16 @@ const num = (o: Obj, k: string): number => {
 };
 const bool = (o: Obj, k: string): boolean => o[k] === true;
 
+const strings = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+
+/** The manifest's update log (T2.7.2); absent before it. */
+function changes(o: Obj): ChangeLists | null {
+  const significant = strings(o['significant']);
+  const minor = strings(o['minor']);
+  return significant.length + minor.length > 0 ? { structured: true, significant, minor } : null;
+}
+
 function release(v: unknown): AppRelease | null {
   if (!isObj(v)) return null;
   const tag = str(v, 'tag');
@@ -26,6 +42,7 @@ function release(v: unknown): AppRelease | null {
     notes: str(v, 'notes') ?? '',
     size: num(v, 'size'),
     prerelease: bool(v, 'prerelease'),
+    changes: changes(v),
   };
 }
 
@@ -61,7 +78,11 @@ export function parseUpdateState(raw: unknown): AppUpdateState {
     error: str(o, 'error'),
     info: str(o, 'info'),
     updatedTo: isObj(upd)
-      ? { version: str(upd, 'version') ?? '?', notes: str(upd, 'notes') ?? '' }
+      ? {
+          version: str(upd, 'version') ?? '?',
+          notes: str(upd, 'notes') ?? '',
+          from: str(upd, 'from'),
+        }
       : null,
   };
 }

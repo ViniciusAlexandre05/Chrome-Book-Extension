@@ -2,6 +2,7 @@ package app.equationreader.update
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -17,6 +18,9 @@ data class AndroidRelease(val versionCode: Int, val versionName: String, val min
 
 data class DesktopRelease(val version: String, val msi: Asset?, val portable: Asset?)
 
+/** The update log of one release (T2.7.2): CHANGELOG's Significant / Minor lists. */
+data class Changes(val significant: List<String>, val minor: List<String>)
+
 /**
  * `reader-release.json`, attached to every GitHub release made by `scripts/release-android.ts`. A release
  * may carry only the Android part or only the PC part. [prerelease] comes from GitHub, not the file.
@@ -29,6 +33,8 @@ data class ReleaseManifest(
     val android: AndroidRelease?,
     val desktop: DesktopRelease?,
     val prerelease: Boolean = false,
+    /** Null for releases made before T2.7.2: then only [notes]. */
+    val changes: Changes? = null,
 ) {
     companion object {
         const val FILE_NAME = "reader-release.json"
@@ -56,7 +62,12 @@ data class ReleaseManifest(
                 fun part(k: String) = (d[k] as? JsonObject)?.let { asset(it.str("asset"), it) }
                 DesktopRelease(version, part("msi"), part("portable")).takeIf { it.msi != null || it.portable != null }
             }
-            return ReleaseManifest(schema, tag, root.str("date"), root.str("notes").orEmpty(), android, desktop, prerelease)
+            // `changes` was added in T2.7.2 without a schema bump: older apps ignore it.
+            val changes = (root["changes"] as? JsonObject)?.let { c ->
+                fun list(k: String) = (c[k] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
+                Changes(list("significant"), list("minor")).takeIf { it.significant.isNotEmpty() || it.minor.isNotEmpty() }
+            }
+            return ReleaseManifest(schema, tag, root.str("date"), root.str("notes").orEmpty(), android, desktop, prerelease, changes)
         }
 
         private fun asset(name: String?, o: JsonObject): Asset? {

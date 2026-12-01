@@ -1,5 +1,5 @@
-import { useId, useState } from 'react';
-import type { AppUpdates, AppUpdateState } from '@reader/core';
+import { useState } from 'react';
+import type { AppRelease, AppUpdates, AppUpdateState } from '@reader/core';
 import { formatMb, formatProgress } from './update-text';
 import { VersionRow } from './VersionRow';
 
@@ -22,20 +22,27 @@ function writeShowTest(on: boolean): void {
 }
 
 /**
- * Start screen › App updates (T2.7.1, docs/github-updates/GUIDE.md §8): the installed version, "Check
- * for updates", the newest release's notes with one Install button, progress with Cancel, a
- * test-version switch and every released version. Online only when the user taps.
+ * Updates window › Updates tab (T2.7.1, docs/github-updates/GUIDE.md §8): the installed version,
+ * "Check for updates", the newest release with an Install button, progress with Cancel, a
+ * test-version switch and every released version. Online only when the user taps. Install hands
+ * the release to `onInstall`, which shows its update log first (T2.7.2).
  */
-export function UpdatesPanel({ updates, state }: { updates: AppUpdates; state: AppUpdateState }) {
-  const id = useId();
+export function UpdatesPanel({
+  updates,
+  state,
+  onInstall,
+}: {
+  updates: AppUpdates;
+  state: AppUpdateState;
+  onInstall: (release: AppRelease) => void;
+}) {
   const [showTest, setShowTest] = useState(readShowTest);
   const busy =
     state.checking || state.loadingVersions || state.download !== null || state.installing;
   const run = (p: Promise<void>) => void p.catch((e: unknown) => console.error(e));
 
   return (
-    <section className="app-updates" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`}>App updates</h2>
+    <div className="app-updates">
       <div className="app-updates__row">
         <span>Version {state.versionName}</span>
         <button type="button" disabled={busy} onClick={() => run(updates.check(showTest))}>
@@ -83,14 +90,13 @@ export function UpdatesPanel({ updates, state }: { updates: AppUpdates; state: A
           <p className="app-updates__note">
             {[state.available.date, formatMb(state.available.size)].filter(Boolean).join(' · ')}
           </p>
-          {state.available.notes && <p className="app-updates__notes">{state.available.notes}</p>}
           <button
             type="button"
             className="app-updates__primary"
             disabled={busy}
-            onClick={() => run(updates.install(state.available?.tag ?? ''))}
+            onClick={() => state.available && onInstall(state.available)}
           >
-            Install
+            What’s new and install…
           </button>
         </div>
       )}
@@ -117,15 +123,10 @@ export function UpdatesPanel({ updates, state }: { updates: AppUpdates; state: A
       {state.versions && state.versions.length > 0 && (
         <ul className="app-updates__versions">
           {state.versions.map((v) => (
-            <VersionRow
-              key={v.tag}
-              v={v}
-              disabled={busy}
-              onInstall={() => run(updates.install(v.tag))}
-            />
+            <VersionRow key={v.tag} v={v} disabled={busy} onInstall={() => onInstall(v)} />
           ))}
         </ul>
       )}
-    </section>
+    </div>
   );
 }

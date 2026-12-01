@@ -31,7 +31,8 @@ const PATHS: Record<ToolbarIconName, string> = {
   undo: 'M7.5 5L4 8.5 7.5 12M4 8.5h8a4 4 0 0 1 0 8H9',
   redo: 'M12.5 5L16 8.5 12.5 12M16 8.5H8a4 4 0 0 0 0 8h3',
   // A mouse pointer drawing a wave: "the mouse draws" (§5.3 draw toggle).
-  'mouse-draw': 'M4 3v10l2.8-2.6 2.2 4.6 1.6-.8-2.2-4.5H12zM11.5 16.5c1.3-1.8 2.7-1.8 3 0s1.7 1.8 3 0',
+  'mouse-draw':
+    'M4 3v10l2.8-2.6 2.2 4.6 1.6-.8-2.2-4.5H12zM11.5 16.5c1.3-1.8 2.7-1.8 3 0s1.7 1.8 3 0',
 };
 
 export function ToolbarIcon({ name }: { name: ToolbarIconName }) {

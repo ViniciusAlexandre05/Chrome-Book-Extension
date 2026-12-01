@@ -83,6 +83,10 @@ private fun ReleaseManifest.toJs(publishedAt: String? = null): JSObject {
         put("notes", ReleaseNotes.plain(notes))
         put("size", a?.apk?.size ?: 0L)
         put("prerelease", prerelease)
+        changes?.let { c ->
+            put("significant", JSArray().apply { c.significant.forEach { put(it) } })
+            put("minor", JSArray().apply { c.minor.forEach { put(it) } })
+        }
     }
 }
 
@@ -102,5 +106,5 @@ internal fun UpdateUi.toJs(): JSObject = JSObject().apply {
     put("installing", installing)
     put("error", error)
     put("info", info)
-    put("updatedTo", updatedTo?.let { JSObject().put("version", it.first).put("notes", it.second) })
+    put("updatedTo", updatedTo?.let { JSObject().put("version", it.first).put("notes", it.second).put("from", updatedFrom) })
 }

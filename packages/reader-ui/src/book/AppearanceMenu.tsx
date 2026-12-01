@@ -51,7 +51,18 @@ const ORIENTATIONS: { value: OrientationLock; label: string }[] = [
  * Appearance popover (§10.1): theme presets, this book's original colors, warm filter, extra dim,
  * and when dark themes apply. Every control previews live; the store saves.
  */
-export function AppearanceMenu({ onAdjustTrim }: { onAdjustTrim?: () => void }) {
+export function AppearanceMenu({
+  onAdjustTrim,
+  scope = 'book',
+}: {
+  onAdjustTrim?: () => void;
+  /**
+   * `app`: the start screen's Appearance button (user request 2026-12-01), the same menu
+   * without the controls that belong to one open book.
+   */
+  scope?: 'book' | 'app';
+}) {
+  const inBook = scope === 'book';
   const store = useSettingsStore();
   const settings = useSettings();
   const [open, setOpen] = useState(false);
@@ -96,7 +107,7 @@ export function AppearanceMenu({ onAdjustTrim }: { onAdjustTrim?: () => void }) 
       <button
         ref={button}
         type="button"
-        className="tool-button tool-button--glyph"
+        className={inBook ? 'tool-button tool-button--glyph' : 'appearance__open'}
         aria-label="Appearance"
         title="Appearance"
         aria-expanded={open}
@@ -104,7 +115,10 @@ export function AppearanceMenu({ onAdjustTrim }: { onAdjustTrim?: () => void }) 
         onClick={() => setOpen(!open)}
       >
         {/* The type-specimen glyph: reading look (theme, colors, margins). */}
-        <span aria-hidden="true">Aa</span>
+        <span aria-hidden="true" className="appearance__glyph">
+          Aa
+        </span>
+        {!inBook && <span aria-hidden="true">Appearance</span>}
       </button>
       {open && (
         <div
@@ -140,101 +154,105 @@ export function AppearanceMenu({ onAdjustTrim }: { onAdjustTrim?: () => void }) 
             ))}
           </fieldset>
 
-          <label className="appearance__check">
-            <input
-              type="checkbox"
-              checked={t.originalColors}
-              onChange={(e) =>
-                store.update('book', { theme: { originalColors: e.currentTarget.checked } })
-              }
-            />
-            Original colors for this book
-          </label>
+          {inBook && (
+            <>
+              <label className="appearance__check">
+                <input
+                  type="checkbox"
+                  checked={t.originalColors}
+                  onChange={(e) =>
+                    store.update('book', { theme: { originalColors: e.currentTarget.checked } })
+                  }
+                />
+                Original colors for this book
+              </label>
 
-          <label className="appearance__check">
-            <input
-              type="checkbox"
-              checked={settings.page.trimMargins !== 'off'}
-              onChange={(e) =>
-                store.update('book', {
-                  page: { trimMargins: e.currentTarget.checked ? 'auto' : 'off' },
-                })
-              }
-            />
-            Trim margins (this book)
-          </label>
-          {onAdjustTrim && (
-            <button
-              type="button"
-              className="appearance__link"
-              onClick={() => {
-                setOpen(false);
-                onAdjustTrim();
-              }}
-            >
-              Adjust trim…
-            </button>
-          )}
-
-          {/* T2.2.7: when detection can't tell (or guesses wrong), the reader says where the
-              book's page 1 is; empty = automatic. */}
-          <label className="appearance__number">
-            <span>Book page 1 is PDF page</span>
-            <input
-              type="number"
-              inputMode="numeric"
-              min={1}
-              placeholder="auto"
-              key={settings.page.firstPrintedPage}
-              defaultValue={settings.page.firstPrintedPage || ''}
-              onKeyDown={(e) => {
-                e.stopPropagation(); // typing isn't a book shortcut
-                if (e.key === 'Enter') e.currentTarget.blur();
-              }}
-              onBlur={(e) => {
-                const v = Math.floor(Number(e.currentTarget.value));
-                const next = e.currentTarget.value.trim() === '' || !(v >= 1) ? 0 : v;
-                if (next !== settings.page.firstPrintedPage) {
-                  store.update('book', { page: { firstPrintedPage: next } });
-                }
-              }}
-            />
-          </label>
-
-          <fieldset className="appearance__group">
-            <legend>Page image (this book)</legend>
-            {PAGE_IMAGE_SLIDERS.map((s) => {
-              const value = settings.page[s.key];
-              return (
-                <label key={s.key} className="appearance__range">
-                  <span>{s.label}</span>
-                  <input
-                    type="range"
-                    min={s.min * 100}
-                    max={s.max * 100}
-                    step={5}
-                    value={Math.round(value * 100)}
-                    aria-valuetext={s.text(value)}
-                    onChange={(e) =>
-                      store.update('book', {
-                        page: { [s.key]: Number(e.currentTarget.value) / 100 },
-                      })
-                    }
-                  />
-                </label>
-              );
-            })}
-            <button
-              type="button"
-              className="appearance__link"
-              disabled={PAGE_IMAGE_SLIDERS.every(
-                (s) => settings.page[s.key] === DEFAULT_PAGE_IMAGE[s.key],
+              <label className="appearance__check">
+                <input
+                  type="checkbox"
+                  checked={settings.page.trimMargins !== 'off'}
+                  onChange={(e) =>
+                    store.update('book', {
+                      page: { trimMargins: e.currentTarget.checked ? 'auto' : 'off' },
+                    })
+                  }
+                />
+                Trim margins (this book)
+              </label>
+              {onAdjustTrim && (
+                <button
+                  type="button"
+                  className="appearance__link"
+                  onClick={() => {
+                    setOpen(false);
+                    onAdjustTrim();
+                  }}
+                >
+                  Adjust trim…
+                </button>
               )}
-              onClick={() => store.update('book', { page: { ...DEFAULT_PAGE_IMAGE } })}
-            >
-              Reset page image
-            </button>
-          </fieldset>
+
+              {/* T2.2.7: when detection can't tell (or guesses wrong), the reader says where the
+                  book's page 1 is; empty = automatic. */}
+              <label className="appearance__number">
+                <span>Book page 1 is PDF page</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  placeholder="auto"
+                  key={settings.page.firstPrintedPage}
+                  defaultValue={settings.page.firstPrintedPage || ''}
+                  onKeyDown={(e) => {
+                    e.stopPropagation(); // typing isn't a book shortcut
+                    if (e.key === 'Enter') e.currentTarget.blur();
+                  }}
+                  onBlur={(e) => {
+                    const v = Math.floor(Number(e.currentTarget.value));
+                    const next = e.currentTarget.value.trim() === '' || !(v >= 1) ? 0 : v;
+                    if (next !== settings.page.firstPrintedPage) {
+                      store.update('book', { page: { firstPrintedPage: next } });
+                    }
+                  }}
+                />
+              </label>
+
+              <fieldset className="appearance__group">
+                <legend>Page image (this book)</legend>
+                {PAGE_IMAGE_SLIDERS.map((s) => {
+                  const value = settings.page[s.key];
+                  return (
+                    <label key={s.key} className="appearance__range">
+                      <span>{s.label}</span>
+                      <input
+                        type="range"
+                        min={s.min * 100}
+                        max={s.max * 100}
+                        step={5}
+                        value={Math.round(value * 100)}
+                        aria-valuetext={s.text(value)}
+                        onChange={(e) =>
+                          store.update('book', {
+                            page: { [s.key]: Number(e.currentTarget.value) / 100 },
+                          })
+                        }
+                      />
+                    </label>
+                  );
+                })}
+                <button
+                  type="button"
+                  className="appearance__link"
+                  disabled={PAGE_IMAGE_SLIDERS.every(
+                    (s) => settings.page[s.key] === DEFAULT_PAGE_IMAGE[s.key],
+                  )}
+                  onClick={() => store.update('book', { page: { ...DEFAULT_PAGE_IMAGE } })}
+                >
+                  Reset page image
+                </button>
+              </fieldset>
+            </>
+          )}
 
           <label className="appearance__range">
             <span>Warm filter</span>

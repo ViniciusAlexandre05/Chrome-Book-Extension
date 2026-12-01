@@ -5,6 +5,8 @@
  * Pure types and helpers only: no DOM types, so nothing here depends on a browser.
  */
 
+import type { ChangeLists, ChangelogEntry } from './updates/changelog.ts';
+
 export type PlatformKind = 'chrome-ext' | 'web' | 'android';
 export type DeviceClass = 'desktop' | 'tablet';
 
@@ -109,6 +111,8 @@ export interface AppRelease {
   readonly size: number;
   /** A GitHub pre-release ("test version"). */
   readonly prerelease: boolean;
+  /** Its update log (T2.7.2); null for releases made before it (then `notes`). */
+  readonly changes: ChangeLists | null;
 }
 
 export type ReleaseRelation = 'newer' | 'installed' | 'older';
@@ -133,7 +137,12 @@ export interface AppUpdateState {
   readonly error: string | null;
   readonly info: string | null;
   /** Once, after an in-app update: the new version and what's new. */
-  readonly updatedTo: { readonly version: string; readonly notes: string } | null;
+  readonly updatedTo: {
+    readonly version: string;
+    readonly notes: string;
+    /** The version updated from, when known: the log shows every version in between. */
+    readonly from: string | null;
+  } | null;
 }
 
 /**
@@ -152,6 +161,8 @@ export interface AppUpdates {
   install(tag: string): Promise<void>;
   cancel(): Promise<void>;
   dismissUpdated(): Promise<void>;
+  /** The update log bundled with this app version (T2.7.2): works offline. */
+  log(): Promise<readonly ChangelogEntry[]>;
 }
 
 export interface Platform {

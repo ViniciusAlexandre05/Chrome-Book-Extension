@@ -22,6 +22,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
+import { parseChanges } from '../packages/core/src/updates/changelog.ts';
 
 const ROOT = path.join(import.meta.dirname, '..');
 const ANDROID = path.join(ROOT, 'apps', 'android', 'android');
@@ -116,6 +117,11 @@ const section = new RegExp(
 ).exec(changelog);
 const notes = section?.[1]?.trim() ?? '';
 if (!notes) fail(`CHANGELOG.md has no "## ${version}" section with notes`);
+// The update log (T2.7.2) shows significant and minor changes separately.
+const changes = parseChanges(notes);
+if (!changes.structured || changes.significant.length + changes.minor.length === 0) {
+  fail(`CHANGELOG.md "## ${version}" needs "### Significant" and/or "### Minor" lists`);
+}
 
 if (!dryRun) {
   if (run('git', ['status', '--porcelain'], { capture: true }).trim())
@@ -173,6 +179,7 @@ const manifest = {
   tag,
   date: new Date().toISOString().slice(0, 10),
   notes,
+  changes: { significant: changes.significant, minor: changes.minor },
   android: {
     versionCode: apkCode,
     versionName: apkName,

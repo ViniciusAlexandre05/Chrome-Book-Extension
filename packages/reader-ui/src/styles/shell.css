@@ -598,11 +598,13 @@
   background: color-mix(in srgb, var(--color-accent) 16%, transparent);
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--duration-normal) var(--easing);
+  /* Fades out slower than it fades in (user request 2026-12-01): the tint eases away. */
+  transition: opacity var(--duration-hint-out) ease-out;
 }
 
 :root[data-link-hint='settle'] .page-scroller[data-settled] .eq-link::after {
   opacity: 1;
+  transition: opacity var(--duration-hint-in) ease-in-out;
 }
 
 :root[data-link-hint='always'] .eq-link::after {
@@ -612,8 +614,21 @@
   opacity: 1;
 }
 
-.eq-link:hover {
+/* Hover tint as an opacity fade (a background change can't fade without repainting). */
+.eq-link::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-hint-out) ease-out;
+}
+
+.eq-link:hover::before {
+  opacity: 1;
+  transition: opacity var(--duration-hint-in) ease-in-out;
 }
 
 .eq-link:focus-visible {
@@ -2088,12 +2103,7 @@
 
 /* App updates on the start screen (T2.7.1, Android). */
 .app-updates {
-  max-width: calc(560px * var(--ui-scale));
-  margin-top: var(--space-6);
-  padding: var(--space-5);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
+  display: block;
 }
 
 .app-updates h2 {
@@ -2106,11 +2116,6 @@
   margin: 0;
   font-size: var(--font-size-md);
   font-weight: 600;
-}
-
-.app-updates--done {
-  margin: 0 0 var(--space-5);
-  border-color: var(--color-accent);
 }
 
 .app-updates__row {
@@ -2195,4 +2200,133 @@
   background: var(--color-ui-bg);
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
+}
+
+/* Start screen header: title left, Appearance and Updates top right (T2.7.2). */
+.start-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.reader-shell .start-header h1 {
+  margin: 0;
+}
+
+.start-header__tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.reader-shell .appearance__open,
+.reader-shell .updates-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.appearance__open .appearance__glyph {
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+.updates-button__dot {
+  width: calc(8px * var(--ui-scale));
+  height: calc(8px * var(--ui-scale));
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+/* The Updates window: a centered modal over a dimmed start screen. */
+.updates-window__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-palette);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-5);
+  background: color-mix(in srgb, var(--color-dim) 35%, transparent);
+}
+
+.updates-window {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: min(100%, calc(560px * var(--ui-scale)));
+  max-height: min(85vh, calc(760px * var(--ui-scale)));
+  padding: var(--space-5);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-window);
+}
+
+.updates-window h2 {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+}
+
+.updates-window__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.updates-window__tabs {
+  display: flex;
+  gap: var(--space-2);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.reader-shell .updates-window__tabs button {
+  border: 0;
+  border-bottom: calc(var(--border-width) * 2) solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--color-text-muted);
+}
+
+.reader-shell .updates-window__tabs button[aria-selected='true'] {
+  border-bottom-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.updates-window__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+/* One version of the update log. */
+.change-entry + .change-entry {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.change-entry h3 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-md);
+  font-weight: 600;
+}
+
+.change-entry__group h4 {
+  margin: var(--space-3) 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.change-entry__group ul {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.change-entry__group li + li {
+  margin-top: var(--space-2);
 }

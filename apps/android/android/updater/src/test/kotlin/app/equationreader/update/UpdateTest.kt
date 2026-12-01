@@ -45,6 +45,18 @@ class ManifestTest {
     }
 
     @Test
+    fun readsTheUpdateLogListsWhenPresent() {
+        val base = FakeGitHub.manifest("v0.1.3", 7)
+        assertNull(ReleaseManifest.parse(base).changes)
+        val withLog = base.trimEnd().removeSuffix("}") + ""","changes":{"significant":["Big"],"minor":["Small",3]}}"""
+        val m = ReleaseManifest.parse(withLog)
+        assertEquals(listOf("Big"), m.changes!!.significant)
+        assertEquals(listOf("Small"), m.changes!!.minor)
+        val empty = base.trimEnd().removeSuffix("}") + ""","changes":{"significant":[]}}"""
+        assertNull(ReleaseManifest.parse(empty).changes)
+    }
+
+    @Test
     fun partsMayBeMissing() {
         val pcOnly = ReleaseManifest.parse(FakeGitHub.manifest("v0.1.4", null, desktop = "0.1.4"))
         assertNull(pcOnly.android)

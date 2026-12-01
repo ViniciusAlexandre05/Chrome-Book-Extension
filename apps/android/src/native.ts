@@ -1,5 +1,7 @@
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
-import type { AppUpdates, OrientationLock } from '@reader/core';
+import { parseChangelog, type AppUpdates, type OrientationLock } from '@reader/core';
+// The update log ships inside the app (T2.7.2), so it opens offline.
+import changelog from '../../../CHANGELOG.md?raw';
 import type { NativeBridge, NativeDoc } from './android-platform';
 import { parseUpdateState } from './update-state';
 
@@ -88,5 +90,6 @@ export function nativeUpdates(): AppUpdates {
     install: (tag) => ReaderUpdater.install({ tag }),
     cancel: () => ReaderUpdater.cancel(),
     dismissUpdated: () => ReaderUpdater.dismissUpdated(),
+    log: async () => parseChangelog(changelog),
   };
 }

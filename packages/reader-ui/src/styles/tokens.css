@@ -74,6 +74,10 @@
   /* ---- Motion (≤ 150 ms, transform/opacity only; §10.1) ---- */
   --duration-fast: 80ms;
   --duration-normal: 150ms;
+  /* Equation link highlight fade (user request 2026-12-01): longer than the 150 ms cap, opacity
+     only, on a small tint; zero with reduce-motion. */
+  --duration-hint-in: 250ms;
+  --duration-hint-out: 450ms;
   --easing: cubic-bezier(0.2, 0, 0, 1);
 
   /* ---- Layers ---- */
@@ -96,11 +100,15 @@
   :root:not([data-reduce-motion='off']) {
     --duration-fast: 0ms;
     --duration-normal: 0ms;
+    --duration-hint-in: 0ms;
+    --duration-hint-out: 0ms;
   }
 }
 :root[data-reduce-motion='on'] {
   --duration-fast: 0ms;
   --duration-normal: 0ms;
+  --duration-hint-in: 0ms;
+  --duration-hint-out: 0ms;
 }
 
 html,

@@ -20,9 +20,9 @@ import { BookView } from './book/BookView';
 import { openBook, type BookSession } from './book/open-book';
 import { PlatformProvider, usePlatform } from './platform-context';
 import { AccessCard } from './start/AccessCard';
+import { AppearanceMenu } from './book/AppearanceMenu';
 import { Home } from './start/Home';
-import { UpdatedNotice } from './updates/UpdatedNotice';
-import { UpdatesPanel } from './updates/UpdatesPanel';
+import { UpdatesButton } from './updates/UpdatesButton';
 import { useAppUpdates } from './updates/use-app-updates';
 import { applyComfortOverlays, applyTheme, applyUiSettings } from './theme/apply-theme';
 import './styles/tokens.css';
@@ -377,10 +377,15 @@ function ReaderShell({
   }
   return (
     <main className="reader-shell">
-      <h1>{APP_NAME}</h1>
-      {platform.updates && updateState && (
-        <UpdatedNotice updates={platform.updates} state={updateState} />
-      )}
+      <header className="start-header">
+        <h1>{APP_NAME}</h1>
+        <div className="start-header__tools">
+          <AppearanceMenu scope="app" />
+          {platform.updates && updateState && (
+            <UpdatesButton updates={platform.updates} state={updateState} />
+          )}
+        </div>
+      </header>
       <button
         type="button"
         disabled={state.kind === 'opening'}
@@ -408,9 +413,6 @@ function ReaderShell({
       )}
       {state.kind !== 'opening' && (
         <Home folderId={homeFolder} onFolder={setHomeFolder} onOpenBook={(b) => void reopen(b)} />
-      )}
-      {platform.updates && updateState && !homeFolder && (
-        <UpdatesPanel updates={platform.updates} state={updateState} />
       )}
       {dropOverlay}
     </main>

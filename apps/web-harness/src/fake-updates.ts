@@ -1,4 +1,27 @@
-import type { AppRelease, AppUpdates, AppUpdateState } from '@reader/core';
+import {
+  parseChangelog,
+  type AppRelease,
+  type AppUpdates,
+  type AppUpdateState,
+} from '@reader/core';
+
+const LOG = `## 0.3.0
+
+### Significant
+- Update log window
+
+### Minor
+- Small fix
+
+## 0.2.1
+
+### Minor
+- Version bump
+
+## 0.2.0
+
+- In-app updates
+`;
 
 /**
  * `?updates=fake` (or `?updates=updated`): a scripted stand-in for the Android updater (T2.7.1),
@@ -13,10 +36,11 @@ export function createFakeUpdates(justUpdated: boolean): AppUpdates {
     notes: 'New things:\n- one\n- two',
     size: 10_000_000,
     prerelease: false,
+    changes: { structured: true, significant: ['Update log window'], minor: ['Small fix'] },
   };
   let state: AppUpdateState = {
-    versionName: '0.2.0',
-    versionCode: 2,
+    versionName: justUpdated ? '0.3.0' : '0.2.0',
+    versionCode: justUpdated ? 3 : 2,
     checking: false,
     status: null,
     available: null,
@@ -26,7 +50,9 @@ export function createFakeUpdates(justUpdated: boolean): AppUpdates {
     installing: false,
     error: null,
     info: null,
-    updatedTo: justUpdated ? { version: '0.2.0', notes: 'What changed in 0.2.0' } : null,
+    updatedTo: justUpdated
+      ? { version: '0.3.0', notes: 'What changed in 0.3.0', from: '0.2.0' }
+      : null,
   };
   const listeners = new Set<(s: AppUpdateState) => void>();
   const set = (patch: Partial<AppUpdateState>) => {
@@ -101,6 +127,7 @@ export function createFakeUpdates(justUpdated: boolean): AppUpdates {
         info: 'Download stopped. What arrived is kept; the next try continues from there.',
       });
     },
+    log: async () => parseChangelog(LOG),
     async dismissUpdated() {
       set({ updatedTo: null });
     },

@@ -50,6 +50,8 @@ data class UpdateUi(
     val info: String? = null,
     /** Shown once after an in-app update: version name and what's new. */
     val updatedTo: Pair<String, String>? = null,
+    /** The version updated from (T2.7.2: the log shows every version in between); null if unknown. */
+    val updatedFrom: String? = null,
 )
 
 /**
@@ -62,6 +64,7 @@ object AppUpdater {
     const val OWNER = "ViniciusAlexandre05"
     const val REPO = "Chrome-Book-Extension"
     private const val KEY_LAST_CODE = "last_version_code"
+    private const val KEY_LAST_NAME = "last_version_name"
     private const val KEY_NOTES = "pending_notes"
     private const val KEY_NOTES_CODE = "pending_notes_code"
 
@@ -95,10 +98,15 @@ object AppUpdater {
         val last = prefs.getInt(KEY_LAST_CODE, 0)
         if (last in 1 until code) {
             val notes = prefs.getString(KEY_NOTES, null).takeIf { prefs.getInt(KEY_NOTES_CODE, 0) == code }
-            state = state.copy(updatedTo = state.versionName to ReleaseNotes.plain(notes.orEmpty()))
+            state = state.copy(
+                updatedTo = state.versionName to ReleaseNotes.plain(notes.orEmpty()),
+                updatedFrom = prefs.getString(KEY_LAST_NAME, null),
+            )
             dir.deleteRecursively()
         }
-        if (last != code) prefs.edit().putInt(KEY_LAST_CODE, code).apply()
+        if (last != code || prefs.getString(KEY_LAST_NAME, null) != state.versionName) {
+            prefs.edit().putInt(KEY_LAST_CODE, code).putString(KEY_LAST_NAME, state.versionName).apply()
+        }
         ui = state
         scope.launch {
             InstallEvents.events.collect { e ->
@@ -167,7 +175,7 @@ object AppUpdater {
     /** The test-version switch changed: earlier results may be wrong now. */
     fun clearResults() = set { it.copy(available = null, versions = null, status = null, error = null, info = null) }
 
-    fun dismissUpdated() = set { it.copy(updatedTo = null) }
+    fun dismissUpdated() = set { it.copy(updatedTo = null, updatedFrom = null) }
 
     /** The release with this tag, from the last check or version list. */
     private fun find(tag: String): ReleaseManifest? =
