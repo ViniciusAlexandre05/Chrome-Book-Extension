@@ -184,3 +184,43 @@ test('ink is drawn on the page in the theme ink color; erasing restores the page
   await expect.poll(() => strokes(page)).toBe(0);
   await expect.poll(async () => (await patch(page, m.x, m.y)).max).toBeLessThan(90);
 });
+
+test('ink survives an immediate reload (journaled, then saved)', async ({ page }) => {
+  await open(page);
+  await page.keyboard.press('d');
+  await mouseStroke(page);
+  await expect.poll(() => strokes(page)).toBe(1);
+  await page.reload(); // well inside the 1 s save delay
+  await expect.poll(() => pagePainted(page, 0)).toBe(true);
+  await expect.poll(() => strokes(page)).toBe(1);
+  const m = await mid(page);
+  await expect.poll(async () => (await patch(page, m.x, m.y)).min).toBeLessThan(80);
+  // Erasing is saved the same way.
+  const cdp = await page.context().newCDPSession(page);
+  await penStroke(cdp, page, 'right');
+  await expect.poll(() => strokes(page)).toBe(0);
+  await page.reload();
+  await expect.poll(() => pagePainted(page, 0)).toBe(true);
+  await page.waitForTimeout(300);
+  expect(await strokes(page)).toBe(0);
+});
+
+test('ink of a page scrolled far away is unloaded, and back when the page returns', async ({
+  page,
+}) => {
+  await servePdf(page, 'long-book');
+  await page.goto(`/?file=${encodeURIComponent(`${PDF_ORIGIN}/long-book.pdf`)}`);
+  await expect.poll(() => pagePainted(page, 0)).toBe(true);
+  await page.keyboard.press('d');
+  await mouseStroke(page);
+  await expect.poll(() => strokes(page)).toBe(1);
+  const go = async (n: number) => {
+    await page.getByLabel('Page number').fill(String(n));
+    await page.getByLabel('Page number').press('Enter');
+    await expect.poll(() => pagePainted(page, n - 1)).toBe(true);
+  };
+  await go(300);
+  await expect(firstPage(page)).toHaveCount(0); // its slot (and ink) are gone
+  await go(1);
+  await expect.poll(() => strokes(page)).toBe(1);
+});

@@ -13,6 +13,7 @@ import {
   type PointerFacts,
   type Stroke,
 } from '@reader/core';
+import type { InkJournal } from './ink-journal';
 import type { InkPalette } from './ink-paint';
 
 export interface InkStyle {
@@ -30,6 +31,22 @@ export type InkListener = (page: number, change: InkChange | null) => void;
 
 /** Eraser reach around the pointer path, in page points (about a fingertip on a letter page). */
 export const ERASER_RADIUS = 6;
+
+/** A page's ink is saved this long after its last change (§5.1 "debounced saves"). */
+export const INK_SAVE_DELAY_MS = 1000;
+
+/** Where pages' ink is stored: one record per page (`null` bytes = the page has no ink). */
+export interface InkBackend {
+  load(page: number): Promise<Uint8Array | null>;
+  save(page: number, bytes: Uint8Array | null): Promise<void>;
+}
+
+export interface InkPersistence {
+  backend: InkBackend;
+  journal: InkJournal;
+  onError: (err: unknown) => void;
+  delayMs?: number;
+}
 
 /**
  * The open book's ink (§5), shared by every pane: tool state, the loaded pages' models, and
@@ -52,10 +69,35 @@ export class InkController {
     palette: { ink: [], highlight: [], blend: 'multiply' },
     pressureCurve: 1,
   };
+  // ---- persistence (§5.1, T1.5.5) ----
+  private readonly persist: InkPersistence | null;
+  /** How many views show each page: ink is loaded while > 0. */
+  private readonly shown = new Map<number, number>();
+  /** Pages whose stored ink has been read (or that have no storage). */
+  private readonly loaded = new Set<number>();
+  private readonly loading = new Map<number, Promise<void>>();
+  /** Saves in flight, chained per page so they land in order. */
+  private readonly saving = new Map<number, Promise<void>>();
+  /** The model and revision last saved (or loaded) per page: anything else is unsaved. */
+  private readonly clean = new Map<number, { model: PageInkModel; rev: number }>();
+  /** Pages whose stored record couldn't be read: never overwritten (it may be recoverable). */
+  private readonly broken = new Set<number>();
+  private readonly timers = new Map<number, ReturnType<typeof setTimeout>>();
+  private journalTimer: ReturnType<typeof setTimeout> | null = null;
+  private destroyed = false;
 
-  constructor(presets: { pen: readonly InkPreset[]; highlighter: readonly InkPreset[] }) {
+  constructor(
+    presets: { pen: readonly InkPreset[]; highlighter: readonly InkPreset[] },
+    persist: InkPersistence | null = null,
+  ) {
     this.penPresets = presets.pen;
     this.highlighterPresets = presets.highlighter;
+    this.persist = persist;
+    if (persist) {
+      // Pages journaled by a session that was cut off: save them first; loads of those pages
+      // wait for it (`saving`), so they read the newest ink.
+      for (const [page, bytes] of persist.journal.entries()) this.queueSave(page, bytes, null);
+    }
   }
 
   // ---- tool state ----
@@ -142,11 +184,158 @@ export class InkController {
     return this.models.get(page)?.strokes() ?? [];
   }
 
+  /** A view shows `page` (§5.1 "only visible pages' ink is loaded"). */
+  show(page: number): void {
+    const n = (this.shown.get(page) ?? 0) + 1;
+    this.shown.set(page, n);
+    if (n === 1 && !this.loaded.has(page)) this.load(page);
+  }
+
+  /** A view stopped showing `page`: once no view does, it's saved and dropped from memory. */
+  hide(page: number): void {
+    const n = (this.shown.get(page) ?? 0) - 1;
+    if (n > 0) {
+      this.shown.set(page, n);
+      return;
+    }
+    this.shown.delete(page);
+    if (!this.persist) return; // nowhere to save: keep it
+    void this.flushPage(page).then(() => {
+      if (this.shown.has(page) || this.loading.has(page) || this.dirty(page)) return;
+      this.models.delete(page);
+      this.loaded.delete(page);
+      this.clean.delete(page);
+      if (this.lastPage === page) this.lastPage = null;
+    });
+  }
+
+  /**
+   * Writes every unsaved page to the synchronous journal now (`pagehide`, hidden tab): an
+   * IndexedDB save started now may not land before the page goes away.
+   */
+  journalNow(): void {
+    if (this.journalTimer) clearTimeout(this.journalTimer);
+    this.journalTimer = null;
+    const persist = this.persist;
+    if (!persist) return;
+    for (const [page, m] of this.models) {
+      if (this.dirty(page)) persist.journal.set(page, m.size > 0 ? m.encode() : null);
+    }
+  }
+
+  /** Saves every unsaved page now. */
+  async flush(): Promise<void> {
+    await Promise.all([...this.models.keys()].map((p) => this.flushPage(p)));
+  }
+
+  /** The book is closing: journal and save what's unsaved, stop timers. */
+  async destroy(): Promise<void> {
+    this.journalNow();
+    const done = this.flush();
+    this.destroyed = true;
+    for (const t of this.timers.values()) clearTimeout(t);
+    this.timers.clear();
+    await done;
+  }
+
+  /** Whether `page` has changes not yet saved to IndexedDB. */
+  dirty(page: number): boolean {
+    const m = this.models.get(page);
+    if (!m || !this.loaded.has(page) || this.broken.has(page)) return false;
+    const c = this.clean.get(page);
+    return !c || c.model !== m || c.rev !== m.revision;
+  }
+
+  private load(page: number): void {
+    const persist = this.persist;
+    if (!persist) {
+      this.loaded.add(page);
+      return;
+    }
+    if (this.loading.has(page)) return;
+    const task = (async () => {
+      await this.saving.get(page); // its own earlier save (a page dropped and shown again)
+      let stored: PageInkModel | null = null;
+      try {
+        const bytes = await persist.backend.load(page);
+        stored = bytes && bytes.length > 0 ? PageInkModel.decode(bytes) : null;
+      } catch (err) {
+        // Unreadable record: show what can be drawn now, never overwrite the stored one.
+        this.broken.add(page);
+        persist.onError(err);
+      }
+      if (this.destroyed) return;
+      const drawn = this.models.get(page);
+      let model: PageInkModel;
+      if (drawn && drawn.size > 0 && stored) {
+        // Written on before the load finished: stored ink below, the new strokes on top.
+        model = new PageInkModel([...stored.strokes(), ...drawn.strokes()]);
+      } else model = drawn && drawn.size > 0 ? drawn : (stored ?? new PageInkModel());
+      this.models.set(page, model);
+      this.loaded.add(page);
+      if (model === stored || (!stored && model.size === 0)) {
+        this.clean.set(page, { model, rev: model.revision });
+      } else this.changed(page);
+      this.emit(page, null);
+    })()
+      .catch(persist.onError)
+      .finally(() => this.loading.delete(page));
+    this.loading.set(page, task);
+  }
+
+  /** A page was edited: save it after a pause, journal it right after this task. */
+  private changed(page: number): void {
+    if (!this.persist || this.destroyed || !this.loaded.has(page)) return;
+    const old = this.timers.get(page);
+    if (old) clearTimeout(old);
+    this.timers.set(
+      page,
+      setTimeout(() => void this.flushPage(page), this.persist.delayMs ?? INK_SAVE_DELAY_MS),
+    );
+    // Coalesced: an eraser drag changes the page on every move; one journal write per task.
+    this.journalTimer ??= setTimeout(() => this.journalNow(), 0);
+  }
+
+  private flushPage(page: number): Promise<void> {
+    const t = this.timers.get(page);
+    if (t) clearTimeout(t);
+    this.timers.delete(page);
+    const m = this.models.get(page);
+    if (!m || !this.dirty(page)) return this.saving.get(page) ?? Promise.resolve();
+    return this.queueSave(page, m.size > 0 ? m.encode() : null, { model: m, rev: m.revision });
+  }
+
+  private queueSave(
+    page: number,
+    bytes: Uint8Array | null,
+    state: { model: PageInkModel; rev: number } | null,
+  ): Promise<void> {
+    const persist = this.persist;
+    if (!persist) return Promise.resolve();
+    const before = this.saving.get(page) ?? Promise.resolve();
+    const task: Promise<void> = before
+      .then(() => persist.backend.save(page, bytes))
+      .then(
+        () => {
+          if (state) this.clean.set(page, state);
+          persist.journal.landed(page, bytes);
+        },
+        // Kept dirty and journaled: the next change, flush or session saves it again.
+        (err: unknown) => persist.onError(err),
+      )
+      .finally(() => {
+        if (this.saving.get(page) === task) this.saving.delete(page);
+      });
+    this.saving.set(page, task);
+    return task;
+  }
+
   /** A finished stroke from the input layer: thinned (§5.1) and added on top. */
   commit(page: number, points: Float32Array, style: InkStyle): Stroke | null {
     if (points.length < POINT_STRIDE) return null;
     const stroke = this.model(page).add({ ...style, points: simplifyStroke(points) });
     this.lastPage = page;
+    this.changed(page);
     this.emit(page, { added: [stroke], removed: [], redraw: false });
     return stroke;
   }
@@ -159,6 +348,7 @@ export class InkController {
         const removed = gesture.move(ax, ay, bx, by, radius);
         if (removed.length > 0) {
           this.lastPage = page;
+          this.changed(page);
           this.emit(page, { added: [], removed, redraw: true });
         }
         return removed;
@@ -187,6 +377,7 @@ export class InkController {
     if (page === null || !m) return false;
     const change = kind === 'undo' ? m.undo() : m.redo();
     if (!change) return false;
+    this.changed(page);
     this.emit(page, change);
     return true;
   }

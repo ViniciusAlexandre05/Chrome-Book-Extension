@@ -53,6 +53,7 @@ import { Indexer } from '../indexer/indexer';
 import { useSettings, useSettingsStore } from '../app-context';
 import { useKeepAwake } from './use-keep-awake';
 import { InkController } from '../ink/ink-controller';
+import { InkJournal } from '../ink/ink-journal';
 import { inkPalette } from '../ink/ink-paint';
 import { EquationPopup } from './EquationPopup';
 import { EquationWindow } from './EquationWindow';
@@ -200,8 +201,48 @@ export function BookView({
     };
   }, [session]);
   // The book's ink (§5), shared by every pane; tool state lives here, not in React state.
-  // BookView is keyed per book, so one controller per open book.
-  const ink = useMemo(() => new InkController({ pen: [], highlighter: [] }), []);
+  // BookView is keyed per book, so one controller per open book. Ink lives in IndexedDB, one
+  // record per page (§5.1), with a synchronous journal for what isn't saved yet.
+  const ink = useMemo(() => {
+    const bookId = session.book.id;
+    return new InkController(
+      { pen: [], highlighter: [] },
+      {
+        backend: {
+          load: async (page) => (await repos.pageInk.forPage(bookId, page))?.strokes ?? null,
+          save: async (page, bytes) => {
+            if (bytes) {
+              await repos.pageInk.save(bookId, page, bytes);
+              return;
+            }
+            const rec = await repos.pageInk.forPage(bookId, page);
+            if (rec) await repos.pageInk.delete(rec.id);
+          },
+        },
+        journal: new InkJournal(browserJournalStore(), bookId),
+        onError: (err) => {
+          if (import.meta.env.DEV) console.error(err);
+          setError('Some ink couldn’t be saved yet; it is kept and saved again later.');
+        },
+      },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Never lose ink (CLAUDE.md): journal on hide/unload, save what's pending, save on close.
+  useEffect(() => {
+    const away = () => {
+      ink.journalNow();
+      void ink.flush();
+    };
+    const onVisibility = () => document.visibilityState === 'hidden' && away();
+    window.addEventListener('pagehide', away);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', away);
+      document.removeEventListener('visibilitychange', onVisibility);
+      void ink.destroy();
+    };
+  }, [ink]);
   const markerJournal = useMemo(
     () => new MarkerJournal(browserJournalStore(), session.book.id),
     [session.book.id],

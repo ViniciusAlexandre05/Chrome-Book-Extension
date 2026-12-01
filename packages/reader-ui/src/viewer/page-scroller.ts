@@ -814,6 +814,7 @@ export class PageScroller implements InkMapper, WetInk {
     el.append(sheet);
     const slot: Slot = { page, el, sheet, canvas, drawnWidth: 0, detail: null, phase: '' };
     this.buildLinks(slot);
+    this.opts.ink?.show(page);
     this.inkChanged(slot, undefined);
     this.placeSlot(slot, grid);
     this.content.append(el);
@@ -1168,5 +1169,6 @@ export class PageScroller implements InkMapper, WetInk {
     slot.canvas.width = slot.canvas.height = 0;
     slot.el.remove();
     this.slots.delete(page);
+    this.opts.ink?.hide(page);
   }
 }
