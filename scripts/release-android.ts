@@ -22,7 +22,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
-import { parseChanges } from '../packages/core/src/updates/changelog.ts';
+import { compareVersions, parseChanges } from '../packages/core/src/updates/changelog.ts';
 
 const ROOT = path.join(import.meta.dirname, '..');
 const ANDROID = path.join(ROOT, 'apps', 'android', 'android');
@@ -93,9 +93,13 @@ const gradleCode = Number(/versionCode (\d+)/.exec(gradle)?.[1] ?? NaN);
 if (gradleName !== version)
   fail(`app/build.gradle has versionName "${gradleName}", not "${version}"`);
 
-const lastTag = run('git', ['tag', '-l', 'v*', '--sort=-v:refname'], { capture: true })
-  .split('\n')[0]
-  ?.trim();
+// The newest released version by the app's own order: git's version sort puts "-test1" after
+// the release it precedes.
+const lastTag = run('git', ['tag', '-l', 'v*'], { capture: true })
+  .split('\n')
+  .map((t) => t.trim())
+  .filter((t) => t && t !== tag)
+  .sort((a, b) => compareVersions(b, a))[0];
 if (lastTag) {
   const old = run('git', ['show', `${lastTag}:apps/android/android/app/build.gradle`], {
     capture: true,
