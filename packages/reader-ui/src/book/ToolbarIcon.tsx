@@ -16,7 +16,12 @@ export type ToolbarIconName =
   | 'crop'
   | 'close'
   | 'chevron-up'
-  | 'edit';
+  | 'edit'
+  | 'zoom-in'
+  | 'zoom-out'
+  | 'fit'
+  | 'image'
+  | 'file';
 
 const PATHS: Record<ToolbarIconName, string> = {
   // Two books standing and one leaning.
@@ -49,6 +54,15 @@ const PATHS: Record<ToolbarIconName, string> = {
   'chevron-up': 'M6 12l4-4 4 4',
   // A pencil over a line: edit (rename, recolor).
   edit: 'M12.5 3.5l3 3-8 8H4.5v-3zM10.5 5.5l3 3M4 17.5h12',
+  // A magnifier with + / −.
+  'zoom-in': 'M8.5 3.5a5 5 0 1 1 0 10 5 5 0 0 1 0-10zM12 12l4.5 4.5M6.5 8.5h4M8.5 6.5v4',
+  'zoom-out': 'M8.5 3.5a5 5 0 1 1 0 10 5 5 0 0 1 0-10zM12 12l4.5 4.5M6.5 8.5h4',
+  // Four corners: the whole image on screen.
+  fit: 'M3.5 7.5v-4h4M12.5 3.5h4v4M16.5 12.5v4h-4M7.5 16.5h-4v-4',
+  // A picture: frame, sun and a hill.
+  image: 'M3.5 4.5h13v11h-13zM3.5 13l4-4 3.5 3.5 2-2 3.5 3.5M12.8 7.7a.8.8 0 1 0 0 .1',
+  // A page with a folded corner.
+  file: 'M5.5 3h6l3.5 3.5V17h-9.5zM11.5 3v3.5H15',
 };
 
 export function ToolbarIcon({ name }: { name: ToolbarIconName }) {

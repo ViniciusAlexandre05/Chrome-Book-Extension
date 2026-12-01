@@ -14,7 +14,9 @@ interface ReaderNativePlugin {
     uri: string;
     mode: 'copy' | 'move';
     folder: string;
-  }): Promise<{ doc: NativeDoc; originalDeleted: boolean; location?: string }>;
+    into?: 'books' | 'files';
+  }): Promise<{ doc: NativeDoc; originalDeleted: boolean; location?: string; hash?: string }>;
+  view(options: { uri: string; mime: string }): Promise<{ opened: boolean }>;
   stat(options: { uri: string }): Promise<{ doc?: NativeDoc }>;
   persist(options: { uri: string }): Promise<{ ok: boolean }>;
   release(options: { uri: string }): Promise<void>;
@@ -35,6 +37,12 @@ export function nativeBridge(): NativeBridge {
       (await ReaderNative.pickDocs({ mimeTypes: [...mimeTypes] })).docs,
     canMove: async () => (await ReaderNative.canMove()).ok,
     keep: (uri, mode, folder) => ReaderNative.keep({ uri, mode, folder }),
+    async storeCopy(uri) {
+      const kept = await ReaderNative.keep({ uri, mode: 'copy', folder: '', into: 'files' });
+      if (!kept.hash) throw new Error('The copy has no hash');
+      return { doc: kept.doc, hash: kept.hash };
+    },
+    view: async (uri, mime) => (await ReaderNative.view({ uri, mime })).opened,
     stat: async (uri) => (await ReaderNative.stat({ uri })).doc ?? null,
     persist: async (uri) => (await ReaderNative.persist({ uri })).ok,
     release: (uri) => ReaderNative.release({ uri }),

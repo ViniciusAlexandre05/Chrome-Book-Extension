@@ -464,3 +464,60 @@ describe('keepAwake', () => {
     expect((await platform.keepAwake()).active).toBe(false);
   });
 });
+
+describe('stored files (T2.4.3c)', () => {
+  function memoryStore() {
+    const blobs = new Map<string, Uint8Array>();
+    const puts = vi.fn();
+    return {
+      blobs,
+      puts,
+      store: {
+        has: async (name: string) => blobs.has(name),
+        put: async (name: string, bytes: Uint8Array) => {
+          puts(name);
+          blobs.set(name, bytes.slice());
+        },
+        get: async (name: string) => {
+          const b = blobs.get(name);
+          return b ? new File([b.slice()], name) : null;
+        },
+      },
+    };
+  }
+  // A stand-in digest: deterministic per content, enough to test dedup.
+  const sha256 = async (bytes: Uint8Array) => `h${bytes.length}-${bytes[0]}-${bytes.at(-1)}`;
+
+  it('is offered only with a file store', () => {
+    expect(makeEnv().platform.storeFile).toBeUndefined();
+    const { store } = memoryStore();
+    expect(makeEnv({ fileStore: store, sha256 }).platform.storeFile).toBeTypeOf('function');
+  });
+
+  it('stores the bytes once per content and reopens them under their own name and type', async () => {
+    const { store, puts } = memoryStore();
+    const { platform } = makeEnv({ fileStore: store, sha256 });
+    const a = await platform.adoptFile({ file: fakeFile('a.png', BYTES, 'image/png') });
+    const b = await platform.adoptFile({ file: fakeFile('copy.png', BYTES, 'image/png') });
+    const first = await platform.storeFile?.(a);
+    const second = await platform.storeFile?.(b);
+    expect(first).toEqual(second);
+    expect(puts).toHaveBeenCalledTimes(1);
+
+    const opened = await platform.openStored?.(first?.storageKey ?? '', {
+      name: 'whiteboard.png',
+      mimeType: 'image/png',
+    });
+    expect(opened).toMatchObject({ name: 'whiteboard.png', mimeType: 'image/png', size: 1000 });
+    if (!opened) throw new Error('not reopened');
+    expect(await platform.readRange(opened, 0, 1000)).toEqual(BYTES);
+  });
+
+  it('a missing or foreign key reopens nothing', async () => {
+    const { store } = memoryStore();
+    const { platform } = makeEnv({ fileStore: store, sha256 });
+    const info = { name: 'x', mimeType: 'text/plain' };
+    expect(await platform.openStored?.('store:nothing', info)).toBeNull();
+    expect(await platform.openStored?.('android-doc:file:///x', info)).toBeNull();
+  });
+});

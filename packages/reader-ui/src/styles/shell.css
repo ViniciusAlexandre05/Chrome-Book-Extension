@@ -2517,3 +2517,118 @@ button {
 .eq-sheet__bar .eq-icon-button {
   --tool-size: 44px;
 }
+
+/* A folder's images and other files (T2.4.3c): a light list (no thumbnails, §9.4). */
+.folder-files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: calc(640px * var(--ui-scale));
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  list-style: none;
+}
+
+.folder-files__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.reader-shell .folder-files__open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  height: auto;
+  min-height: var(--control-height);
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+}
+
+.folder-files__name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-files__meta {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.reader-shell .folder-files__item .folder-view__remove {
+  position: static;
+  flex: none;
+}
+
+@media (pointer: coarse) {
+  .reader-shell .folder-files__open {
+    min-height: 48px;
+  }
+
+  .reader-shell .folder-files__item .folder-view__remove {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* The image viewer (T2.4.3c): full screen over the start screen. */
+.image-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-palette);
+  display: flex;
+  flex-direction: column;
+  background: var(--color-ui-bg);
+  color: var(--color-text);
+  animation: motion-fade-in var(--duration-view) var(--easing);
+}
+
+.image-viewer__bar {
+  --tool-size: calc(var(--control-height) * 1.1);
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--border-width) solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.image-viewer__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.image-viewer__stage {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  /* Gestures are ours: no browser pan/zoom while touching the image. */
+  touch-action: none;
+  cursor: grab;
+}
+
+.image-viewer__img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  transform-origin: 0 0;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+@media (pointer: coarse) {
+  .image-viewer__bar {
+    --tool-size: 44px;
+  }
+}

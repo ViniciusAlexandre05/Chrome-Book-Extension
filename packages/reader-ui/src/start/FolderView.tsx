@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Book, Folder, FolderItem } from '@reader/core';
-import { PDF_FILE_OPTIONS, type KeepMode, type OpenedFile } from '@reader/core';
+import type { Book, Folder, FolderItem, StoredFile } from '@reader/core';
+import {
+  PDF_FILE_OPTIONS,
+  fileExtension,
+  folderFileKind,
+  formatBytes,
+  type KeepMode,
+  type OpenedFile,
+} from '@reader/core';
 import { useRepos, useTheme } from '../app-context';
 import { useFeedback } from '../feedback/FeedbackProvider';
 import { usePlatform } from '../platform-context';
@@ -11,6 +18,9 @@ import { lastOpened, useBookThumbs, useThumbFilter } from './book-thumbs';
 import { AddBooks } from './AddBooks';
 import { FolderForm } from './FolderForm';
 import { IconButton } from '../controls/IconButton';
+import { ToolbarIcon } from '../book/ToolbarIcon';
+import { addStoredFiles } from './add-files';
+import { ImageViewer } from './ImageViewer';
 
 const ADDING = { key: 'adding-pdfs', sticky: true } as const;
 
@@ -18,6 +28,8 @@ interface Loaded {
   folder: Folder;
   items: FolderItem[];
   books: Map<string, Book>;
+  /** Images and other files (T2.4.3c), by StoredFile id. */
+  stored: Map<string, StoredFile>;
 }
 
 /**
@@ -44,6 +56,8 @@ export function FolderView({
   const platform = usePlatform();
   /** Picked files waiting for "where should they be kept?" (hosts that can copy or move). */
   const [pending, setPending] = useState<{ files: OpenedFile[]; modes: KeepMode[] } | null>(null);
+  /** The image open in the viewer. */
+  const [viewing, setViewing] = useState<StoredFile | null>(null);
   const back = useRef(onBack);
   back.current = onBack;
   const bookList = data ? [...data.books.values()] : null;
@@ -68,12 +82,17 @@ export function FolderView({
     }
     const items = await repos.folderItems.forFolder(folderId);
     const books = new Map<string, Book>();
+    const stored = new Map<string, StoredFile>();
     for (const i of items) {
-      if (i.kind !== 'book') continue;
-      const b = await repos.books.get(i.refId);
-      if (b) books.set(b.id, b);
+      if (i.kind === 'book') {
+        const b = await repos.books.get(i.refId);
+        if (b) books.set(b.id, b);
+      } else if (i.kind === 'image' || i.kind === 'file') {
+        const f = await repos.storedFiles.get(i.refId);
+        if (f) stored.set(f.id, f);
+      }
     }
-    setData({ folder, items, books });
+    setData({ folder, items, books, stored });
   }, [repos, folderId]);
 
   useEffect(() => {
@@ -101,9 +120,83 @@ export function FolderView({
     if (message) feedback.show(message, { tone: result.failed > 0 ? 'error' : 'info' });
   }
 
+  /** Images and other files: copied into the app (§9.2). PDFs picked here still become books. */
+  async function addAny(files: readonly OpenedFile[]) {
+    const current = data?.folder;
+    if (!current) return;
+    const pdfs = files.filter((f) => folderFileKind(f.name, f.mimeType) === 'book');
+    const others = files.filter((f) => folderFileKind(f.name, f.mimeType) !== 'book');
+    if (others.length > 0) {
+      setAdding(true);
+      const busy = feedback.busy();
+      const result = await addStoredFiles(others, current, { platform, repos }, (done, total) => {
+        if (done < total && total > 1) feedback.show(`Adding ${done + 1} of ${total}…`, ADDING);
+        else feedback.clear(ADDING.key);
+      }).finally(() => {
+        busy();
+        setAdding(false);
+        feedback.clear(ADDING.key);
+      });
+      await load();
+      if (result.failed > 0) {
+        feedback.show(
+          result.failed === 1
+            ? 'One file couldn’t be added.'
+            : `${result.failed} files couldn’t be added.`,
+          { tone: 'error' },
+        );
+      }
+    }
+    if (pdfs.length > 0) {
+      const modes = (await platform.keepModes?.()) ?? [];
+      if (modes.length === 0) await addPicked(pdfs, 'place');
+      else setPending({ files: pdfs, modes });
+    }
+  }
+
+  /** Images open in the viewer; other files in another app (or saved, where there's none). */
+  async function openStored(file: StoredFile, kind: FolderItem['kind']) {
+    if (kind === 'image') {
+      setViewing(file);
+      return;
+    }
+    const info = { name: file.name, mimeType: file.mime };
+    if (platform.viewExternally) {
+      if ((await platform.viewExternally(file.storageKey, info)) === 'no-app') {
+        const ext = fileExtension(file.name);
+        feedback.show(
+          ext
+            ? `No app on this device opens .${ext} files.`
+            : `No app on this device opens “${file.name}”.`,
+          { tone: 'error' },
+        );
+      }
+      return;
+    }
+    // No other apps to hand it to (the browser): save a copy instead.
+    const opened = await platform.openStored?.(file.storageKey, info);
+    if (!opened) {
+      feedback.show(`“${file.name}” is no longer in the app’s storage.`, { tone: 'error' });
+      return;
+    }
+    try {
+      const bytes = await platform.readRange(opened, 0, opened.size);
+      await platform.saveFile({
+        suggestedName: file.name,
+        mimeType: file.mime,
+        data: bytes.slice(),
+      });
+    } finally {
+      platform.closeFile(opened);
+    }
+  }
+
   if (!data) return null;
-  const { folder, items, books } = data;
+  const { folder, items, books, stored } = data;
   const bookItems = items.filter((i) => i.kind === 'book' && books.has(i.refId));
+  const fileItems = items.filter(
+    (i) => (i.kind === 'image' || i.kind === 'file') && stored.has(i.refId),
+  );
 
   return (
     <section
@@ -264,6 +357,72 @@ export function FolderView({
             );
           })}
         </ul>
+      )}
+      <div className="folder-view__section">
+        <h3>Images and files</h3>
+        {platform.storeFile && (
+          <button
+            type="button"
+            disabled={adding}
+            onClick={() => {
+              (async () => {
+                const files = platform.openFiles
+                  ? await platform.openFiles({})
+                  : [await platform.openFile({})].filter((f) => f !== null);
+                if (files.length > 0) await addAny(files);
+              })().catch(fail('The files couldn’t be added.'));
+            }}
+          >
+            Add images or files…
+          </button>
+        )}
+      </div>
+      {fileItems.length === 0 ? (
+        <p className="folder-view__empty">No images or files in this folder yet.</p>
+      ) : (
+        <ul className="folder-files" aria-label={`Images and files in ${folder.name}`}>
+          {fileItems.map((item) => {
+            const f = stored.get(item.refId);
+            if (!f) return null;
+            return (
+              <li key={item.id} className="folder-files__item">
+                <button
+                  type="button"
+                  className="folder-files__open"
+                  onClick={() => {
+                    openStored(f, item.kind).catch(fail(`“${f.name}” couldn’t be opened.`));
+                  }}
+                >
+                  <ToolbarIcon name={item.kind === 'image' ? 'image' : 'file'} />
+                  <span className="folder-files__name">{f.name}</span>
+                  <span className="folder-files__meta">{formatBytes(f.size)}</span>
+                </button>
+                <IconButton
+                  className="folder-view__remove"
+                  icon="close"
+                  label={`Remove ${f.name} from ${folder.name}`}
+                  hint="Remove from folder"
+                  onClick={() => {
+                    repos.folderItems
+                      .delete(item.id)
+                      .then(load)
+                      .catch(fail('The file couldn’t be removed.'));
+                  }}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {viewing && (
+        <ImageViewer
+          file={viewing}
+          onClose={() => setViewing(null)}
+          onError={(message) => {
+            setViewing(null);
+            feedback.show(message, { tone: 'error' });
+          }}
+        />
       )}
     </section>
   );

@@ -22,7 +22,9 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import android.content.ActivityNotFoundException;
 import android.content.ClipData;
+import androidx.core.content.FileProvider;
 import android.content.ContentValues;
 import android.os.Environment;
 import android.provider.DocumentsContract;
@@ -166,9 +168,11 @@ public class ReaderNativePlugin extends Plugin {
         Uri src = Uri.parse(call.getString("uri", ""));
         String mode = call.getString("mode", "copy");
         String folder = safeName(call.getString("folder", ""), "Reader");
+        // "files": a folder's images and other files (T2.4.3c), kept apart from copied books.
+        boolean files = "files".equals(call.getString("into", "books"));
         io.execute(() -> {
             try {
-                JSObject out = "move".equals(mode) ? moveToDocuments(src, folder) : copyIntoApp(src);
+                JSObject out = "move".equals(mode) ? moveToDocuments(src, folder) : copyIntoApp(src, files);
                 call.resolve(out);
             } catch (IOException | SecurityException | NoSuchAlgorithmException e) {
                 Log.e(TAG, "Couldn't keep " + src, e);
@@ -177,10 +181,10 @@ public class ReaderNativePlugin extends Plugin {
         });
     }
 
-    private JSObject copyIntoApp(Uri src) throws IOException, NoSuchAlgorithmException {
+    private JSObject copyIntoApp(Uri src, boolean files) throws IOException, NoSuchAlgorithmException {
         ContentResolver resolver = getContext().getContentResolver();
-        String name = safeName(describe(src).getString("name"), "Book.pdf");
-        File books = new File(getContext().getFilesDir(), "books");
+        String name = safeName(describe(src).getString("name"), files ? "File" : "Book.pdf");
+        File books = new File(getContext().getFilesDir(), files ? "files" : "books");
         if (!books.isDirectory() && !books.mkdirs()) throw new IOException("No app storage");
         File tmp = new File(books, "tmp-" + UUID.randomUUID());
         String hash;
@@ -207,6 +211,7 @@ public class ReaderNativePlugin extends Plugin {
         JSObject out = new JSObject();
         out.put("doc", describe(Uri.fromFile(dest)));
         out.put("originalDeleted", false);
+        out.put("hash", hash);
         return out;
     }
 
@@ -283,6 +288,48 @@ public class ReaderNativePlugin extends Plugin {
         String s = raw == null ? "" : raw.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "-").trim();
         if (s.length() > 80) s = s.substring(0, 80).trim();
         return s.isEmpty() || s.equals(".") || s.equals("..") ? fallback : s;
+    }
+
+    /**
+     * Hands a file the app keeps (files/<sha256>/<name>, T2.4.3c) to another app: the system
+     * "Open with" chooser, with a read grant through the FileProvider. Resolves {opened: false}
+     * when no installed app handles the type.
+     */
+    @PluginMethod
+    public void view(PluginCall call) {
+        Uri uri = Uri.parse(call.getString("uri", ""));
+        String mime = call.getString("mime", "application/octet-stream");
+        String path = uri.getPath();
+        File stored = new File(getContext().getFilesDir(), "files");
+        if (!"file".equals(uri.getScheme()) || path == null) {
+            call.reject("Not a file the app keeps");
+            return;
+        }
+        File file = new File(path);
+        try {
+            // Only files inside the app's own files/ folder are ever shared.
+            if (!file.getCanonicalPath().startsWith(stored.getCanonicalPath() + File.separator)) {
+                call.reject("Not a file the app keeps");
+                return;
+            }
+        } catch (IOException e) {
+            call.reject("Couldn't check the file", e);
+            return;
+        }
+        Uri shared = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setDataAndType(shared, mime);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        JSObject out = new JSObject();
+        getActivity().runOnUiThread(() -> {
+            try {
+                getActivity().startActivity(Intent.createChooser(intent, null));
+                out.put("opened", true);
+            } catch (ActivityNotFoundException e) {
+                out.put("opened", false);
+            }
+            call.resolve(out);
+        });
     }
 
     /** Name and size, or no `doc` when the file is gone or access was lost. */
@@ -407,6 +454,8 @@ public class ReaderNativePlugin extends Plugin {
         doc.put("uri", uri.toString());
         doc.put("name", name);
         doc.put("size", size);
+        String mime = resolver.getType(uri);
+        if (mime != null) doc.put("mime", mime);
         return doc;
     }
 }

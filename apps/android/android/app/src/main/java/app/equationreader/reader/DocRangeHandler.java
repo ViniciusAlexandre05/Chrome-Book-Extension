@@ -31,14 +31,19 @@ final class DocRangeHandler {
     private DocRangeHandler() {}
 
     /**
-     * A copy the app keeps in its own storage (T2.4.3b, files/books/...). Any other file: path
-     * is refused, so the page can never read the app's private files through this handler.
+     * A copy the app keeps in its own storage: books (T2.4.3b, files/books/...) and a folder's
+     * images and files (T2.4.3c, files/files/...). Any other file: path is refused, so the page
+     * can never read the app's other private files through this handler.
      */
     private static boolean isAppBook(Context context, Uri uri) {
         if (!"file".equals(uri.getScheme()) || uri.getPath() == null) return false;
         try {
-            String books = new java.io.File(context.getFilesDir(), "books").getCanonicalPath() + java.io.File.separator;
-            return new java.io.File(uri.getPath()).getCanonicalPath().startsWith(books);
+            String path = new java.io.File(uri.getPath()).getCanonicalPath();
+            for (String dir : new String[] {"books", "files"}) {
+                String root = new java.io.File(context.getFilesDir(), dir).getCanonicalPath() + java.io.File.separator;
+                if (path.startsWith(root)) return true;
+            }
+            return false;
         } catch (java.io.IOException e) {
             return false;
         }

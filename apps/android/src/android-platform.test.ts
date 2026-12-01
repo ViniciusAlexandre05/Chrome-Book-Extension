@@ -48,6 +48,8 @@ function fakeNative() {
     keepFails: false,
     kept_: [] as [string, string, string][],
     pickedTypes: [] as readonly string[],
+    viewed: [] as [string, string][],
+    hasViewer: true,
   };
   const native: NativeBridge = {
     pickPdf: async () => state.picked,
@@ -61,6 +63,15 @@ function fakeNative() {
         originalDeleted: mode === 'move',
         ...(mode === 'move' ? { location: `Documents/Reader/${folder}` } : {}),
       };
+    },
+    async storeCopy(uri) {
+      const doc = { uri: 'file:///data/files/abc/board.jpg', name: 'board.jpg', size: 2048 };
+      state.present.add(doc.uri);
+      return { doc, hash: `abc-${uri.length}` };
+    },
+    async view(uri, mime) {
+      state.viewed.push([uri, mime]);
+      return state.hasViewer;
     },
     pickDocs: async (mimeTypes) => {
       state.pickedTypes = mimeTypes;
@@ -262,6 +273,43 @@ describe('createAndroidPlatform', () => {
     await b.release();
     expect(state.awake).toBe(false);
     expect(b.active).toBe(false);
+  });
+
+  it('keeps a picked image in app storage and reopens it by its key (T2.4.3c)', async () => {
+    const { platform, state } = setup();
+    state.pickedMany = [
+      { uri: 'content://docs/img', name: 'board.jpg', size: 2048, mime: 'image/jpeg' },
+    ];
+    const [picked] = (await platform.openFiles?.({})) ?? [];
+    expect(picked?.mimeType).toBe('image/jpeg');
+    if (!picked) throw new Error('nothing picked');
+    const stored = await platform.storeFile?.(picked);
+    expect(stored).toEqual({
+      storageKey: 'android-doc:file:///data/files/abc/board.jpg',
+      hash: 'abc-18',
+    });
+    const reopened = await platform.openStored?.(stored?.storageKey ?? '', {
+      name: 'Whiteboard.jpg',
+      mimeType: 'image/jpeg',
+    });
+    expect(reopened).toMatchObject({ name: 'Whiteboard.jpg', mimeType: 'image/jpeg' });
+    state.present.delete('file:///data/files/abc/board.jpg');
+    expect(
+      await platform.openStored?.(stored?.storageKey ?? '', { name: 'x', mimeType: 'image/jpeg' }),
+    ).toBeNull();
+  });
+
+  it('hands a kept file to another app, or says none can open it', async () => {
+    const { platform, state } = setup();
+    const info = { name: 'k.py', mimeType: 'text/plain' };
+    expect(await platform.viewExternally?.('android-doc:file:///data/files/h/k.py', info)).toBe(
+      'opened',
+    );
+    expect(state.viewed).toEqual([['file:///data/files/h/k.py', 'text/plain']]);
+    state.hasViewer = false;
+    expect(await platform.viewExternally?.('android-doc:file:///data/files/h/k.py', info)).toBe(
+      'no-app',
+    );
   });
 
   it('locks the rotation natively', async () => {

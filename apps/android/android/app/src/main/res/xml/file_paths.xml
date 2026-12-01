@@ -2,4 +2,6 @@
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <external-path name="my_images" path="." />
     <cache-path name="my_cache_images" path="." />
+    <!-- A folder's images and other files (T2.4.3c), shared only through view(). -->
+    <files-path name="stored" path="files/" />
 </paths>

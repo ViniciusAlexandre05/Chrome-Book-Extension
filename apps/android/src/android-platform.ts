@@ -2,6 +2,7 @@ import {
   checkRange,
   type AppUpdates,
   PlatformError,
+  mimeFromName,
   type OpenedFile,
   type OrientationLock,
   type Platform,
@@ -14,6 +15,8 @@ export interface NativeDoc {
   readonly uri: string;
   readonly name: string;
   readonly size: number;
+  /** The provider's MIME type, when it reports one. */
+  readonly mime?: string;
 }
 
 /** The native side (the `ReaderNative` plugin in `android/`), injected for tests. */
@@ -30,6 +33,13 @@ export interface NativeBridge {
     mode: 'copy' | 'move',
     folder: string,
   ): Promise<{ doc: NativeDoc; originalDeleted: boolean; location?: string }>;
+  /**
+   * Copies a document into the app's own files/<sha256>/ (a folder's images and files, T2.4.3c);
+   * the same bytes are kept once.
+   */
+  storeCopy(uri: string): Promise<{ doc: NativeDoc; hash: string }>;
+  /** The system "Open with" chooser for a kept file. False when no app handles the type. */
+  view(uri: string, mime: string): Promise<boolean>;
   /** Current name and size, or `null` if the document is gone or access was lost. */
   stat(uri: string): Promise<NativeDoc | null>;
   /** Keeps read access across restarts. False when the sender didn't allow it. */
@@ -75,14 +85,14 @@ export function createAndroidPlatform(env: AndroidEnv): Platform {
   const owned = new Set<string>();
   let awake = 0;
 
-  function register(doc: NativeDoc): OpenedFile {
+  function register(doc: NativeDoc, as?: { name: string; mimeType: string }): OpenedFile {
     const id = env.randomId();
     docs.set(id, doc);
     return Object.freeze({
       id,
-      name: doc.name,
+      name: as?.name ?? doc.name,
       size: doc.size,
-      mimeType: 'application/pdf',
+      mimeType: as?.mimeType ?? mimeFromName(doc.name, doc.mime ?? ''),
       origin: { kind: 'local' } as const,
     });
   }
@@ -101,7 +111,7 @@ export function createAndroidPlatform(env: AndroidEnv): Platform {
 
     async openFiles(options) {
       const types = options?.mimeTypes?.length ? options.mimeTypes : ['*/*'];
-      return (await native.pickDocs(types)).map(register);
+      return (await native.pickDocs(types)).map((d) => register(d));
     },
 
     async keepModes() {
@@ -124,6 +134,40 @@ export function createAndroidPlatform(env: AndroidEnv): Platform {
         originalDeleted: kept.originalDeleted,
         ...(kept.location ? { location: kept.location } : {}),
       };
+    },
+
+    async storeFile(file) {
+      const doc = docs.get(file.id);
+      if (!doc) {
+        if (!web.storeFile) throw new PlatformError('unsupported', `"${file.name}" can't be kept`);
+        return web.storeFile(file);
+      }
+      let kept;
+      try {
+        kept = await native.storeCopy(doc.uri);
+      } catch (cause) {
+        throw new PlatformError('io', `Couldn't copy "${file.name}"`, { cause });
+      }
+      owned.add(kept.doc.uri);
+      return { storageKey: DOC_HANDLE_PREFIX + kept.doc.uri, hash: kept.hash };
+    },
+
+    async openStored(storageKey, info) {
+      if (!storageKey.startsWith(DOC_HANDLE_PREFIX))
+        return web.openStored?.(storageKey, info) ?? null;
+      const doc = await native.stat(storageKey.slice(DOC_HANDLE_PREFIX.length));
+      return doc ? register(doc, info) : null;
+    },
+
+    async viewExternally(storageKey, info) {
+      if (!storageKey.startsWith(DOC_HANDLE_PREFIX)) return 'no-app';
+      try {
+        return (await native.view(storageKey.slice(DOC_HANDLE_PREFIX.length), info.mimeType))
+          ? 'opened'
+          : 'no-app';
+      } catch (cause) {
+        throw new PlatformError('io', `Couldn't open "${info.name}"`, { cause });
+      }
     },
 
     async readRange(file, start, end) {

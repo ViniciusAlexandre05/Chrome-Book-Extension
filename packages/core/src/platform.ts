@@ -61,6 +61,23 @@ export interface KeptFile {
   readonly location?: string;
 }
 
+/** A file copied into the app's own storage (images and other folder files, T2.4.3c). */
+export interface StoredBytes {
+  /** The platform's key for the copy (`StoredFile.storageKey`). */
+  readonly storageKey: string;
+  /** SHA-256 of the bytes, hex: the same content is stored once. */
+  readonly hash: string;
+}
+
+/** What the platform needs to know about a stored file to reopen or hand it to another app. */
+export interface StoredFileInfo {
+  readonly name: string;
+  readonly mimeType: string;
+}
+
+/** Handing a stored file to another app: `no-app` when nothing installed can open its type. */
+export type ViewResult = 'opened' | 'no-app';
+
 export const PDF_FILE_OPTIONS: OpenFileOptions = {
   description: 'PDF documents',
   mimeTypes: ['application/pdf'],
@@ -187,6 +204,18 @@ export interface Platform {
    * file is closed. Move deletes the original only after checking the copy.
    */
   keepFile?(file: OpenedFile, mode: 'copy' | 'move', folderName: string): Promise<KeptFile>;
+  /**
+   * Copies a picked file into the app's own storage (T2.4.3c), deduplicated by content. The
+   * given file stays open (the caller closes it). Hosts without app storage leave this out.
+   */
+  storeFile?(file: OpenedFile): Promise<StoredBytes>;
+  /** Opens a stored copy for reading; `null` when it is gone. */
+  openStored?(storageKey: string, info: StoredFileInfo): Promise<OpenedFile | null>;
+  /**
+   * Hands a stored file to another app (Android: the "Open with" chooser). Hosts without this
+   * leave it out; the UI saves the file instead.
+   */
+  viewExternally?(storageKey: string, info: StoredFileInfo): Promise<ViewResult>;
   /** Open a remote (or `file://`) URL; bytes are fetched lazily by range where supported. */
   openUrl(url: string): Promise<OpenedFile>;
   /** After `openUrl` failed: why, as far as the host can tell. */

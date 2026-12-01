@@ -15,6 +15,7 @@ import {
   type SaveFileRequest,
   type SaveResult,
   type ShareResult,
+  type StoredBytes,
   type WakeLockHandle,
 } from '@reader/core';
 import {
@@ -53,7 +54,25 @@ export interface WebPlatformEnv {
   readonly isVisible: () => boolean;
   /** Subscribe to visibility changes; returns an unsubscribe function. */
   readonly onVisibilityChange: (listener: () => void) => () => void;
+  /**
+   * The app's private file storage for folder images and files (T2.4.3c): the origin private
+   * file system in browsers. Absent: `storeFile` isn't offered.
+   */
+  readonly fileStore?: BlobStore;
+  /** SHA-256, hex. The browser's digest runs off the main thread. */
+  readonly sha256?: (bytes: Uint8Array<ArrayBuffer>) => Promise<string>;
 }
+
+/** Named blobs in the app's own storage. */
+export interface BlobStore {
+  has(name: string): Promise<boolean>;
+  put(name: string, bytes: Uint8Array<ArrayBuffer>): Promise<void>;
+  /** The stored bytes, or `null` when there's no such blob. */
+  get(name: string): Promise<FileLike | null>;
+}
+
+/** Storage keys of blobs in `fileStore`, named by content hash. */
+const STORE_PREFIX = 'store:';
 
 type Backing =
   | { readonly kind: 'blob'; readonly blob: FileLike; readonly handle?: FsFileHandle }
@@ -195,7 +214,7 @@ export function createWebPlatform(env: WebPlatformEnv): Platform {
     return 'saved';
   }
 
-  return {
+  const platform: Platform = {
     kind: env.kind,
 
     getDeviceClass: () => classifyDevice(env.deviceSignals()),
@@ -229,10 +248,41 @@ export function createWebPlatform(env: WebPlatformEnv): Platform {
         return Promise.all(picked.map((h) => fromHandle(h)));
       }
       const accept = [...(options.mimeTypes ?? []), ...(options.extensions ?? [])].join(',');
-      if (env.pickFilesFallback) return (await env.pickFilesFallback(accept)).map((f) => registerBlob(f));
+      if (env.pickFilesFallback)
+        return (await env.pickFilesFallback(accept)).map((f) => registerBlob(f));
       const one = await env.pickFileFallback(accept);
       return one ? [registerBlob(one)] : [];
     },
+
+    ...(env.fileStore && env.sha256
+      ? (() => {
+          const store = env.fileStore;
+          const sha256 = env.sha256;
+          return {
+            async storeFile(file: OpenedFile): Promise<StoredBytes> {
+              const data = await platform.readRange(file, 0, file.size);
+              const bytes = new Uint8Array(data.byteLength);
+              bytes.set(data);
+              const hash = await sha256(bytes);
+              // The same content is kept once (§9.2).
+              if (!(await store.has(hash))) await store.put(hash, bytes);
+              return { storageKey: STORE_PREFIX + hash, hash };
+            },
+            async openStored(storageKey: string, info: { name: string; mimeType: string }) {
+              if (!storageKey.startsWith(STORE_PREFIX)) return null;
+              const blob = await store.get(storageKey.slice(STORE_PREFIX.length));
+              if (!blob) return null;
+              // The stored blob is named by hash: give it back its own name and type.
+              return registerBlob({
+                name: info.name,
+                size: blob.size,
+                type: info.mimeType,
+                slice: (start, end) => blob.slice(start, end),
+              });
+            },
+          };
+        })()
+      : {}),
 
     openUrl,
 
@@ -364,4 +414,5 @@ export function createWebPlatform(env: WebPlatformEnv): Platform {
       };
     },
   };
+  return platform;
 }
