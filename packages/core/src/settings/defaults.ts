@@ -61,6 +61,7 @@ export const DEFAULT_SETTINGS: Settings = {
     focusMode: false,
     focusModeDelayMs: 2000,
     reduceMotion: 'system',
+    motion: 'full',
     breakReminder: false,
     keepScreenOnMinutes: 10,
     orientation: 'auto',

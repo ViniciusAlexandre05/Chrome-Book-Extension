@@ -80,6 +80,11 @@
   --duration-hint-in: 250ms;
   --duration-hint-out: 450ms;
   --easing: cubic-bezier(0.2, 0, 0, 1);
+  /* Transitions (T2.8.2): windows and menus fade and rise a few px; whole views cross-fade.
+     120–200 ms, opacity/transform only, as CSS animations (compositor thread, no JS per frame). */
+  --duration-enter: 160ms;
+  --duration-view: 180ms;
+  --motion-rise: 6px;
 
   /* ---- Layers ---- */
   --z-page-overlay: 10;
@@ -96,20 +101,30 @@
   --control-height: calc(26px * var(--ui-scale));
 }
 
-/* Reduce motion: the OS setting, unless the app setting overrides it (data-reduce-motion). */
+/* Reduce motion: the OS setting, unless the app setting overrides it (data-reduce-motion).
+   Fast mode (ui.motion, T2.8.2) does the same: every duration 0, so everything appears at once.
+   Infinite animations (busy ring, indexing pulse) are switched off in shell.css with the same
+   selectors. */
 @media (prefers-reduced-motion: reduce) {
   :root:not([data-reduce-motion='off']) {
     --duration-fast: 0ms;
     --duration-normal: 0ms;
     --duration-hint-in: 0ms;
     --duration-hint-out: 0ms;
+    --duration-enter: 0ms;
+    --duration-view: 0ms;
+    --motion-rise: 0px;
   }
 }
-:root[data-reduce-motion='on'] {
+:root[data-reduce-motion='on'],
+:root[data-motion='fast'] {
   --duration-fast: 0ms;
   --duration-normal: 0ms;
   --duration-hint-in: 0ms;
   --duration-hint-out: 0ms;
+  --duration-enter: 0ms;
+  --duration-view: 0ms;
+  --motion-rise: 0px;
 }
 
 html,

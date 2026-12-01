@@ -244,6 +244,18 @@ describe('tablet comfort settings (T2.2.4)', () => {
   });
 });
 
+describe('motion (T2.8.2)', () => {
+  it('defaults to full motion; stored settings without the key still resolve', () => {
+    expect(resolveSettings().ui.motion).toBe('full');
+    expect(resolveSettings({ ui: { scale: 1.2 } }).ui.motion).toBe('full');
+  });
+
+  it('accepts fast and rejects unknown values', () => {
+    expect(resolveSettings({ ui: { motion: 'fast' } }).ui.motion).toBe('fast');
+    expect(resolveSettings({ ui: { motion: 'slow' as 'fast' } }).ui.motion).toBe('full');
+  });
+});
+
 describe('equation link hint (T2.2.10)', () => {
   it('defaults to a hint when the page settles, and rejects unknown values', () => {
     expect(resolveSettings().equations.linkHint).toBe('settle');

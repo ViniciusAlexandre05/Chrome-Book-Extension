@@ -8,6 +8,7 @@ import { eqPopup } from './eq-popup.ts';
 import { scrollSplit2 } from './split.ts';
 import { markerJump } from './marker-jump.ts';
 import { inkLatency } from './ink.ts';
+import { motion } from './motion.ts';
 
 /** Every scenario `pnpm bench` runs, in order. Add new ones here and budget them in budgets.json. */
 export const scenarios: Scenario[] = [
@@ -23,4 +24,5 @@ export const scenarios: Scenario[] = [
   scrollSplit2,
   markerJump,
   inkLatency,
+  motion,
 ];

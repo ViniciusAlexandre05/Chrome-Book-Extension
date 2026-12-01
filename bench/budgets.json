@@ -150,6 +150,20 @@
           "max": 300
         }
       }
+    },
+    "motion": {
+      "spec": "T2.8.2 Transitions: windows open with no long task and no extra dropped frames vs Fast mode; book open within 1 frame of Fast mode (the open itself drops 1-2 frames in both modes on the headless software GPU, so +-1 is noise)",
+      "metrics": {
+        "windowLongTaskCount": {
+          "max": 0
+        },
+        "windowExtraDropped": {
+          "max": 0
+        },
+        "openExtraDropped": {
+          "max": 1
+        }
+      }
     }
   }
 }

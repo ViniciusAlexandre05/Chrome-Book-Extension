@@ -7,6 +7,7 @@ import {
   type OrientationLock,
   type PageImageAdjust,
   type ThemePresetId,
+  type UiSettings,
 } from '@reader/core';
 import { useSettings, useSettingsStore } from '../app-context';
 import { usePlatform } from '../platform-context';
@@ -39,6 +40,11 @@ const LINK_HINTS: { value: EquationSettings['linkHint']; label: string }[] = [
   { value: 'settle', label: 'When the page stops' },
   { value: 'always', label: 'Always (underline)' },
   { value: 'off', label: 'Off' },
+];
+
+const MOTIONS: { value: UiSettings['motion']; label: string }[] = [
+  { value: 'full', label: 'Smooth' },
+  { value: 'fast', label: 'Fast (no animations)' },
 ];
 
 const ORIENTATIONS: { value: OrientationLock; label: string }[] = [
@@ -358,6 +364,21 @@ export function AppearanceMenu({
                   ))}
               </select>
             </label>
+            {/* Fast mode (T2.8.2): every transition off. Reduce-motion turns them off too. */}
+            <fieldset className="appearance__choices">
+              <legend>Transitions</legend>
+              {MOTIONS.map((o) => (
+                <label key={o.value}>
+                  <input
+                    type="radio"
+                    name={`${id}-motion`}
+                    checked={settings.ui.motion === o.value}
+                    onChange={() => store.update('global', { ui: { motion: o.value } })}
+                  />
+                  {o.label}
+                </label>
+              ))}
+            </fieldset>
             {canRotate && (
               <fieldset className="appearance__choices">
                 <legend>Rotation</legend>

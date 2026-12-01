@@ -96,6 +96,11 @@ export interface UiSettings {
   /** Toolbars hide after this much idle time in focus mode, 500–10000 ms. */
   focusModeDelayMs: number;
   reduceMotion: 'system' | 'on' | 'off';
+  /**
+   * Transitions (T2.8.2): 'fast' turns every transition and animation off, so everything appears
+   * at once. Reduce-motion (system or app) implies fast.
+   */
+  motion: 'full' | 'fast';
   /** Optional 20-20-20 nudge, off by default (§10.1). */
   breakReminder: boolean;
   /**

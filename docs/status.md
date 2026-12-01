@@ -2,7 +2,7 @@
 
 **Read this right after `CLAUDE.md`.** It holds what a new agent session needs to continue the work: where the project stands, what the user has decided, how they like to work, and what past sessions learned the hard way. Keep it current: update it at the end of every task, in the same commit as the completion note.
 
-_Last updated: 2026-12-01, T2.8.1 done (centered status messages, `--color-danger`, no "Opening…"; not released yet: the next release ships it). Next: T2.8.2 (animations: plan → confirm with user → build, Fast mode), T2.8.3 (icons with hold-to-label), then T2.4.3c._
+_Last updated: 2026-12-01, T2.8.1 (centered status messages) and T2.8.2 (transitions + Fast mode) done; not released yet: the next release ships them. **On the tablet next time:** check the transitions feel smooth and Appearance › Screen › Transitions › Fast turns them off. Next: T2.8.3 (icons with hold-to-label), then T2.4.3c._
 
 ## Where we are
 - **In-app updates (T2.7.1, user request 2026-12-01) ✓.** The tablet runs **v0.2.1-test1**, updated from inside the app (verified end to end, data intact). Google Play Protect flags each in-app update as a harmful app; the user taps *More details › Install anyway* (see decisions.md T2.7.1). The fix for the UI staying "installing" after a Play Protect block is in main and ships with the next release (bump to 0.2.1 / code 4 or later). **Releasing:** bump versionName/versionCode in `app/build.gradle`, add a CHANGELOG section, commit, `READER_JDK=... node scripts/release-android.ts <v>` (`--dry-run` first). The signing key is `C:/Users/vinic/Documents/Reader-signing-key/reader-signing.keystore` via `apps/android/android/local.properties` (never commit or publish it). Kotlin updater tests: `node scripts/gradle.ts :updater:test`.
@@ -96,6 +96,7 @@ _Last updated: 2026-12-01, T2.8.1 done (centered status messages, `--color-dange
 - **e2e:** on tall pages, mouse coordinates can fall outside the viewport, so drag near the top of the page (`r.y + 200`).
 - **Page sharpness:** a page canvas must land 1:1 on device pixels (exact render width, `pixelExactCss`, slots snapped to the live grid phase including scroll). Chrome keeps `scrollTop` in whole CSS px, so at DPR 1.5 odd offsets are half-pixels. Don't reintroduce width quantization or CSS-stretched full renders; `sharpness.spec.ts` guards it.
 - **Status messages (T2.8.1):** use `useFeedback()` (`show(text, { tone, action, sticky, key })`, `busy()`) instead of local error state or inline status lines; nothing should be added to the start screen's flow for a message.
+- **Animations (T2.8.2):** entrance keyframes on opacity/`translate` with the `--duration-enter`/`--duration-view` tokens (0 in Fast mode and reduce-motion). Use `translate`, not `transform`, in keyframes for anything positioned with an inline transform. Infinite animations need an explicit `animation: none` under `[data-motion='fast']` and reduce-motion.
 - **Lint:** react-hooks exhaustive-deps applies to the memoized `scrollerRef` getters in `BookView`. Core forbids non-null assertions; use `?? fallback`.
 
 ## Updating this file

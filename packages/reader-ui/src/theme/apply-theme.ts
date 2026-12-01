@@ -12,11 +12,12 @@ export function applyTheme(root: HTMLElement, theme: Theme): void {
   root.dataset.themeDark = String(theme.dark);
 }
 
-/** UI scale, density and reduce-motion, read by styles/tokens.css. */
+/** UI scale, density, reduce-motion and Fast mode, read by styles/tokens.css. */
 export function applyUiSettings(root: HTMLElement, ui: UiSettings): void {
   root.style.setProperty('--ui-scale', String(ui.scale));
   root.dataset.density = ui.density;
   root.dataset.reduceMotion = ui.reduceMotion;
+  root.dataset.motion = ui.motion;
 }
 
 /** Warm filter (0–0.5) and extra dim (0–0.8) overlay strengths. */
