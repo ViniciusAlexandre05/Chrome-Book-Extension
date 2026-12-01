@@ -496,7 +496,7 @@ v2 tasks are coarser on purpose. Refine each phase into `T2.x.y` tasks (same for
     - **Before updating:** Install opens that version's log with **Install** / **Not now**; nothing downloads before Install.
     - **After updating:** the window opens once on "Updated to X" with every version since the one updated from (native stores the previous versionName).
     - Esc closes the window (or steps back from the log), even when focus left it.
-    - Done 2026-12-01 (commit HASH_PENDING). Device acceptance (update across 2 releases on the tablet) is the user's test of 0.2.2 → next.
+    - Done 2026-12-01 (commit b62ed54). Device acceptance (update across 2 releases on the tablet) is the user's test of 0.2.2 → next.
 - [ ] **2.8 Calm feedback and motion** (user requests 2026-12-01)
   - [ ] **T2.8.1 Status messages in the middle of the screen.** Messages like "the file was moved", "couldn't open", "loading" show centered over the screen, in the theme's text color (normal) or a red tone (errors; a new `--color-danger` token per theme), never as a line that pushes the start screen around. **No "Opening…" text:** opening a book just opens; a quiet indicator appears only if it takes longer than ~400 ms. Messages fade out on their own (errors stay until tapped). One component (`reader-ui/src/feedback/`) replaces the start screen's status line and the scattered toasts. Acceptance: open a book, a moved file and a failing URL in all 4 themes; nothing jumps or flashes.
   - [ ] **T2.8.2 Transition animations, plan + build.** The plan (user asked for one first, record it in decisions.md and confirm before building):
