@@ -10,7 +10,13 @@ export type ToolbarIconName =
   | 'eraser'
   | 'undo'
   | 'redo'
-  | 'mouse-draw';
+  | 'mouse-draw'
+  | 'go-to'
+  | 'pin'
+  | 'crop'
+  | 'close'
+  | 'chevron-up'
+  | 'edit';
 
 const PATHS: Record<ToolbarIconName, string> = {
   // Two books standing and one leaning.
@@ -33,6 +39,16 @@ const PATHS: Record<ToolbarIconName, string> = {
   // A mouse pointer drawing a wave: "the mouse draws" (§5.3 draw toggle).
   'mouse-draw':
     'M4 3v10l2.8-2.6 2.2 4.6 1.6-.8-2.2-4.5H12zM11.5 16.5c1.3-1.8 2.7-1.8 3 0s1.7 1.8 3 0',
+  // An arrow going into a page: "go to the equation's page" (T2.8.3).
+  'go-to': 'M10 3.5h6.5v13H10M2.5 10h9M8.5 7l3 3-3 3',
+  // A pushpin.
+  pin: 'M7 3.5h6M8.3 3.5v5L6 11.5h8l-2.3-3v-5M10 11.5V17',
+  // Crop marks: adjust the equation's crop.
+  crop: 'M6 2.5V14h11.5M2.5 6H14v11.5',
+  close: 'M5.5 5.5l9 9M14.5 5.5l-9 9',
+  'chevron-up': 'M6 12l4-4 4 4',
+  // A pencil over a line: edit (rename, recolor).
+  edit: 'M12.5 3.5l3 3-8 8H4.5v-3zM10.5 5.5l3 3M4 17.5h12',
 };
 
 export function ToolbarIcon({ name }: { name: ToolbarIconName }) {

@@ -2474,3 +2474,46 @@
     translate: 0 var(--motion-rise);
   }
 }
+
+/* Button names on hold, hover or focus (T2.8.3): one element, placed by hold-hint.ts above the
+   button. Under the comfort overlays, like the status layer; fades with opacity only (0 ms in
+   Fast mode). */
+.hold-hint {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: calc(var(--z-toast) - 1);
+  max-width: calc(100vw - 16px);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-window);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--duration-normal) ease-out;
+}
+
+.hold-hint[data-shown='true'] {
+  opacity: 1;
+}
+
+/* A long press on a button shows its name, not the system's text/callout menu. */
+button {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+/* Icon buttons in the equation window and tablet sheet bars (T2.8.3). */
+.eq-icon-button {
+  --tool-size: calc(var(--control-height) * 1.1);
+  padding: 0;
+}
+
+.eq-sheet__bar .eq-icon-button {
+  --tool-size: 44px;
+}

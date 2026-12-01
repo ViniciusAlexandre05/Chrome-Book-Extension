@@ -10,6 +10,7 @@ import { KeepChoice } from './KeepChoice';
 import { lastOpened, useBookThumbs, useThumbFilter } from './book-thumbs';
 import { AddBooks } from './AddBooks';
 import { FolderForm } from './FolderForm';
+import { IconButton } from '../controls/IconButton';
 
 const ADDING = { key: 'adding-pdfs', sticky: true } as const;
 
@@ -247,20 +248,18 @@ export function FolderView({
                     {lastOpened(b.lastOpenedAt)}
                   </span>
                 </button>
-                <button
-                  type="button"
+                <IconButton
                   className="folder-view__remove"
-                  aria-label={`Remove ${b.title} from ${folder.name}`}
-                  title="Remove from folder (the book stays in your library)"
+                  icon="close"
+                  label={`Remove ${b.title} from ${folder.name}`}
+                  hint="Remove from folder (the book stays in your library)"
                   onClick={() => {
                     repos.folderItems
                       .delete(item.id)
                       .then(load)
                       .catch(fail('The book couldn’t be removed.'));
                   }}
-                >
-                  ×
-                </button>
+                />
               </li>
             );
           })}

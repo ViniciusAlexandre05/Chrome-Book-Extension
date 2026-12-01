@@ -68,7 +68,6 @@ import { inkPalette } from '../ink/ink-paint';
 import { EquationPopup } from './EquationPopup';
 import { EquationWindow } from './EquationWindow';
 import { EquationSheet } from './EquationSheet';
-import { ToolbarIcon } from './ToolbarIcon';
 import { usePlatform } from '../platform-context';
 import { ManualEquationOverlay } from './ManualEquationOverlay';
 import { NoteSaver } from './note-saver';
@@ -97,6 +96,7 @@ import { PageNumberingContext } from './page-number-context';
 import { loadPageNumbering } from '../pdf/page-numbering';
 import { PositionSaver } from './position-saver';
 import { ZoomControls, type ZoomControlsHandle } from './ZoomControls';
+import { IconButton } from '../controls/IconButton';
 
 const shortcut = (id: string) => SHORTCUTS.find((s) => s.id === id);
 
@@ -1273,21 +1273,19 @@ export function BookView({
       <main className="book-view" aria-label={session.book.title}>
         <header className="book-view__bar">
           <div className="toolbar-group">
-            <button type="button" className="tool-button" title="Library" onClick={onClose}>
-              <ToolbarIcon name="library" />
+            <IconButton className="tool-button" icon="library" label="Library" onClick={onClose}>
               <span className="tool-button__label">Library</span>
-            </button>
-            <button
-              type="button"
+            </IconButton>
+            <IconButton
               className="tool-button"
-              title="Contents"
+              icon="contents"
+              label="Contents"
               aria-pressed={sidebarOpen}
               aria-controls="book-sidebar"
               onClick={() => setSidebarOpen(!sidebarOpen)}
             >
-              <ToolbarIcon name="contents" />
               <span className="tool-button__label">Contents</span>
-            </button>
+            </IconButton>
           </div>
           <h1 title={session.book.title}>{session.book.title}</h1>
           <PageNumberBox
@@ -1298,16 +1296,16 @@ export function BookView({
           />
           <span className="toolbar-sep" aria-hidden="true" />
           <div className="toolbar-group">
-            <button
-              type="button"
+            <IconButton
               className="tool-button"
-              title="Ink tools"
+              icon="pen"
+              label="Ink"
+              hint="Ink tools"
               aria-pressed={inkBar}
               onClick={() => setInkBar(!inkBar)}
             >
-              <ToolbarIcon name="pen" />
               <span className="tool-button__label">Ink</span>
-            </button>
+            </IconButton>
             <AppearanceMenu onAdjustTrim={openTrimEditor} />
             <LayoutPicker layout={layout} onLayout={setLayout} />
             <ZoomControls

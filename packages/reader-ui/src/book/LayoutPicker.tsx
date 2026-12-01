@@ -1,4 +1,5 @@
 import type { PaneLayout } from '@reader/core';
+import { IconButton } from '../controls/IconButton';
 
 const OPTIONS: { layout: PaneLayout; name: string; rects: [number, number, number, number][] }[] = [
   { layout: '1', name: 'One pane', rects: [[1, 1, 14, 10]] },
@@ -41,13 +42,11 @@ export function LayoutPicker({
   return (
     <div className="layout-picker" role="group" aria-label="Split view">
       {OPTIONS.map((o) => (
-        <button
+        <IconButton
           key={o.layout}
-          type="button"
           className="layout-picker__button"
           aria-pressed={layout === o.layout}
-          aria-label={o.name}
-          title={o.name}
+          label={o.name}
           onClick={() => onLayout(o.layout)}
         >
           <svg width="16" height="12" viewBox="0 0 16 12" aria-hidden="true">
@@ -64,7 +63,7 @@ export function LayoutPicker({
               />
             ))}
           </svg>
-        </button>
+        </IconButton>
       ))}
     </div>
   );

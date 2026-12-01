@@ -5,6 +5,7 @@ import { CropCanvas, cropCssSize } from './CropCanvas';
 import { NoteField } from './NoteField';
 import { NoteInk, type NoteInkProps } from '../ink/NoteInk';
 import { usePageNumber } from './page-number-context';
+import { IconButton } from '../controls/IconButton';
 
 /** A drag past this many CSS px closes (down) or expands (up) the sheet. */
 const SWIPE_PX = 64;
@@ -94,23 +95,35 @@ export function EquationSheet({
         <span className="eq-sheet__title">
           ({entry.label}) · {pageNo(entry.page)}
         </span>
-        <button type="button" onClick={onGoTo}>
-          Go to
-        </button>
-        <button type="button" onClick={onPin}>
-          Pin
-        </button>
-        <button
-          type="button"
-          aria-label={expanded ? 'Collapse equation' : 'Expand equation'}
+        <IconButton
+          className="tool-button eq-icon-button"
+          icon="go-to"
+          label="Go to"
+          hint="Go to the equation"
+          onClick={onGoTo}
+        />
+        <IconButton
+          className="tool-button eq-icon-button"
+          icon="pin"
+          label="Pin"
+          hint="Pin as a window"
+          onClick={onPin}
+        />
+        <IconButton
+          className="tool-button eq-icon-button"
+          icon={expanded ? 'chevron-down' : 'chevron-up'}
+          label={expanded ? 'Collapse equation' : 'Expand equation'}
+          hint={expanded ? 'Smaller' : 'Larger'}
           aria-pressed={expanded}
           onClick={() => setExpanded((x) => !x)}
-        >
-          {expanded ? '▾' : '▴'}
-        </button>
-        <button type="button" aria-label={`Close equation (${entry.label})`} onClick={onClose}>
-          ×
-        </button>
+        />
+        <IconButton
+          className="tool-button eq-icon-button"
+          icon="close"
+          label={`Close equation (${entry.label})`}
+          hint="Close"
+          onClick={onClose}
+        />
       </div>
       <div className="eq-sheet__body">
         <CropCanvas

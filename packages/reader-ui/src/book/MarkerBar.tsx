@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { MARKER_SHORTCUTS, markerDotSlot, type Marker } from '@reader/core';
 import { MarkerMenu, type MarkerChanges } from './MarkerMenu';
-import { ToolbarIcon } from './ToolbarIcon';
+import { IconButton } from '../controls/IconButton';
 
 /**
  * A marker's theme colors as CSS variables (palette slots, never colors: §10.1): the chip tint,
@@ -79,16 +79,16 @@ export function MarkerBar({
 
   return (
     <nav className="marker-bar" aria-label="Markers">
-      <button
-        type="button"
+      <IconButton
         className="tool-button marker-bar__return"
         disabled={!returnable}
-        title="Return to where you were before the jump (Alt+Backspace)"
+        icon="return"
+        label="Return"
+        hint="Return to where you were (Alt+Backspace)"
         onClick={onReturn}
       >
-        <ToolbarIcon name="return" />
         <span>Return</span>
-      </button>
+      </IconButton>
       <ul className="marker-bar__chips">
         {markers.map((m, i) => (
           <li key={m.id}>
@@ -132,16 +132,15 @@ export function MarkerBar({
           </li>
         )}
       </ul>
-      <button
-        type="button"
+      <IconButton
         className="tool-button marker-bar__add"
-        aria-label="Add marker"
-        title="Add a marker here (Alt+M)"
+        icon="marker-add"
+        label="Add marker"
+        hint="Add a marker here (Alt+M)"
         onClick={onAdd}
       >
-        <ToolbarIcon name="marker-add" />
         <span className="tool-button__label">Marker</span>
-      </button>
+      </IconButton>
       {menu && open && (
         <MarkerMenu
           marker={open}

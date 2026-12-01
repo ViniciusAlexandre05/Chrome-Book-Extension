@@ -11,6 +11,7 @@ import {
 } from '@reader/core';
 import { useSettings, useSettingsStore } from '../app-context';
 import { usePlatform } from '../platform-context';
+import { IconButton } from '../controls/IconButton';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
@@ -110,12 +111,10 @@ export function AppearanceMenu({
 
   return (
     <div className="appearance">
-      <button
+      <IconButton
         ref={button}
-        type="button"
         className={inBook ? 'tool-button tool-button--glyph' : 'appearance__open'}
-        aria-label="Appearance"
-        title="Appearance"
+        label="Appearance"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen(!open)}
@@ -125,7 +124,7 @@ export function AppearanceMenu({
           Aa
         </span>
         {!inBook && <span aria-hidden="true">Appearance</span>}
-      </button>
+      </IconButton>
       {open && (
         <div
           ref={panel}

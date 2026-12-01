@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { ToolbarIcon } from '../book/ToolbarIcon';
 import type { InkController } from './ink-controller';
 import { NoteInkPad } from './note-ink-pad';
+import { IconButton } from '../controls/IconButton';
 
 export interface NoteInkProps {
   label: string;
@@ -60,30 +60,27 @@ export function NoteInk({ label, ink, initial, onChange, onFlush, onShow }: Note
   return (
     <div className="eq-note-ink">
       <div className="eq-note-ink__bar">
-        <button
-          type="button"
+        <IconButton
           className="tool-button"
+          icon="pen"
+          label="Write by hand"
+          hint={open ? 'Hide handwriting' : 'Write by hand'}
           aria-pressed={open}
           onClick={() => setOpen(!open)}
-          title={open ? 'Hide handwriting' : 'Write by hand'}
         >
-          <ToolbarIcon name="pen" />
           <span className="tool-button__label">Write by hand</span>
-        </button>
+        </IconButton>
         {open && (
-          <button
-            type="button"
+          <IconButton
             className="tool-button"
-            aria-label="Undo handwriting"
-            title="Undo handwriting"
+            icon="undo"
+            label="Undo handwriting"
             disabled={!canUndo}
             onClick={() => {
               pad.current?.undo();
               setCanUndo(pad.current?.canUndo ?? false);
             }}
-          >
-            <ToolbarIcon name="undo" />
-          </button>
+          />
         )}
       </div>
       {open && (

@@ -7,6 +7,7 @@ import { NoteField } from './NoteField';
 import { NoteInk, type NoteInkProps } from '../ink/NoteInk';
 import { NOTE_INK_HEIGHT, NOTE_INK_WIDTH } from '../ink/note-ink-pad';
 import { usePageNumber } from './page-number-context';
+import { IconButton } from '../controls/IconButton';
 
 /**
  * A pinned equation window (§13.2, T1.3.2): drag by the title bar, resize from the corner,
@@ -136,20 +137,30 @@ export function EquationWindow({
         <span className="eq-window__title">
           ({win.label}){entry ? ` · ${pageNo(entry.page)}` : ''}
         </span>
-        <button type="button" onClick={onGoTo} disabled={!entry}>
-          Go to
-        </button>
-        <button
-          type="button"
+        <IconButton
+          className="tool-button eq-icon-button"
+          icon="go-to"
+          label="Go to"
+          hint="Go to the equation"
+          onClick={onGoTo}
+          disabled={!entry}
+        />
+        <IconButton
+          className="tool-button eq-icon-button"
+          icon="crop"
+          label="Adjust"
+          hint="Adjust the crop"
           aria-pressed={adjusting}
           onClick={() => (adjusting ? setAdjusting(false) : startAdjust())}
           disabled={!entry}
-        >
-          Adjust
-        </button>
-        <button type="button" aria-label={`Close equation (${win.label})`} onClick={onClose}>
-          ×
-        </button>
+        />
+        <IconButton
+          className="tool-button eq-icon-button"
+          icon="close"
+          label={`Close equation (${win.label})`}
+          hint="Close"
+          onClick={onClose}
+        />
       </div>
       <div className="eq-window__body">
         {entry && adjusting ? (

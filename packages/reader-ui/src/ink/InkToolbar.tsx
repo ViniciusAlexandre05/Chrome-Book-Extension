@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import type { InkToolChoice } from '@reader/core';
-import { ToolbarIcon } from '../book/ToolbarIcon';
 import type { InkController } from './ink-controller';
 import type { InkPalette } from './ink-paint';
+import { IconButton } from '../controls/IconButton';
 
 const TOOLS: { tool: InkToolChoice; label: string }[] = [
   { tool: 'pen', label: 'Pen' },
@@ -42,52 +42,44 @@ export function InkToolbar({
   };
   return (
     <div className="ink-toolbar" role="group" aria-label="Ink tools">
-      <button
-        type="button"
+      <IconButton
         className="tool-button"
-        title={`Draw with the mouse (${drawKey.toUpperCase()})`}
-        aria-label="Draw with the mouse"
+        icon="mouse-draw"
+        label="Draw with the mouse"
+        hint={`Draw with the mouse (${drawKey.toUpperCase()})`}
         aria-pressed={s.drawMode}
         onClick={() => ink.setDrawMode(!s.drawMode)}
-      >
-        <ToolbarIcon name="mouse-draw" />
-      </button>
+      />
       <span className="ink-toolbar__sep" aria-hidden="true" />
       {TOOLS.map(({ tool, label }) => (
-        <button
+        <IconButton
           key={tool}
-          type="button"
           className="tool-button"
-          title={label}
-          aria-label={label}
+          icon={tool}
+          label={label}
           aria-pressed={s.tool === tool}
           onClick={() => choose(tool)}
-        >
-          <ToolbarIcon name={tool} />
-        </button>
+        />
       ))}
       <span className="ink-toolbar__sep" aria-hidden="true" />
       {colors.slice(0, 4).map((color, slot) => (
-        <button
+        <IconButton
           key={slot}
-          type="button"
           className="tool-button ink-toolbar__swatch"
-          title={COLOR_NAMES[slot]}
-          aria-label={`${s.writing === 'pen' ? 'Pen' : 'Highlighter'} ${COLOR_NAMES[slot] ?? ''}`}
+          label={`${s.writing === 'pen' ? 'Pen' : 'Highlighter'} ${COLOR_NAMES[slot] ?? ''}`}
+          hint={COLOR_NAMES[slot]}
           aria-pressed={s.slot === slot}
           onClick={() => ink.setColor(slot)}
         >
           <span style={{ background: color }} />
-        </button>
+        </IconButton>
       ))}
       <span className="ink-toolbar__sep" aria-hidden="true" />
       {(['Thin', 'Thick'] as const).map((label, size) => (
-        <button
+        <IconButton
           key={label}
-          type="button"
           className="tool-button"
-          title={label}
-          aria-label={label}
+          label={label}
           aria-pressed={s.size === size}
           onClick={() => ink.setSize(size === 0 ? 0 : 1)}
         >
@@ -100,29 +92,25 @@ export function InkToolbar({
               strokeLinecap="round"
             />
           </svg>
-        </button>
+        </IconButton>
       ))}
       <span className="ink-toolbar__sep" aria-hidden="true" />
-      <button
-        type="button"
+      <IconButton
         className="tool-button"
-        title="Undo ink (Ctrl+Z)"
-        aria-label="Undo ink"
+        icon="undo"
+        label="Undo ink"
+        hint="Undo ink (Ctrl+Z)"
         disabled={!s.canUndo}
         onClick={() => ink.undo()}
-      >
-        <ToolbarIcon name="undo" />
-      </button>
-      <button
-        type="button"
+      />
+      <IconButton
         className="tool-button"
-        title="Redo ink (Ctrl+Y)"
-        aria-label="Redo ink"
+        icon="redo"
+        label="Redo ink"
+        hint="Redo ink (Ctrl+Y)"
         disabled={!s.canRedo}
         onClick={() => ink.redo()}
-      >
-        <ToolbarIcon name="redo" />
-      </button>
+      />
     </div>
   );
 }
