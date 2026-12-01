@@ -1720,6 +1720,39 @@
   pointer-events: none;
 }
 
+/*
+ * Pen hover cursor (T2.3.1): where a hovering S Pen will write. Fixed to the viewport (it follows
+ * client coordinates); the color is the theme's ink color for the tool (--hover-color).
+ */
+.ink-hover {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: var(--z-page-overlay);
+  display: none;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.ink-hover[data-kind] {
+  display: block;
+}
+
+.ink-hover[data-kind='pen'] {
+  background: var(--hover-color);
+  opacity: 0.7;
+}
+
+.ink-hover[data-kind='highlighter'] {
+  background: var(--hover-color);
+  opacity: 0.6;
+  border-radius: var(--radius-sm);
+}
+
+.ink-hover[data-kind='erase'] {
+  border: 1.5px solid var(--color-text-muted);
+}
+
 /* Ink toolbar (T1.5.6): a vertical strip docked beside the pages (`ink.toolbarSide`). */
 .ink-toolbar {
   --tool-size: calc(var(--control-height) * 1.1);

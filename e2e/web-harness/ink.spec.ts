@@ -342,3 +342,40 @@ test('the toolbar, its tool, color and width are remembered after a reload', asy
   await page.getByRole('button', { name: 'Ink', exact: true }).click();
   await expect(bar).toBeHidden();
 });
+
+test('a hovering pen shows where it will write; the side button shows the eraser', async ({
+  page,
+}) => {
+  await open(page);
+  const cdp = await page.context().newCDPSession(page);
+  const a = await at(page, 0.3, 0.15);
+  const hover = (x: number, y: number, buttons: number, pointerType: 'pen' | 'mouse' = 'pen') =>
+    cdp.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x,
+      y,
+      pointerType,
+      button: 'none',
+      buttons,
+    });
+  const cursor = page.locator('.ink-hover');
+  await hover(a.x, a.y, 0);
+  await expect(cursor).toHaveAttribute('data-kind', 'pen');
+  const box = await cursor.boundingBox();
+  expect(box).not.toBeNull();
+  if (box) {
+    expect(Math.abs(box.x + box.width / 2 - a.x)).toBeLessThan(2); // centered on the pen tip
+    expect(Math.abs(box.y + box.height / 2 - a.y)).toBeLessThan(2);
+  }
+  await hover(a.x + 10, a.y, 2); // side button held: the eraser's reach
+  await expect(cursor).toHaveAttribute('data-kind', 'erase');
+  const ring = await cursor.boundingBox();
+  expect(ring?.width ?? 0).toBeGreaterThan(box?.width ?? 0);
+  await hover(a.x + 20, a.y, 0, 'mouse'); // a mouse has its own cursor
+  await expect(cursor).not.toHaveAttribute('data-kind');
+  await hover(a.x, a.y, 0);
+  await expect(cursor).toHaveAttribute('data-kind', 'pen');
+  await penStroke(cdp, page); // writing hides it
+  await expect(cursor).not.toHaveAttribute('data-kind');
+  await expect.poll(() => strokes(page)).toBe(1);
+});

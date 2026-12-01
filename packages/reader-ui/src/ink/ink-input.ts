@@ -1,5 +1,6 @@
 import { POINT_STRIDE, type EraseGesture, type PointerFacts } from '@reader/core';
 import { ERASER_RADIUS, type InkController, type InkStyle } from './ink-controller';
+import { strokeColor } from './ink-paint';
 
 /** Client (viewport) coordinates to page space (points, whole uncropped page, top-left origin). */
 export interface InkMapper {
@@ -47,6 +48,16 @@ type Active =
 export class InkInput {
   private active: Active | null = null;
   private readonly unsubscribe: () => void;
+  /** Where a hovering pen will write (T2.3.1); created on the first hover. */
+  private hover: HTMLElement | null = null;
+  /** What the hover cursor shows now: DOM writes only when it changes. */
+  private hoverLook = '';
+  /**
+   * A pen pointer was just taken for ink: the touch Chrome fires right after its pointerdown is
+   * prevented, so it doesn't become a scroll (which cancels the stroke). Touch events carry no
+   * stylus flag in Chrome (`touchType` is Safari-only), so the pointer event is what tells.
+   */
+  private penTouchPending = false;
 
   constructor(
     private readonly container: HTMLElement,
@@ -59,6 +70,7 @@ export class InkInput {
     container.addEventListener('pointerup', this.onUp);
     container.addEventListener('pointercancel', this.onCancel);
     container.addEventListener('lostpointercapture', this.onCancel);
+    container.addEventListener('pointerleave', this.hideHover);
     // Not passive: only a stylus touch is prevented. Chrome hands pens to touch-action like
     // fingers, so without this a pen drag would scroll the pages instead of writing.
     container.addEventListener('touchstart', this.onTouchStart, { passive: false });
@@ -73,8 +85,10 @@ export class InkInput {
     this.container.removeEventListener('pointerup', this.onUp);
     this.container.removeEventListener('pointercancel', this.onCancel);
     this.container.removeEventListener('lostpointercapture', this.onCancel);
+    this.container.removeEventListener('pointerleave', this.hideHover);
     this.container.removeEventListener('touchstart', this.onTouchStart);
     this.unsubscribe();
+    this.hover?.remove();
     delete this.container.dataset.ink;
   }
 
@@ -97,19 +111,20 @@ export class InkInput {
   }
 
   private readonly onTouchStart = (e: TouchEvent): void => {
+    const pen = this.penTouchPending;
+    this.penTouchPending = false;
     if (!this.ink.inputState().enabled) return;
     const target = e.target instanceof Element ? e.target : null;
     if (target?.closest(CONTROLS)) return; // a pen tap on a link still opens it
-    for (const t of Array.from(e.changedTouches)) {
-      if ((t as Touch & { touchType?: string }).touchType === 'stylus') {
-        e.preventDefault();
-        return;
-      }
-    }
+    const stylus = Array.from(e.changedTouches).some(
+      (t) => (t as Touch & { touchType?: string }).touchType === 'stylus', // Safari
+    );
+    if (pen || stylus) e.preventDefault();
   };
 
   private readonly onDown = (e: PointerEvent): void => {
     if (this.active) return; // one writing pointer at a time
+    this.hideHover(); // while writing, the wet stroke is the feedback
     const action = this.ink.action(this.facts(e));
     if (action === 'navigate') return;
     const hit = this.mapper.pageAt(e.clientX, e.clientY);
@@ -122,6 +137,7 @@ export class InkInput {
       // A pointer that is already gone (released before this ran): nothing to capture, no ink.
       return;
     }
+    this.penTouchPending = e.pointerType === 'pen';
     if (action === 'erase') {
       const gesture = this.ink.beginErase(hit.page);
       gesture.move(hit.x, hit.y, hit.x, hit.y, ERASER_RADIUS);
@@ -152,7 +168,11 @@ export class InkInput {
 
   private readonly onMove = (e: PointerEvent): void => {
     const a = this.active;
-    if (!a || e.pointerId !== a.pointerId) return;
+    if (!a) {
+      this.hoverAt(e);
+      return;
+    }
+    if (e.pointerId !== a.pointerId) return;
     // Every sample since the last frame, not just the last one (smooth curves at 240 Hz pens).
     const samples = e.getCoalescedEvents?.() ?? [];
     const events = samples.length > 0 ? samples : [e];
@@ -178,6 +198,7 @@ export class InkInput {
     const a = this.active;
     if (!a || e.pointerId !== a.pointerId) return;
     this.active = null;
+    this.penTouchPending = false; // a pen without touch events (Windows): never a finger's
     if (a.kind === 'erase') {
       a.gesture.end();
       return;
@@ -194,6 +215,7 @@ export class InkInput {
   private cancel(): void {
     const a = this.active;
     this.active = null;
+    this.penTouchPending = false;
     if (!a) return;
     if (a.kind === 'erase') a.gesture.end();
     else this.wet?.endWet();
@@ -212,6 +234,54 @@ export class InkInput {
     a.gesture.move(a.last.x, a.last.y, hit.x, hit.y, ERASER_RADIUS);
     a.last = { x: hit.x, y: hit.y };
   }
+
+  /**
+   * A pen hovering over a page (§5.3 "hover cursor", T2.3.1): a dot the size and color of the
+   * stroke it would write, or the eraser's reach while the side button is held. Imperative DOM
+   * (a transform per move, other writes only on change): no React, no layout reads.
+   */
+  private hoverAt(e: PointerEvent): void {
+    const target = e.target instanceof Element ? e.target : null;
+    const hit =
+      e.pointerType === 'pen' && this.ink.inputState().enabled && !target?.closest(CONTROLS)
+        ? this.mapper.pageAt(e.clientX, e.clientY)
+        : null;
+    if (!hit) {
+      this.hideHover();
+      return;
+    }
+    // CSS px per page point at the current zoom (the page may be cropped or scaled).
+    const far = this.mapper.toPage(hit.page, e.clientX + 20, e.clientY);
+    const k = far.x > hit.x ? 20 / (far.x - hit.x) : 1;
+    const erase =
+      this.ink.inputState().tool === 'eraser' || (e.buttons & 2) !== 0 || (e.buttons & 32) !== 0;
+    const style = this.ink.style();
+    const kind = erase ? 'erase' : style.tool;
+    const size = Math.max(4, Math.round((erase ? 2 * ERASER_RADIUS : style.width) * k));
+    const color = erase ? '' : strokeColor(this.ink.palette(), style.tool, style.slot);
+    let el = this.hover;
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'ink-hover';
+      el.setAttribute('aria-hidden', 'true');
+      this.container.append(el);
+      this.hover = el;
+    }
+    const look = `${kind} ${size} ${color}`;
+    if (look !== this.hoverLook) {
+      this.hoverLook = look;
+      el.dataset.kind = kind;
+      el.style.width = el.style.height = `${size}px`;
+      el.style.setProperty('--hover-color', color);
+    }
+    el.style.transform = `translate(${e.clientX - size / 2}px, ${e.clientY - size / 2}px)`;
+  }
+
+  private readonly hideHover = (): void => {
+    if (!this.hoverLook || !this.hover) return;
+    this.hoverLook = '';
+    delete this.hover.dataset.kind;
+  };
 
   /** A mouse reports 0.5 while pressed; pens report real pressure (0 on some hover-ups). */
   private pressure(a: Extract<Active, { kind: 'draw' }>, raw: number): number {

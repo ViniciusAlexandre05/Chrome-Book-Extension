@@ -455,9 +455,10 @@ v2 tasks are coarser on purpose. Refine each phase into `T2.x.y` tasks (same for
   - Keep screen on, rotation lock, extra dim, gestures.
   - Re-run all budgets on the device.
 - [ ] **2.3 S Pen**
-  - Pen-only drawing, side-button eraser, hover cursor.
-  - S Pen ink in equation notes.
-  - WebView full-rate stylus input. Compare latency with Samsung Notes.
+  - [x] **T2.3.1 Pen on the device + hover cursor** 🧪: pen-only drawing and side-button eraser checked on the Tab S6 Lite; a hovering pen shows where it will write (dot in the stroke's color and width) or the eraser's reach (side button held).
+    - _Done 2026-12-01 · HASH · **Found on the device:** pens didn't write at all in the Android WebView. The stylus touch became a scroll and cancelled the stroke, because the stylus check used `Touch.touchType`, which only Safari has. Now the pen's pointerdown (fired first) marks the next touchstart to prevent. Checked with `adb shell input stylus`: the pen writes without scrolling, fingers still scroll, and ink survives an app restart. The side button and hover can't be injected through adb, so they're for the user to try with the S Pen. Hover cursor: e2e (CDP pen hover). ink-latency unchanged (16.7 ms)._
+  - [ ] **T2.3.2 Handwritten equation notes**: S Pen ink in the equation window/sheet note (`EquationNote.ink`, already in the schema), reusing the ink engine.
+  - [ ] **T2.3.3 Full-rate stylus input + latency** 👤: check coalesced sample rate in the WebView while writing; compare latency with Samsung Notes (needs the user writing on the tablet).
 - [ ] **2.4 Study folders**
   - Spec: §9.1–9.2.
   - Dexie schema version 2 adds `folders`, `folderItems`, `notebooks`, `notebookPages`, `storedFiles`, with a migration test.
