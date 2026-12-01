@@ -51,6 +51,19 @@ describe('schema list', () => {
     `);
   });
 
+  it('version 2 adds the study-folder tables (T2.4.1) and nothing else', () => {
+    expect(SCHEMA[1]).toMatchObject({ version: 2 });
+    expect(SCHEMA[1]!.stores).toMatchInlineSnapshot(`
+      {
+        "folderItems": "id, folderId, refId, [folderId+refId]",
+        "folders": "id, order",
+        "notebookPages": "id, notebookId, [notebookId+index]",
+        "notebooks": "id, folderId",
+        "storedFiles": "id, &hash",
+      }
+    `);
+  });
+
   it('every v1 table from PLAN.md §7 exists', async () => {
     const db = track(new ReaderDB(uniqueDbName()));
     await db.open();
@@ -59,10 +72,15 @@ describe('schema list', () => {
       'equationIndex',
       'equationNotes',
       'equationOverrides',
+      'folderItems',
+      'folders',
       'markers',
+      'notebookPages',
+      'notebooks',
       'pageInk',
       'returnPoints',
       'settings',
+      'storedFiles',
       'workspaces',
     ]);
     expect(db.verno).toBe(CURRENT_VERSION);
@@ -102,5 +120,41 @@ describe('upgrading from version 1 (template for later versions)', () => {
     expect(await current.table('markers').get('m1')).toMatchObject({ futureField: 'keep me' });
     // Multi-entry index on folderIds works on migrated data (v2 folders rely on it).
     expect(await current.books.where('folderIds').equals('f1').count()).toBe(1);
+  });
+});
+
+describe('upgrading from version 1 to 2 (study folders, T2.4.1)', () => {
+  it('keeps every v1 row and starts the folder tables empty and usable', async () => {
+    const name = uniqueDbName();
+    const old = track(new ReaderDB(name, { upToVersion: 1 }));
+    const env = testEnv();
+    const v1 = createRepositories(old, env);
+    const book = await v1.books.create(bookData());
+    const note = await v1.equationNotes.saveText(book.id, '3.6', 'kept');
+    const ink = await v1.pageInk.save(book.id, 4, new Uint8Array([1, 2, 3]));
+    const gone = await v1.markers.create({
+      bookId: book.id,
+      name: 'gone',
+      colorSlot: 0,
+      order: 0,
+      page: 0,
+      pageOffset: 0,
+      zoom: 1,
+    });
+    await v1.markers.delete(gone.id);
+    old.close();
+
+    const current = track(new ReaderDB(name));
+    await current.open();
+    expect(current.verno).toBe(2);
+    const r = createRepositories(current, env);
+    expect(await r.books.get(book.id)).toEqual(book);
+    expect(await r.equationNotes.forLabel(book.id, '3.6')).toEqual(note);
+    expect(await r.pageInk.forPage(book.id, 4)).toEqual(ink);
+    expect((await r.markers.allIncludingDeleted())[0]?.deleted).toBe(true);
+    expect(await r.folders.ordered()).toEqual([]);
+    const f = await r.folders.createNamed('Robotics', 2);
+    await r.folderItems.add(f.id, 'book', book.id);
+    expect((await r.folderItems.forFolder(f.id)).map((i) => i.refId)).toEqual([book.id]);
   });
 });

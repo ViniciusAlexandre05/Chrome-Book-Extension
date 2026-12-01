@@ -4,10 +4,15 @@ import type {
   EquationIndex,
   EquationNote,
   EquationOverride,
+  Folder,
+  FolderItem,
   Marker,
+  Notebook,
+  NotebookPage,
   PageInk,
   ReturnPoint,
   SettingsRecord,
+  StoredFile,
   Workspace,
 } from '@reader/core';
 
@@ -42,6 +47,18 @@ export const SCHEMA: readonly SchemaVersion[] = [
       settings: 'id, &[scope+scopeId]',
     },
   },
+  {
+    // v2 study folders (§9, T2.4.1): new tables only, so v1 rows need no upgrade. Compound keys
+    // aren't unique: tombstoned rows keep their keys, and repositories upsert in a transaction.
+    version: 2,
+    stores: {
+      folders: 'id, order',
+      folderItems: 'id, folderId, refId, [folderId+refId]',
+      notebooks: 'id, folderId',
+      notebookPages: 'id, notebookId, [notebookId+index]',
+      storedFiles: 'id, &hash',
+    },
+  },
 ];
 
 export const CURRENT_VERSION = SCHEMA[SCHEMA.length - 1]?.version ?? 0;
@@ -56,6 +73,11 @@ export class ReaderDB extends Dexie {
   returnPoints!: Table<ReturnPoint, string>;
   workspaces!: Table<Workspace, string>;
   settings!: Table<SettingsRecord, string>;
+  folders!: Table<Folder, string>;
+  folderItems!: Table<FolderItem, string>;
+  notebooks!: Table<Notebook, string>;
+  notebookPages!: Table<NotebookPage, string>;
+  storedFiles!: Table<StoredFile, string>;
 
   /**
    * @param upToVersion only for migration tests: declare the schema as an older release did,

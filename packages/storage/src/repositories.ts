@@ -5,6 +5,12 @@ import type {
   EquationIndex,
   EquationNote,
   EquationOverride,
+  Folder,
+  FolderItem,
+  FolderItemKind,
+  Notebook,
+  NotebookPage,
+  StoredFile,
   Rect,
   Marker,
   PageInk,
@@ -306,6 +312,107 @@ export class WorkspacesRepository extends BookScopedRepository<Workspace> {
   }
 }
 
+// ---- v2 study folders (§9, T2.4.1) ----
+
+const byOrder = <T extends { order: number; createdAt: number }>(a: T, b: T) =>
+  a.order - b.order || a.createdAt - b.createdAt;
+
+export class FoldersRepository extends Repository<Folder> {
+  constructor(
+    table: Table<Folder, string>,
+    private readonly items: Table<FolderItem, string>,
+    env: RecordEnv = defaultEnv,
+  ) {
+    super(table, env);
+  }
+
+  /** Live folders in card order. */
+  async ordered(): Promise<Folder[]> {
+    return (await this.all()).sort(byOrder);
+  }
+
+  /** A new folder after the others. */
+  async createNamed(name: string, colorSlot: number): Promise<Folder> {
+    return this.table.db.transaction('rw', this.table, async () => {
+      const last = (await this.table.toArray()).reduce((m, f) => Math.max(m, f.order), -1);
+      return this.create({ name, colorSlot, order: last + 1, lastOpenedAt: 0 });
+    });
+  }
+
+  /** The folder was opened now (the home shows "last opened"). */
+  async opened(id: string): Promise<Folder> {
+    return this.update(id, { lastOpenedAt: this.env.now() });
+  }
+
+  /** Tombstones the folder and its items, never the books or files they point to. */
+  async deleteWithItems(id: string): Promise<void> {
+    await this.table.db.transaction('rw', this.table, this.items, async () => {
+      const current = live(await this.table.get(id));
+      if (current) await this.table.put(softDelete(current, this.env));
+      const rows = await this.items.where('folderId').equals(id).toArray();
+      await this.items.bulkPut(rows.filter((r) => !r.deleted).map((r) => softDelete(r, this.env)));
+    });
+  }
+}
+
+export class FolderItemsRepository extends Repository<FolderItem> {
+  /** A folder's live items in order. */
+  async forFolder(folderId: string): Promise<FolderItem[]> {
+    return (await this.table.where('folderId').equals(folderId).toArray())
+      .filter((r) => !r.deleted)
+      .sort(byOrder);
+  }
+
+  /** The folders a book, notebook or file is in. */
+  async foldersOf(refId: string): Promise<string[]> {
+    return (await this.table.where('refId').equals(refId).toArray())
+      .filter((r) => !r.deleted)
+      .map((r) => r.folderId);
+  }
+
+  /**
+   * Puts a thing in a folder, at the end. Already there: unchanged. Removed before: revived at
+   * the end. One transaction, so a double tap can't add it twice.
+   */
+  async add(folderId: string, kind: FolderItemKind, refId: string): Promise<FolderItem> {
+    return this.table.db.transaction('rw', this.table, async () => {
+      const rows = await this.table.where('folderId').equals(folderId).toArray();
+      const same = rows.filter((r) => r.refId === refId);
+      const alive = same.find((r) => !r.deleted);
+      if (alive) return alive;
+      const order = rows.filter((r) => !r.deleted).reduce((m, r) => Math.max(m, r.order), -1) + 1;
+      const old = same[0];
+      const next = old
+        ? revive(old, { kind, order }, this.env)
+        : newRecord<FolderItem>({ folderId, kind, refId, order }, this.env);
+      await this.table.put(next);
+      return next;
+    });
+  }
+}
+
+export class StoredFilesRepository extends Repository<StoredFile> {
+  async byHash(hash: string): Promise<StoredFile | undefined> {
+    return live(await this.table.where('hash').equals(hash).first());
+  }
+
+  /**
+   * Keeps one record per content (§9.2 "deduplicated by hash"): the same bytes added again
+   * reuse the stored copy (its `storageKey`); a tombstoned one is revived with the new data.
+   */
+  async putByHash(data: RecordData<StoredFile>): Promise<StoredFile> {
+    return this.table.db.transaction('rw', this.table, async () => {
+      const existing = await this.table.where('hash').equals(data.hash).first();
+      if (existing && !existing.deleted) return existing;
+      const next = existing
+        ? revive(existing, data, this.env)
+        : newRecord<StoredFile>(data, this.env);
+      await this.table.put(next);
+      return next;
+    });
+  }
+}
+
 export class SettingsRepository extends Repository<SettingsRecord> {
   /** The stored values of one level, or undefined. `scopeId` is '' for global. */
   async getLevel(scope: SettingsRecord['scope'], scopeId = ''): Promise<unknown> {
@@ -340,6 +447,11 @@ export interface Repositories {
   returnPoints: ReturnPointsRepository;
   workspaces: WorkspacesRepository;
   settings: SettingsRepository;
+  folders: FoldersRepository;
+  folderItems: FolderItemsRepository;
+  notebooks: Repository<Notebook>;
+  notebookPages: Repository<NotebookPage>;
+  storedFiles: StoredFilesRepository;
 }
 
 export function createRepositories(db: ReaderDB, env: RecordEnv = defaultEnv): Repositories {
@@ -354,5 +466,10 @@ export function createRepositories(db: ReaderDB, env: RecordEnv = defaultEnv): R
     returnPoints: new ReturnPointsRepository(db.returnPoints, env),
     workspaces: new WorkspacesRepository(db.workspaces, env),
     settings: new SettingsRepository(db.settings, env),
+    folders: new FoldersRepository(db.folders, db.folderItems, env),
+    folderItems: new FolderItemsRepository(db.folderItems, env),
+    notebooks: new Repository(db.notebooks, env),
+    notebookPages: new Repository(db.notebookPages, env),
+    storedFiles: new StoredFilesRepository(db.storedFiles, env),
   };
 }

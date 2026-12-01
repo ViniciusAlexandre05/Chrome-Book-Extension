@@ -291,6 +291,65 @@ describe('book-scoped repositories', () => {
   });
 });
 
+describe('study folders (T2.4.1)', () => {
+  it('folders: created in order, listed by order, opened, deleted with their items (not the books)', async () => {
+    const a = await repos.folders.createNamed('Robotics', 1);
+    const b = await repos.folders.createNamed('Calculus', 3);
+    expect(a.order).toBeLessThan(b.order);
+    expect((await repos.folders.ordered()).map((f) => f.name)).toEqual(['Robotics', 'Calculus']);
+    env.advance(10);
+    const opened = await repos.folders.opened(a.id);
+    expect(opened.lastOpenedAt).toBe(env.now());
+
+    const book = await repos.books.create(bookData());
+    await repos.folderItems.add(a.id, 'book', book.id);
+    await repos.folderItems.add(b.id, 'book', book.id);
+    await repos.folders.deleteWithItems(a.id);
+    expect((await repos.folders.ordered()).map((f) => f.name)).toEqual(['Calculus']);
+    expect(await repos.folderItems.forFolder(a.id)).toEqual([]);
+    expect(await repos.folderItems.foldersOf(book.id)).toEqual([b.id]); // still in the other one
+    expect(await repos.books.get(book.id)).toBeDefined(); // a folder never owns the book
+    // Tombstones, not hard deletes (CLAUDE.md data safety).
+    expect((await repos.folderItems.allIncludingDeleted()).some((i) => i.deleted)).toBe(true);
+  });
+
+  it('folder items: one per (folder, thing), in order; removing and re-adding revives', async () => {
+    const f = await repos.folders.createNamed('Robotics', 0);
+    const one = await repos.folderItems.add(f.id, 'book', 'book-1');
+    const two = await repos.folderItems.add(f.id, 'image', 'file-1');
+    const again = await repos.folderItems.add(f.id, 'book', 'book-1');
+    expect(again.id).toBe(one.id);
+    expect((await repos.folderItems.forFolder(f.id)).map((i) => i.refId)).toEqual([
+      'book-1',
+      'file-1',
+    ]);
+    await repos.folderItems.delete(one.id);
+    expect((await repos.folderItems.forFolder(f.id)).map((i) => i.id)).toEqual([two.id]);
+    const back = await repos.folderItems.add(f.id, 'book', 'book-1');
+    expect(back).toMatchObject({ id: one.id, deleted: false });
+    expect(back.order).toBeGreaterThan(two.order); // re-added at the end
+  });
+
+  it('stored files: deduplicated by content hash', async () => {
+    const data = {
+      hash: 'ab12',
+      name: 'board.jpg',
+      mime: 'image/jpeg',
+      size: 10,
+      storageKey: 'k1',
+    };
+    const a = await repos.storedFiles.putByHash(data);
+    const b = await repos.storedFiles.putByHash({
+      ...data,
+      name: 'same-bytes.jpg',
+      storageKey: 'k2',
+    });
+    expect(b.id).toBe(a.id);
+    expect(b.storageKey).toBe('k1'); // the bytes already kept are reused
+    expect(await repos.storedFiles.byHash('ab12')).toEqual(a);
+  });
+});
+
 describe('SettingsRepository', () => {
   it('stores one record per level and upserts it', async () => {
     expect(await repos.settings.getLevel('global')).toBeUndefined();

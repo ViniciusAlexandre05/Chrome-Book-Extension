@@ -462,6 +462,12 @@ v2 tasks are coarser on purpose. Refine each phase into `T2.x.y` tasks (same for
   - [ ] **T2.3.3 Full-rate stylus input + latency** 👤: check coalesced sample rate in the WebView while writing; compare latency with Samsung Notes (needs the user writing on the tablet).
 - [ ] **2.4 Study folders**
   - Spec: §9.1–9.2.
+  - [x] **T2.4.1 Folder data model** 🧪: Dexie version 2 adds `folders`, `folderItems`, `notebooks`, `notebookPages`, `storedFiles`; repositories; migration test.
+    - _Done 2026-12-01 · HASH · New tables only (v1 rows need no upgrade). `FolderItem` is the single source of folder membership and order (`Book.folderIds` stays unused). Deleting a folder tombstones it and its items, never the books. Stored files are deduplicated by hash. Folder colors are palette slots. Upgraded the tablet's real database in place: v1 data intact._
+  - [ ] **T2.4.2 Folder home**: folder cards on the start screen (name, color, item count, last opened); create, rename, recolor, delete; inside a folder, the Files tab lists its books, which open in the reader; add books already in the library.
+  - [ ] **T2.4.3 Adding files**: "+" opens the system picker for several files; for each PDF ask keep in place / copy / move (user decision 2026-11-27); images and other files stored by hash; other files open in an external app.
+  - [ ] **T2.4.4 Share → Add to folder…** (Android intent), plus Notebooks and Annotations tabs placeholders.
+  - [ ] **T2.4.5 Annotations view**: every equation note, marker and inked page of the folder's books; filter by book or type; tap to jump.
   - Dexie schema version 2 adds `folders`, `folderItems`, `notebooks`, `notebookPages`, `storedFiles`, with a migration test.
   - Folder home, items, multi-import, "Share → Add to folder", Annotations view.
   - **Adding a book asks** (user decision 2026-11-27): *Keep in place* (link, the default; books are read in place), *Copy to app storage*, or *Move*: copy into a visible device folder (e.g. `Documents/Reader/<folder>/`, reachable from the Files app), verify, then delete the original. Supersedes §9.2 "files are copied". The Move delete is the one explicit exception to "never modify the user's PDFs", by the user's approval.

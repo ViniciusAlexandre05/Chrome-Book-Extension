@@ -181,3 +181,83 @@ export interface SettingsRecord extends BaseRecord {
   /** A `SettingsPatch`, stored as written; validated when resolved. */
   values: unknown;
 }
+
+// ---- v2: study folders (§9, T2.4.1) ----
+
+/** A study subject ("Robotics"): books, notebooks, images and other files in one place (§9). */
+export interface Folder extends BaseRecord {
+  name: string;
+  /** Marker palette slot (0–5) for the card's color: themes resolve it (§10.1, no stored colors). */
+  colorSlot: number;
+  /** Card order on the folder home. */
+  order: number;
+  lastOpenedAt: number;
+  /** The folder's last split layout and open items (§9.3, written from 2.5). Opaque here. */
+  lastLayout?: unknown;
+}
+
+export type FolderItemKind = 'book' | 'notebook' | 'image' | 'file';
+
+/**
+ * Membership of one thing in one folder: the only source of truth for what a folder holds and
+ * in which order (`Book.folderIds` stays unused). A book in two folders is two items, one book.
+ */
+export interface FolderItem extends BaseRecord {
+  folderId: string;
+  kind: FolderItemKind;
+  /** `Book.id`, `Notebook.id` or `StoredFile.id`, by `kind`. */
+  refId: string;
+  order: number;
+}
+
+/** Your own notes in a folder (§9.3, 2.5). */
+export interface Notebook extends BaseRecord {
+  folderId: string;
+  title: string;
+  template: 'blank' | 'lined' | 'grid';
+  pageSize: PageSize;
+}
+
+/** Typed text on a notebook page, in page points. */
+export interface TextBox {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  text: string;
+}
+
+/** A link back into a book on a notebook page (§9.3): rendered from the book when shown. */
+export interface Embed {
+  kind: 'equation' | 'snip';
+  bookId: string;
+  page: number;
+  bbox: Rect;
+  label?: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface NotebookPage extends BaseRecord {
+  notebookId: string;
+  /** Position in the notebook (0-based); not unique while pages are being reordered. */
+  index: number;
+  /** Encoded strokes (§5.1), as `PageInk`. */
+  strokes: Uint8Array;
+  textBoxes: TextBox[];
+  embeds: Embed[];
+}
+
+/** An image or other file kept by the app (books use `Book`), deduplicated by content hash. */
+export interface StoredFile extends BaseRecord {
+  /** SHA-256 of the bytes, hex. */
+  hash: string;
+  name: string;
+  mime: string;
+  size: number;
+  /** Where the platform keeps the bytes (its own key; the bytes are not in IndexedDB). */
+  storageKey: string;
+}
