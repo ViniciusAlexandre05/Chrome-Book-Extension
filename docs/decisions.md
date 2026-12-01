@@ -516,3 +516,9 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **Deleting a folder** tombstones the folder and its items, never the books, notebooks or files they point to.
 - **Folder color** is a marker palette slot (0–5), resolved by the theme (§10.1), not a stored color. PLAN's `icon` field is left out until there's a UI for it.
 - **Stored files** (images, other files): one record per SHA-256. Adding the same bytes again reuses the kept copy (`storageKey`).
+
+## T2.4.2 Folder home (2026-12-01)
+- **On the existing start screen,** above "Recent books": folder cards (a left band in the folder's theme marker color, name, "2 books · 1 image", "Opened …") and a dashed "+ New folder" card. Creating a folder goes straight into it, since the next step is adding books.
+- **Folder view** replaces the start content: "← All folders", Edit (name and color, the same form as creating), Delete (asks first, says the books stay; tombstones the folder and its items), the folder's books (open, × to remove from the folder only), and "Add books from library" (checkboxes, several at once).
+- **No empty tabs:** Files, Notebooks and Annotations tabs (§9.2) appear when there is more than books to show (T2.4.3–T2.4.5), not as placeholders.
+- **The open folder is ReaderApp state,** so opening a book from a folder and pressing "Library" comes back to the folder. A fresh start shows all folders.

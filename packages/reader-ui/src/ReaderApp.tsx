@@ -20,7 +20,7 @@ import { BookView } from './book/BookView';
 import { openBook, type BookSession } from './book/open-book';
 import { PlatformProvider, usePlatform } from './platform-context';
 import { AccessCard } from './start/AccessCard';
-import { Library } from './start/Library';
+import { Home } from './start/Home';
 import { applyComfortOverlays, applyTheme, applyUiSettings } from './theme/apply-theme';
 import './styles/tokens.css';
 import './styles/shell.css';
@@ -194,6 +194,8 @@ function ReaderShell({
   const repos = useRepos();
   const settingsStore = useSettingsStore();
   const [state, setState] = useState<ShellState>({ kind: 'start', message: '' });
+  /** The folder open on the start screen (T2.4.2): kept while a book is open, so Library returns to it. */
+  const [homeFolder, setHomeFolder] = useState<string | null>(null);
   const sessionRef = useRef<BookSession | null>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -396,7 +398,9 @@ function ReaderShell({
           Choose “{state.choose}”…
         </button>
       )}
-      {state.kind !== 'opening' && <Library onOpen={(b) => void reopen(b)} />}
+      {state.kind !== 'opening' && (
+        <Home folderId={homeFolder} onFolder={setHomeFolder} onOpenBook={(b) => void reopen(b)} />
+      )}
       {dropOverlay}
     </main>
   );

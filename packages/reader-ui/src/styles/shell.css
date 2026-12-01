@@ -1855,3 +1855,196 @@
 .notes-list__hand {
   color: var(--color-text-muted);
 }
+
+/* Study folders on the start screen (§9.2, T2.4.2). The card color is a theme marker slot. */
+.folders {
+  margin-top: var(--space-6);
+}
+
+.folders h2,
+.folder-view h2 {
+  margin: 0 0 var(--space-4);
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+}
+
+.folders__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(180px * var(--ui-scale)), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reader-shell .folder-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  width: 100%;
+  height: auto;
+  min-height: calc(88px * var(--ui-scale));
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid var(--folder-color, var(--color-border));
+  text-align: left;
+}
+
+.reader-shell .folder-card--new {
+  align-items: center;
+  justify-content: center;
+  border-left-width: var(--border-width);
+  border-style: dashed;
+  background: transparent;
+  color: var(--color-text-muted);
+}
+
+.folder-card__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.folder-card__meta {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.folder-view {
+  margin-top: var(--space-6);
+}
+
+.folder-view__bar,
+.folder-view__section {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.folder-view__bar h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding-left: var(--space-3);
+  border-left: 4px solid var(--folder-color, var(--color-border));
+  overflow-wrap: anywhere;
+}
+
+.folder-view__section h3 {
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: 600;
+}
+
+.folder-view__empty {
+  color: var(--color-text-muted);
+}
+
+.folder-view__item {
+  position: relative;
+}
+
+.reader-shell .folder-view__remove {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  width: var(--control-height);
+  padding: 0;
+  opacity: 0.8;
+}
+
+.folder-form {
+  max-width: calc(420px * var(--ui-scale));
+  margin: var(--space-4) 0;
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.folder-form h3 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-md);
+  font-weight: 600;
+}
+
+.folder-form__name {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.folder-form__name input {
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-ui-bg);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.folder-form__name input:focus-visible,
+.folder-form__swatch input:focus-visible + span {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.folder-form__colors {
+  display: flex;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.folder-form__colors legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+}
+
+.folder-form__swatch {
+  position: relative;
+  cursor: pointer;
+}
+
+.folder-form__swatch input {
+  position: absolute;
+  opacity: 0;
+}
+
+.folder-form__swatch span {
+  display: block;
+  width: calc(24px * var(--ui-scale));
+  height: calc(24px * var(--ui-scale));
+  border-radius: 50%;
+  box-shadow: 0 0 0 var(--border-width) color-mix(in srgb, var(--color-text) 25%, transparent);
+}
+
+.folder-form__swatch input:checked + span {
+  box-shadow:
+    0 0 0 2px var(--color-surface),
+    0 0 0 4px var(--color-accent);
+}
+
+.folder-form__actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.add-books {
+  max-height: calc(320px * var(--ui-scale));
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.add-books label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+}

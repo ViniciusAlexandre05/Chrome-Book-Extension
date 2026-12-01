@@ -1,0 +1,203 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Book, Folder, FolderItem } from '@reader/core';
+import { useRepos, useTheme } from '../app-context';
+import { lastOpened, useBookThumbs, useThumbFilter } from './book-thumbs';
+import { AddBooks } from './AddBooks';
+import { FolderForm } from './FolderForm';
+
+interface Loaded {
+  folder: Folder;
+  items: FolderItem[];
+  books: Map<string, Book>;
+}
+
+/**
+ * One folder (§9.2, T2.4.2): its books, which open in the reader, plus rename/recolor, delete,
+ * and "Add books from library". Removing a book from a folder or deleting the folder never
+ * deletes the book: it stays in the library (and in other folders).
+ */
+export function FolderView({
+  folderId,
+  onBack,
+  onOpenBook,
+}: {
+  folderId: string;
+  onBack: () => void;
+  onOpenBook: (book: Book) => void;
+}) {
+  const repos = useRepos();
+  const theme = useTheme();
+  const [data, setData] = useState<Loaded | null>(null);
+  const [mode, setMode] = useState<'view' | 'edit' | 'delete' | 'add'>('view');
+  const [error, setError] = useState('');
+  const back = useRef(onBack);
+  back.current = onBack;
+  const bookList = data ? [...data.books.values()] : null;
+  const thumbs = useBookThumbs(bookList);
+  const filter = useThumbFilter();
+
+  const fail = useCallback((what: string) => {
+    return (err: unknown) => {
+      if (import.meta.env.DEV) console.error(err);
+      setError(`${what} Try again.`);
+    };
+  }, []);
+
+  const load = useCallback(async () => {
+    const folder = await repos.folders.get(folderId);
+    if (!folder) {
+      back.current(); // deleted meanwhile (another window): back to all folders
+      return;
+    }
+    const items = await repos.folderItems.forFolder(folderId);
+    const books = new Map<string, Book>();
+    for (const i of items) {
+      if (i.kind !== 'book') continue;
+      const b = await repos.books.get(i.refId);
+      if (b) books.set(b.id, b);
+    }
+    setData({ folder, items, books });
+  }, [repos, folderId]);
+
+  useEffect(() => {
+    void repos.folders.opened(folderId).catch(() => {}); // "last opened" only: not worth a toast
+    load().catch(fail('The folder couldn’t be loaded.'));
+  }, [repos, folderId, load, fail]);
+
+  if (!data) return null;
+  const { folder, items, books } = data;
+  const bookItems = items.filter((i) => i.kind === 'book' && books.has(i.refId));
+
+  return (
+    <section
+      className="folder-view"
+      aria-labelledby="folder-title"
+      style={{ ['--folder-color' as string]: theme.marker[folder.colorSlot] }}
+    >
+      <div className="folder-view__bar">
+        <button type="button" onClick={onBack}>
+          ← All folders
+        </button>
+        <h2 id="folder-title">{folder.name}</h2>
+        <button type="button" aria-expanded={mode === 'edit'} onClick={() => setMode('edit')}>
+          Edit
+        </button>
+        <button type="button" aria-expanded={mode === 'delete'} onClick={() => setMode('delete')}>
+          Delete
+        </button>
+      </div>
+
+      {mode === 'edit' && (
+        <FolderForm
+          title="Edit folder"
+          initial={{ name: folder.name, colorSlot: folder.colorSlot }}
+          submitLabel="Save"
+          onCancel={() => setMode('view')}
+          onSubmit={(name, colorSlot) => {
+            repos.folders
+              .update(folder.id, { name, colorSlot })
+              .then(() => {
+                setMode('view');
+                return load();
+              })
+              .catch(fail('The folder couldn’t be saved.'));
+          }}
+        />
+      )}
+
+      {mode === 'delete' && (
+        <div
+          className="folder-form"
+          role="alertdialog"
+          aria-labelledby="folder-delete-title"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.stopPropagation();
+              setMode('view');
+            }
+          }}
+        >
+          <h3 id="folder-delete-title">Delete “{folder.name}”?</h3>
+          <p>Its books stay in your library; only the folder goes away.</p>
+          <div className="folder-form__actions">
+            <button
+              type="button"
+              autoFocus
+              onClick={() => {
+                repos.folders
+                  .deleteWithItems(folder.id)
+                  .then(() => back.current())
+                  .catch(fail('The folder couldn’t be deleted.'));
+              }}
+            >
+              Delete folder
+            </button>
+            <button type="button" onClick={() => setMode('view')}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="folder-view__section">
+        <h3>Books</h3>
+        <button type="button" aria-expanded={mode === 'add'} onClick={() => setMode('add')}>
+          Add books from library
+        </button>
+      </div>
+      {mode === 'add' && (
+        <AddBooks
+          exclude={new Set(books.keys())}
+          onCancel={() => setMode('view')}
+          onAdd={(ids) => {
+            (async () => {
+              for (const id of ids) await repos.folderItems.add(folder.id, 'book', id);
+              setMode('view');
+              await load();
+            })().catch(fail('The books couldn’t be added.'));
+          }}
+        />
+      )}
+      {bookItems.length === 0 ? (
+        <p className="folder-view__empty">No books in this folder yet.</p>
+      ) : (
+        <ul className="library__list" aria-label={`Books in ${folder.name}`}>
+          {bookItems.map((item) => {
+            const b = books.get(item.refId);
+            if (!b) return null;
+            const thumb = thumbs.get(b.id);
+            return (
+              <li key={item.id} className="folder-view__item">
+                <button type="button" className="library__book" onClick={() => onOpenBook(b)}>
+                  <span className="library__thumb" aria-hidden="true">
+                    {thumb && <img src={thumb} alt="" style={{ filter }} />}
+                  </span>
+                  <span className="library__title">{b.title}</span>
+                  <span className="library__meta">
+                    p. {(b.lastPosition?.page ?? 0) + 1} of {b.pageCount} ·{' '}
+                    {lastOpened(b.lastOpenedAt)}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="folder-view__remove"
+                  aria-label={`Remove ${b.title} from ${folder.name}`}
+                  title="Remove from folder (the book stays in your library)"
+                  onClick={() => {
+                    repos.folderItems
+                      .delete(item.id)
+                      .then(load)
+                      .catch(fail('The book couldn’t be removed.'));
+                  }}
+                >
+                  ×
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {error && <p role="status">{error}</p>}
+    </section>
+  );
+}

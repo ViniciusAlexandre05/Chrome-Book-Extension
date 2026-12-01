@@ -2,7 +2,7 @@
 
 **Read this right after `CLAUDE.md`.** It holds what a new agent session needs to continue the work: where the project stands, what the user has decided, how they like to work, and what past sessions learned the hard way. Keep it current: update it at the end of every task, in the same commit as the completion note.
 
-_Last updated: 2026-12-01, T2.4.1 done (folder data model, schema v2); next T2.4.2 folder home._
+_Last updated: 2026-12-01, T2.4.2 done (folder home); next T2.4.3 adding files (keep / copy / move)._
 
 ## Where we are
 - **Current focus: the Android app (v2).** On 2026-11-26 the user asked to focus on Android and make it "usable and efficient", before the v1 gate. See `docs/decisions.md` "v2 started before the v1 gate".
@@ -19,7 +19,7 @@ _Last updated: 2026-12-01, T2.4.1 done (folder data model, schema v2); next T2.4
 - **Next for Android, in order:**
   0. T2.2.4 ✓ (keep screen on with an idle limit, rotation lock). **On the tablet next time:** check Appearance → Screen → Rotation locks the app, and that the screen stays on.
   1. **T2.2.3b (needs the tablet): portrait fling ≤ 22 ms p95** (now 33–50; landscape 16.8 ✓, pinch ✓ in T2.2.3a). See IMPLEMENTATION.md for the profile and ideas. Device scripts in `scripts/device/` (`fling.cjs`, `profile-fling.cjs` swipe along the current orientation; `trace-fling.cjs`, `pinch.cjs`). Rebuild + reinstall + reopen the test book: build:android, adb install -r, launch, forward :9333, click the "reader-test-long-book" library entry.
-  2. Ink: T1.5.3 ✓, T1.5.4 ✓ (rendering, ⚡ ink-latency p95 16.7 ms), T1.5.5 ✓ (ink saved per page + journal; ⚡ scroll-1000-inked 16.8 ms), T1.5.6 ✓ (ink toolbar), T2.3.1 ✓ (pens write in the WebView: the touchType bug; hover cursor), T2.3.2 ✓ (handwritten equation notes), T2.3.3 👤 (latency vs Samsung Notes: needs the user writing). 2.4 study folders: T2.4.1 ✓ (schema v2, repositories), **T2.4.2 next** (folder home), then T2.4.3–T2.4.5 (see IMPLEMENTATION.md). **Ask the user to try with the S Pen:** side-button erase and the hover cursor (adb can't inject those). When the tablet is away (user said 2026-11-30: "continue implementing without the tablet"), go on with these and leave device measurements for later.
+  2. Ink: T1.5.3 ✓, T1.5.4 ✓ (rendering, ⚡ ink-latency p95 16.7 ms), T1.5.5 ✓ (ink saved per page + journal; ⚡ scroll-1000-inked 16.8 ms), T1.5.6 ✓ (ink toolbar), T2.3.1 ✓ (pens write in the WebView: the touchType bug; hover cursor), T2.3.2 ✓ (handwritten equation notes), T2.3.3 👤 (latency vs Samsung Notes: needs the user writing). 2.4 study folders: T2.4.1 ✓ (schema v2, repositories), T2.4.2 ✓ (folder home), **T2.4.3 next** (adding files: keep in place / copy / move; needs Android native work for copy/move), then T2.4.4–T2.4.5 (see IMPLEMENTATION.md). **Ask the user to try with the S Pen:** side-button erase and the hover cursor (adb can't inject those). When the tablet is away (user said 2026-11-30: "continue implementing without the tablet"), go on with these and leave device measurements for later.
   - Two/three-finger tap gestures (`input.gestures`) are settings only, not wired yet (part of "tablet gestures" in 2.2).
   3. Then 2.4 onward.
 - **v1 still open:** T1.5.3–T1.5.4 (shared with Android) and Phase 1.7. Phases 1.0–1.4, T1.5.1 and T1.5.2 are done.
