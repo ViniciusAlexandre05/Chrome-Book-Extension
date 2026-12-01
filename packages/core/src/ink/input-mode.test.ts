@@ -43,12 +43,12 @@ describe('resolvePointerAction', () => {
     expect(resolvePointerAction(press({}), state({ drawMode: true, tool: 'highlighter' }))).toBe(
       'draw',
     );
-    expect(
-      resolvePointerAction(press({ button: 2, buttons: 2 }), state({ drawMode: true })),
-    ).toBe('navigate');
-    expect(
-      resolvePointerAction(press({ button: 1, buttons: 4 }), state({ drawMode: true })),
-    ).toBe('navigate');
+    expect(resolvePointerAction(press({ button: 2, buttons: 2 }), state({ drawMode: true }))).toBe(
+      'navigate',
+    );
+    expect(resolvePointerAction(press({ button: 1, buttons: 4 }), state({ drawMode: true }))).toBe(
+      'navigate',
+    );
   });
 
   it('fingers never write (they scroll and zoom), whatever the mode or tool', () => {

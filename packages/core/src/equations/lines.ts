@@ -56,6 +56,48 @@ export interface PdfJsTextItem {
 }
 
 /**
+ * Text items in PDF user space → the same items in the page as shown (T2.2.9): its box's origin
+ * subtracted and its rotation applied, still y-up with the shown page's height, which is what
+ * `textRuns` expects. `viewport` is PDF.js `getViewport({ scale: 1 })`'s `transform` (user space
+ * → top-left, y down) and `height`.
+ *
+ * Without this, a page whose box doesn't start at (0, 0) (common in publisher PDFs with trim or
+ * bleed boxes) put every hotspot and equation crop off by that offset, and rotated pages (common
+ * in scans) were unreadable.
+ */
+export function viewportTextItems(
+  items: readonly PdfJsTextItem[],
+  viewport: { transform: readonly number[]; height: number },
+): PdfJsTextItem[] {
+  const [va = 1, vb = 0, vc = 0, vd = -1, ve = 0, vf = 0] = viewport.transform;
+  const h = viewport.height;
+  return items.map((it) => {
+    const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] = it.transform;
+    // viewport × item (PDF.js Util.transform), then flipped back to y-up.
+    const p = [
+      va * a + vc * b,
+      vb * a + vd * b,
+      va * c + vc * d,
+      vb * c + vd * d,
+      va * e + vc * f + ve,
+      vb * e + vd * f + vf,
+    ];
+    return {
+      ...it,
+      // `0 - x`, not `-x`: no negative zeros in plain pages' matrices.
+      transform: [
+        p[0] ?? 0,
+        0 - (p[1] ?? 0),
+        0 - (p[2] ?? 0),
+        0 - (p[3] ?? 0),
+        p[4] ?? 0,
+        h - (p[5] ?? 0),
+      ],
+    };
+  });
+}
+
+/**
  * PDF.js text items → runs in top-left page space. Empty and whitespace-only items are dropped
  * (their spacing is recovered from positions); rotated text (vertical margins, figure labels)
  * is skipped, since equation labels are always horizontal.

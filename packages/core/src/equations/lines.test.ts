@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildLines, textRuns, type TextRun } from './lines.ts';
+import { buildLines, textRuns, viewportTextItems, type TextRun } from './lines.ts';
 
 /** A run at baseline `base`, 10 pt font, `width` wide (default: 5 pt per character). */
 const run = (
@@ -86,5 +86,38 @@ describe('textRuns', () => {
       // Height falls back to the matrix scale; internal whitespace is collapsed.
       { text: 'a b', x0: 72, x1: 92, base: 192, height: 9 },
     ]);
+  });
+});
+
+describe('viewportTextItems (T2.2.9)', () => {
+  const item = (transform: number[]) => ({ str: '(3.6)', transform, width: 20, height: 10 });
+
+  it('subtracts the page box origin (a CropBox that does not start at 0, 0)', () => {
+    // view [36, 48, 648, 840]: PDF.js viewport transform at scale 1.
+    const vp = { transform: [1, 0, 0, -1, -36, 840], height: 792 };
+    const [moved] = textRuns(viewportTextItems([item([10, 0, 0, 10, 136, 740])], vp), vp.height);
+    expect(moved?.x0).toBe(100); // 136 − 36
+    expect(moved?.base).toBe(100); // 840 − 740, from the top of the box
+    expect(moved?.x1).toBe(120);
+  });
+
+  it('is the identity for a plain page box', () => {
+    const vp = { transform: [1, 0, 0, -1, 0, 792], height: 792 };
+    const it0 = item([10, 0, 0, 10, 72, 700]);
+    expect(viewportTextItems([it0], vp)[0]?.transform).toEqual([10, 0, 0, 10, 72, 700]);
+  });
+
+  it('a rotated page: text that reads horizontally on screen becomes upright runs', () => {
+    // view [0, 0, 600, 800] with /Rotate 90: shown 800 wide, 600 tall.
+    const vp = { transform: [0, 1, 1, 0, 0, 0], height: 600 };
+    const [r] = textRuns(viewportTextItems([item([0, 10, -10, 0, 300, 50])], vp), vp.height);
+    expect(r?.x0).toBe(50);
+    expect(r?.base).toBe(300);
+    expect(r?.height).toBe(10);
+  });
+
+  it('text that runs vertically on screen is still skipped by textRuns', () => {
+    const vp = { transform: [1, 0, 0, -1, 0, 792], height: 792 };
+    expect(textRuns(viewportTextItems([item([0, 10, -10, 0, 50, 50])], vp), 792)).toEqual([]);
   });
 });

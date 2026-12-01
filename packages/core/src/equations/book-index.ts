@@ -23,7 +23,8 @@ import { findReferences } from './references.ts';
 import type { ScanBlob } from './scan-page.ts';
 
 /** Bump when detection changes: stored indexes of an older version are rebuilt (§3.5). */
-export const INDEX_VERSION = 2;
+// 3 (T2.2.9): positions in the shown page box (origin and rotation applied).
+export const INDEX_VERSION = 3;
 
 export interface IndexSnapshot {
   entries: EquationEntry[];

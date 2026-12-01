@@ -1,4 +1,10 @@
-import { INDEX_VERSION, type IndexSnapshot, type LabelOcr, type PdfJsTextItem } from '@reader/core';
+import {
+  INDEX_VERSION,
+  viewportTextItems,
+  type IndexSnapshot,
+  type LabelOcr,
+  type PdfJsTextItem,
+} from '@reader/core';
 import type { Repositories } from '@reader/storage';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { outwardOrder } from '../book/auto-trim';
@@ -168,15 +174,21 @@ export class Indexer {
     const proxy = await this.opts.doc.getPage(page + 1);
     const content = await proxy.getTextContent();
     if (this.stopped) return;
-    const items: PdfJsTextItem[] = content.items.flatMap((it) =>
+    const raw: PdfJsTextItem[] = content.items.flatMap((it) =>
       'str' in it
         ? [{ str: it.str, transform: it.transform as number[], width: it.width, height: it.height }]
         : [],
     );
-    const height = proxy.view[3] ?? 0;
+    // Into the page as shown (its box origin and rotation), like the page images and sizes.
+    const viewport = proxy.getViewport({ scale: 1 });
+    const items = viewportTextItems(raw, {
+      transform: viewport.transform,
+      height: viewport.height,
+    });
+    const height = viewport.height;
     const finished = new Promise<void>((resolve) => this.pageDone.set(page, resolve));
     if (this.backend) {
-      const widthPt = (proxy.view[2] ?? 0) - (proxy.view[0] ?? 0);
+      const widthPt = viewport.width;
       const width = Math.round(widthPt * SCAN_SCALE);
       const bitmap = await this.backend.render(page, width, new AbortController().signal);
       if (this.stopped) {

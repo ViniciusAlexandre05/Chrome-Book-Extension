@@ -20,7 +20,13 @@ export const inkLatency: Scenario = {
     const box = await page.locator('.page-scroller__page[data-page="0"]').first().boundingBox();
     if (!box) throw new Error('page 1 not laid out');
     const cdp = await page.context().newCDPSession(page);
-    const send = (type: string, x: number, y: number, force: number, buttons = 1) =>
+    const send = (
+      type: 'mousePressed' | 'mouseMoved' | 'mouseReleased',
+      x: number,
+      y: number,
+      force: number,
+      buttons = 1,
+    ) =>
       cdp.send('Input.dispatchMouseEvent', {
         type,
         x,

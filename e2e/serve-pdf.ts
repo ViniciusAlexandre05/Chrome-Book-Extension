@@ -15,8 +15,13 @@ export const PDF_ORIGIN = 'https://pdfs.test';
  * Serves a fixture PDF at `${PDF_ORIGIN}/<name>.pdf`, honouring `Range: bytes=a-b` like a real
  * server, so the ranged-loading path is exercised. Returns the list of served ranges.
  */
-export async function servePdf(target: Page | BrowserContext, name: string): Promise<string[]> {
-  const body = readFileSync(path.join(FIXTURES, `${name}.pdf`));
+export async function servePdf(
+  target: Page | BrowserContext,
+  name: string,
+  /** Serve these bytes instead of the fixture file (a PDF built in the test). */
+  bytes?: Uint8Array,
+): Promise<string[]> {
+  const body = bytes ? Buffer.from(bytes) : readFileSync(path.join(FIXTURES, `${name}.pdf`));
   const ranges: string[] = [];
   await target.route(`${PDF_ORIGIN}/${name}.pdf`, async (route: Route) => {
     const range = /bytes=(\d+)-(\d*)/.exec(route.request().headers()['range'] ?? '');

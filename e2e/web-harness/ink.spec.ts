@@ -30,7 +30,12 @@ async function mouseStroke(page: Page) {
 async function penStroke(cdp: CDPSession, page: Page, button: 'left' | 'right' = 'left') {
   const a = await at(page, 0.3, 0.15);
   const buttons = button === 'left' ? 1 : 2;
-  const send = (type: string, x: number, y: number, extra = {}) =>
+  const send = (
+    type: 'mousePressed' | 'mouseMoved' | 'mouseReleased',
+    x: number,
+    y: number,
+    extra = {},
+  ) =>
     cdp.send('Input.dispatchMouseEvent', {
       type,
       x,

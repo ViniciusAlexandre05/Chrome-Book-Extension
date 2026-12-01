@@ -306,6 +306,7 @@ export class PageScroller implements InkMapper, WetInk {
     this.sizes = sizes;
     this.shown = this.shownSizes();
     this.relayout({ x: 0, y: 0 });
+    for (const slot of this.slots.values()) this.buildLinks(slot);
   }
 
   /** The index changed: rebuild the hotspots of the pages on screen (cheap: few per page). */
@@ -877,12 +878,14 @@ export class PageScroller implements InkMapper, WetInk {
     const links = this.linksOf(slot.page);
     // Index snapshots arrive every few pages: keep the anchors (and a hover on them) when the
     // links didn't change.
-    const key = links.map((l) => `${l.label}@${l.rect.join(',')}`).join('|');
+    const [w, h] = this.sizes[slot.page] ?? [1, 1];
+    // Positions are fractions of the page size: rebuilt when the measured size replaces the
+    // estimate (T2.2.9; pages of a scan rarely all share the first page's size).
+    const key = `${w}x${h}:` + links.map((l) => `${l.label}@${l.rect.join(',')}`).join('|');
     if (slot.el.dataset.links === key) return;
     slot.el.dataset.links = key;
     slot.sheet.querySelector('.page-scroller__links')?.remove();
     if (links.length === 0) return;
-    const [w, h] = this.sizes[slot.page] ?? [1, 1];
     const layer = document.createElement('div');
     layer.className = 'page-scroller__links';
     for (const link of links) {
