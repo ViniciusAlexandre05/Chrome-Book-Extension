@@ -1719,3 +1719,60 @@
   display: none;
   pointer-events: none;
 }
+
+/* Ink toolbar (T1.5.6): a vertical strip docked beside the pages (`ink.toolbarSide`). */
+.ink-toolbar {
+  --tool-size: calc(var(--control-height) * 1.1);
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-1);
+  overflow-y: auto;
+  background: var(--color-surface);
+  border-left: var(--border-width) solid var(--color-border);
+}
+
+.book-view__body[data-ink-side='left'] .ink-toolbar {
+  order: -1;
+  border-left: 0;
+  border-right: var(--border-width) solid var(--color-border);
+}
+
+.book-view__body[data-ink-side='left'] .book-view__sidebar {
+  order: -2;
+}
+
+.ink-toolbar .tool-button {
+  padding: 0;
+  width: var(--tool-size);
+}
+
+.ink-toolbar .tool-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+  background: transparent;
+}
+
+.ink-toolbar__sep {
+  flex: none;
+  width: calc(var(--tool-size) * 0.6);
+  height: var(--border-width);
+  margin: var(--space-1) 0;
+  background: var(--color-border);
+}
+
+.ink-toolbar__swatch span {
+  display: block;
+  width: calc(16px * var(--ui-scale));
+  height: calc(16px * var(--ui-scale));
+  border-radius: 50%;
+  box-shadow: 0 0 0 var(--border-width) color-mix(in srgb, var(--color-text) 25%, transparent);
+}
+
+.ink-toolbar__swatch[aria-pressed='true'] span {
+  box-shadow:
+    0 0 0 2px var(--color-surface),
+    0 0 0 4px var(--color-accent);
+}

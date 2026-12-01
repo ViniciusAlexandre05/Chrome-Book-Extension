@@ -366,9 +366,10 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - Acceptance: e2e test — draw, reload immediately, and the stroke is there. Storage for the synthetic stress book is ≤ 20 MB. ⚡ `scroll-1000-inked` (200 inked pages, from T1.5.4) holds the scroll budgets.
   - _Done 2026-12-01 · 0d02677 · Per-page records, load on show / drop on hide, 1 s debounced saves plus a synchronous localStorage journal. Surprise: a permanent `destroyed` flag broke everything under StrictMode's remount (now `close()`). Dense 1,000-page book ≈ 7.6 MB. ⚡ scroll-1000-inked p95 16.8 ms, 0 long tasks._
 
-- [ ] **T1.5.6 Ink toolbar & presets**
+- [x] **T1.5.6 Ink toolbar & presets**
   - Pen, highlighter, eraser, 4 palette slots, 2 widths, undo/redo.
   - Toolbar side follows the handedness setting.
+  - _Done 2026-12-01 · HASH · Docked vertical strip (header "Ink" button or D shows it): mouse-draw toggle, pen/highlighter/eraser, 4 theme colors, thin/thick, undo/redo. Color and width chosen apart; tool, colors and widths remembered per viewer. Highlighter-multiply e2e moved here._
 
 ## Phase 1.6 — Tablet browser check 👤
 

@@ -224,3 +224,121 @@ test('ink of a page scrolled far away is unloaded, and back when the page return
   await go(1);
   await expect.poll(() => strokes(page)).toBe(1);
 });
+
+/**
+ * Luma stats along one horizontal band of page 1's canvas (client y, between client x0 and x1):
+ * the darkest pixel (text), and the mean of the paper pixels (luma > 150).
+ */
+async function band(page: Page, y: number, x0: number, x1: number) {
+  return page.evaluate(
+    ({ y, x0, x1 }) => {
+      type Ctx = {
+        getImageData(x: number, y: number, w: number, h: number): { data: Uint8ClampedArray };
+      };
+      type Canvas = {
+        width: number;
+        getBoundingClientRect(): { left: number; top: number; width: number };
+        getContext(t: '2d'): Ctx | null;
+      };
+      const doc = (
+        globalThis as unknown as { document: { querySelector(s: string): Canvas | null } }
+      ).document;
+      const c = doc.querySelector('.page-scroller__sheet > canvas[data-page="0"]');
+      const ctx = c?.getContext('2d');
+      if (!c || !ctx) return { min: -1, paper: -1 };
+      const r = c.getBoundingClientRect();
+      const k = c.width / r.width;
+      const px = Math.round((x0 - r.left) * k);
+      const d = ctx.getImageData(px, Math.round((y - r.top) * k) - 1, Math.round((x1 - x0) * k), 3)
+        .data;
+      let min = 255;
+      let sum = 0;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        const l = 0.2126 * (d[i] ?? 0) + 0.7152 * (d[i + 1] ?? 0) + 0.0722 * (d[i + 2] ?? 0);
+        min = Math.min(min, l);
+        if (l > 150) {
+          sum += l;
+          n++;
+        }
+      }
+      return { min, paper: n ? sum / n : -1 };
+    },
+    { y, x0, x1 },
+  );
+}
+
+test('toolbar: the highlighter goes behind the text; colors, widths, undo and redo', async ({
+  page,
+}) => {
+  await open(page);
+  const bar = page.getByRole('group', { name: 'Ink tools' });
+  await expect(bar).toBeHidden();
+  await page.getByRole('button', { name: 'Ink', exact: true }).click();
+  await expect(bar).toBeVisible();
+  await expect(bar.getByRole('button', { name: 'Undo ink' })).toBeDisabled();
+
+  // A text line on page 1: the first band (from the top) with dark pixels.
+  const box = await firstPage(page).boundingBox();
+  if (!box) throw new Error('page 1 not laid out');
+  const x0 = box.x + box.width * 0.1;
+  const x1 = box.x + box.width * 0.9;
+  let y = -1;
+  for (let f = 0.1; f < 0.6 && y < 0; f += 0.01) {
+    const yy = box.y + Math.min(box.height, 700) * f;
+    if ((await band(page, yy, x0, x1)).min < 80) y = yy;
+  }
+  expect(y).toBeGreaterThan(0);
+  const before = await band(page, y, x0, x1);
+
+  await bar.getByRole('button', { name: 'Highlighter', exact: true }).click();
+  await bar.getByRole('button', { name: 'Highlighter Color 2' }).click();
+  await bar.getByRole('button', { name: 'Thick' }).click();
+  await expect(bar.getByRole('button', { name: 'Draw with the mouse' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  ); // choosing a tool turns drawing on
+  await page.mouse.move(x0, y);
+  await page.mouse.down();
+  for (let i = 1; i <= 16; i++) await page.mouse.move(x0 + ((x1 - x0) * i) / 16, y);
+  await page.mouse.up();
+  await expect.poll(() => strokes(page)).toBe(1);
+  const after = await band(page, y, x0, x1);
+  expect(after.paper).toBeLessThan(before.paper - 10); // the paper is tinted…
+  expect(after.min).toBeLessThan(80); // …and the text still reads dark through it (multiply)
+
+  await expect(bar.getByRole('button', { name: 'Undo ink' })).toBeEnabled();
+  await bar.getByRole('button', { name: 'Undo ink' }).click();
+  await expect.poll(() => strokes(page)).toBe(0);
+  await expect(bar.getByRole('button', { name: 'Undo ink' })).toBeDisabled();
+  await bar.getByRole('button', { name: 'Redo ink' }).click();
+  await expect.poll(() => strokes(page)).toBe(1);
+});
+
+test('the toolbar, its tool, color and width are remembered after a reload', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Ink', exact: true }).click();
+  const bar = page.getByRole('group', { name: 'Ink tools' });
+  await bar.getByRole('button', { name: 'Pen', exact: true }).click();
+  await bar.getByRole('button', { name: 'Pen Color 3' }).click();
+  await bar.getByRole('button', { name: 'Thick' }).click();
+  await page.reload();
+  await expect.poll(() => pagePainted(page, 0)).toBe(true);
+  await expect(bar).toBeVisible();
+  await expect(bar.getByRole('button', { name: 'Pen', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(bar.getByRole('button', { name: 'Pen Color 3' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(bar.getByRole('button', { name: 'Thick' })).toHaveAttribute('aria-pressed', 'true');
+  // Drawing is off after a reload (the mouse scrolls until asked); closing the bar keeps it off.
+  await expect(bar.getByRole('button', { name: 'Draw with the mouse' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await page.getByRole('button', { name: 'Ink', exact: true }).click();
+  await expect(bar).toBeHidden();
+});

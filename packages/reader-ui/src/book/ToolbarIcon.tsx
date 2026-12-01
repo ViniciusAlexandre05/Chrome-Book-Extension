@@ -1,5 +1,16 @@
 /** Toolbar icons: 20 px line drawings in `currentColor`, so every theme colors them (§10.1). */
-export type ToolbarIconName = 'library' | 'contents' | 'chevron-down' | 'return' | 'marker-add';
+export type ToolbarIconName =
+  | 'library'
+  | 'contents'
+  | 'chevron-down'
+  | 'return'
+  | 'marker-add'
+  | 'pen'
+  | 'highlighter'
+  | 'eraser'
+  | 'undo'
+  | 'redo'
+  | 'mouse-draw';
 
 const PATHS: Record<ToolbarIconName, string> = {
   // Two books standing and one leaning.
@@ -11,6 +22,16 @@ const PATHS: Record<ToolbarIconName, string> = {
   return: 'M7.5 5.5L4 9l3.5 3.5M4 9h8a4 4 0 0 1 0 8h-1.5',
   // A bookmark with a plus.
   'marker-add': 'M6 3.5h8v13l-4-3-4 3zM10 6.5v4M8 8.5h4',
+  // A pen, nib down-left.
+  pen: 'M13.5 3.5l3 3L7 16H4v-3zM11.5 5.5l3 3',
+  // A chisel-tip marker over a line.
+  highlighter: 'M12.5 3l4.5 4.5-6 6L6.5 9zM6.5 9l-2 4 2.5 2.5 4-2M3 17.5h7',
+  // An eraser block on its side.
+  eraser: 'M11.5 3.5l5 5-7.5 7.5H5.5L3 13.5zM7.5 7.5l5 5M9 16h8',
+  undo: 'M7.5 5L4 8.5 7.5 12M4 8.5h8a4 4 0 0 1 0 8H9',
+  redo: 'M12.5 5L16 8.5 12.5 12M16 8.5H8a4 4 0 0 0 0 8h3',
+  // A mouse pointer drawing a wave: "the mouse draws" (§5.3 draw toggle).
+  'mouse-draw': 'M4 3v10l2.8-2.6 2.2 4.6 1.6-.8-2.2-4.5H12zM11.5 16.5c1.3-1.8 2.7-1.8 3 0s1.7 1.8 3 0',
 };
 
 export function ToolbarIcon({ name }: { name: ToolbarIconName }) {

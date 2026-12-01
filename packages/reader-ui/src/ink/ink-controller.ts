@@ -23,6 +23,29 @@ export interface InkStyle {
   width: number;
 }
 
+/** The toolbar's view of the tool state (T1.5.6); a new object only when something changed. */
+export interface InkToolbarState {
+  drawMode: boolean;
+  tool: InkToolChoice;
+  /** The tool that writes: the chosen one, or the last one before the eraser. */
+  writing: InkTool;
+  /** Palette slot (0–3) of the writing tool. */
+  slot: number;
+  /** Width preset of the writing tool: 0 thin, 1 thick. */
+  size: 0 | 1;
+  canUndo: boolean;
+  canRedo: boolean;
+}
+
+/** What the toolbar remembers between sessions (a per-viewer convenience). */
+export interface InkToolMemory {
+  tool: InkToolChoice;
+  /** The writing tool behind the eraser. */
+  writing: InkTool;
+  pen: { slot: number; size: 0 | 1 };
+  highlighter: { slot: number; size: 0 | 1 };
+}
+
 /** `page` for changes that affect every page (theme colors, pressure curve). */
 export const ALL_PAGES = -1;
 
@@ -60,7 +83,12 @@ export class InkController {
   private state: InkInputState = { drawMode: false, tool: 'pen', enabled: true };
   private penPresets: readonly InkPreset[];
   private highlighterPresets: readonly InkPreset[];
-  private preset: Record<InkTool, number> = { pen: 0, highlighter: 0 };
+  /** Color and width per writing tool; `slot` unset = the first preset's color. */
+  private choice: Record<InkTool, { slot?: number; size: 0 | 1 }> = {
+    pen: { size: 0 },
+    highlighter: { size: 0 },
+  };
+  private snapshot: InkToolbarState | null = null;
   /** The last tool that writes: what the eraser hands back to, and what a pen writes with. */
   private writing: InkTool = 'pen';
   /** The page edited last: where undo/redo act. */
@@ -132,12 +160,72 @@ export class InkController {
     this.emitState();
   }
 
+  /** The palette slot (0–3) new strokes of the writing tool get. */
+  setColor(slot: number): void {
+    const c = this.choice[this.writing];
+    if (this.slotOf(this.writing) === slot) return;
+    this.choice = { ...this.choice, [this.writing]: { ...c, slot } };
+    this.emitState();
+  }
+
+  /** Thin (0) or thick (1): the writing tool's width preset. */
+  setSize(size: 0 | 1): void {
+    const c = this.choice[this.writing];
+    if (c.size === size) return;
+    this.choice = { ...this.choice, [this.writing]: { ...c, size } };
+    this.emitState();
+  }
+
   /** The style a new stroke gets: the chosen tool, or the last writing tool while erasing. */
   style(): InkStyle {
-    const tool = this.state.tool === 'eraser' ? this.writing : this.state.tool;
+    const tool = this.writing;
     const list = tool === 'pen' ? this.penPresets : this.highlighterPresets;
-    const p = list[this.preset[tool]] ?? list[0] ?? { slot: 0, width: tool === 'pen' ? 1 : 12 };
-    return { tool, slot: p.slot, width: p.width };
+    const p = list[this.choice[tool].size] ?? list[0] ?? { width: tool === 'pen' ? 1 : 12 };
+    return { tool, slot: this.slotOf(tool), width: p.width };
+  }
+
+  /**
+   * The tool's color: chosen apart from the width, so "thick" doesn't switch to the second
+   * preset's color. Unchosen = the first preset's.
+   */
+  private slotOf(tool: InkTool): number {
+    const list = tool === 'pen' ? this.penPresets : this.highlighterPresets;
+    return this.choice[tool].slot ?? list[0]?.slot ?? 0;
+  }
+
+  /** The toolbar's state; the same object until something in it changes (useSyncExternalStore). */
+  toolbar(): InkToolbarState {
+    if (this.snapshot) return this.snapshot;
+    const m = this.lastPage === null ? undefined : this.models.get(this.lastPage);
+    const style = this.style();
+    this.snapshot = {
+      drawMode: this.state.drawMode,
+      tool: this.state.tool,
+      writing: this.writing,
+      slot: style.slot,
+      size: this.choice[this.writing].size,
+      canUndo: m?.canUndo ?? false,
+      canRedo: m?.canRedo ?? false,
+    };
+    return this.snapshot;
+  }
+
+  /** Tool, colors and widths to restore next time. */
+  memory(): InkToolMemory {
+    const of = (t: InkTool) => ({ slot: this.slotOf(t), size: this.choice[t].size });
+    return {
+      tool: this.state.tool,
+      writing: this.writing,
+      pen: of('pen'),
+      highlighter: of('highlighter'),
+    };
+  }
+
+  restore(m: InkToolMemory): void {
+    this.choice = { pen: { ...m.pen }, highlighter: { ...m.highlighter } };
+    this.setTool(m.writing);
+    this.setTool(m.tool);
+    this.emitState();
   }
 
   /** Colors (theme) and pressure response: every page repaints when they change. */
@@ -204,7 +292,10 @@ export class InkController {
       this.models.delete(page);
       this.loaded.delete(page);
       this.clean.delete(page);
-      if (this.lastPage === page) this.lastPage = null;
+      if (this.lastPage === page) {
+        this.lastPage = null;
+        this.emitState();
+      }
     });
   }
 
@@ -337,6 +428,7 @@ export class InkController {
     this.lastPage = page;
     this.changed(page);
     this.emit(page, { added: [stroke], removed: [], redraw: false });
+    this.emitState(); // undo/redo availability (once per stroke, not per sample)
     return stroke;
   }
 
@@ -353,7 +445,10 @@ export class InkController {
         }
         return removed;
       },
-      end: () => gesture.end(),
+      end: () => {
+        gesture.end();
+        this.emitState(); // undo/redo availability
+      },
     };
   }
 
@@ -379,6 +474,7 @@ export class InkController {
     if (!change) return false;
     this.changed(page);
     this.emit(page, change);
+    this.emitState();
     return true;
   }
 
@@ -387,6 +483,7 @@ export class InkController {
   }
 
   private emitState(): void {
+    this.snapshot = null;
     for (const l of this.stateListeners) l();
   }
 }

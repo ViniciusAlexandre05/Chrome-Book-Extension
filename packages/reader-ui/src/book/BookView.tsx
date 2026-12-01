@@ -54,6 +54,13 @@ import { useSettings, useSettingsStore } from '../app-context';
 import { useKeepAwake } from './use-keep-awake';
 import { InkController } from '../ink/ink-controller';
 import { InkJournal } from '../ink/ink-journal';
+import { InkToolbar } from '../ink/InkToolbar';
+import {
+  loadInkBarOpen,
+  loadInkToolMemory,
+  saveInkBarOpen,
+  saveInkToolMemory,
+} from '../ink/ink-tool-memory';
 import { inkPalette } from '../ink/ink-paint';
 import { EquationPopup } from './EquationPopup';
 import { EquationWindow } from './EquationWindow';
@@ -242,6 +249,31 @@ export function BookView({
       document.removeEventListener('visibilitychange', onVisibility);
       void ink.close();
     };
+  }, [ink]);
+  // The ink toolbar (T1.5.6): shown or hidden from the header; the draw key also shows it. Its
+  // tool, colors and widths are remembered per viewer.
+  const [inkBar, setInkBarState] = useState(() => loadInkBarOpen(browserJournalStore()));
+  const setInkBar = (open: boolean) => {
+    setInkBarState(open);
+    saveInkBarOpen(browserJournalStore(), open);
+    if (!open) ink.setDrawMode(false);
+  };
+  useEffect(() => {
+    const store = browserJournalStore();
+    const saved = loadInkToolMemory(store);
+    if (saved) ink.restore(saved);
+    let last = JSON.stringify(ink.memory());
+    return ink.onStateChange(() => {
+      if (ink.inputState().drawMode) {
+        setInkBarState(true);
+        saveInkBarOpen(store, true);
+      }
+      const m = ink.memory();
+      const json = JSON.stringify(m);
+      if (json === last) return; // state changes once per stroke too: write only real changes
+      last = json;
+      saveInkToolMemory(store, m);
+    });
   }, [ink]);
   const markerJournal = useMemo(
     () => new MarkerJournal(browserJournalStore(), session.book.id),
@@ -1209,6 +1241,16 @@ export function BookView({
           />
           <span className="toolbar-sep" aria-hidden="true" />
           <div className="toolbar-group">
+            <button
+              type="button"
+              className="tool-button"
+              title="Ink tools"
+              aria-pressed={inkBar}
+              onClick={() => setInkBar(!inkBar)}
+            >
+              <ToolbarIcon name="pen" />
+              <span className="tool-button__label">Ink</span>
+            </button>
             <AppearanceMenu onAdjustTrim={openTrimEditor} />
             <LayoutPicker layout={layout} onLayout={setLayout} />
             <ZoomControls
@@ -1250,7 +1292,7 @@ export function BookView({
             pagesRef.current?.focus({ preventScroll: true });
           }}
         />
-        <div className="book-view__body">
+        <div className="book-view__body" data-ink-side={settings.ink.toolbarSide}>
           {sidebarOpen && (
             <div id="book-sidebar" className="book-view__sidebar">
               <BookSidebar
@@ -1294,6 +1336,7 @@ export function BookView({
             onFocusPane={focusPane}
             onSplit={setSplit}
           />
+          {inkBar && <InkToolbar ink={ink} palette={inkPalette(theme)} drawKey={drawToggleKey} />}
         </div>
         {preview && schedulerRef.current && (
           <EquationPopup
