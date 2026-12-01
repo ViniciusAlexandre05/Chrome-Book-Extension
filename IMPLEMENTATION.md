@@ -364,7 +364,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - Ink is loaded when a page becomes visible and unloaded when it leaves.
   - Writes are debounced 1 s and flushed when the page leaves the view or the tab is hidden (`visibilitychange`).
   - Acceptance: e2e test — draw, reload immediately, and the stroke is there. Storage for the synthetic stress book is ≤ 20 MB. ⚡ `scroll-1000-inked` (200 inked pages, from T1.5.4) holds the scroll budgets.
-  - _Done 2026-12-01 · HASH · Per-page records, load on show / drop on hide, 1 s debounced saves plus a synchronous localStorage journal. Surprise: a permanent `destroyed` flag broke everything under StrictMode's remount (now `close()`). Dense 1,000-page book ≈ 7.6 MB. ⚡ scroll-1000-inked p95 16.8 ms, 0 long tasks._
+  - _Done 2026-12-01 · 0d02677 · Per-page records, load on show / drop on hide, 1 s debounced saves plus a synchronous localStorage journal. Surprise: a permanent `destroyed` flag broke everything under StrictMode's remount (now `close()`). Dense 1,000-page book ≈ 7.6 MB. ⚡ scroll-1000-inked p95 16.8 ms, 0 long tasks._
 
 - [ ] **T1.5.6 Ink toolbar & presets**
   - Pen, highlighter, eraser, 4 palette slots, 2 widths, undo/redo.
