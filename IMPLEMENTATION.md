@@ -369,7 +369,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
 - [x] **T1.5.6 Ink toolbar & presets**
   - Pen, highlighter, eraser, 4 palette slots, 2 widths, undo/redo.
   - Toolbar side follows the handedness setting.
-  - _Done 2026-12-01 · HASH · Docked vertical strip (header "Ink" button or D shows it): mouse-draw toggle, pen/highlighter/eraser, 4 theme colors, thin/thick, undo/redo. Color and width chosen apart; tool, colors and widths remembered per viewer. Highlighter-multiply e2e moved here._
+  - _Done 2026-12-01 · 4016a89 · Docked vertical strip (header "Ink" button or D shows it): mouse-draw toggle, pen/highlighter/eraser, 4 theme colors, thin/thick, undo/redo. Color and width chosen apart; tool, colors and widths remembered per viewer. Highlighter-multiply e2e moved here._
 
 ## Phase 1.6 — Tablet browser check 👤
 
