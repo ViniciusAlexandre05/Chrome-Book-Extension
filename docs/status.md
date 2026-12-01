@@ -2,7 +2,7 @@
 
 **Read this right after `CLAUDE.md`.** It holds what a new agent session needs to continue the work: where the project stands, what the user has decided, how they like to work, and what past sessions learned the hard way. Keep it current: update it at the end of every task, in the same commit as the completion note.
 
-_Last updated: 2026-12-01, T2.7.2 done (update log, top-right Updates + Appearance buttons, link fade). Next: release 0.2.2 for the user to test, then T2.8.1 (centered status messages), T2.8.2 (animations plan → confirm with user → build, Fast mode), then T2.4.3c._
+_Last updated: 2026-12-01, T2.7.2 done and released as v0.2.2 (the user updates the tablet from inside the app). Next: T2.8.1 (centered status messages), T2.8.2 (animations: plan → confirm with user → build, Fast mode), T2.8.3 (icons with hold-to-label), then T2.4.3c._
 
 ## Where we are
 - **In-app updates (T2.7.1, user request 2026-12-01) ✓.** The tablet runs **v0.2.1-test1**, updated from inside the app (verified end to end, data intact). Google Play Protect flags each in-app update as a harmful app; the user taps *More details › Install anyway* (see decisions.md T2.7.1). The fix for the UI staying "installing" after a Play Protect block is in main and ships with the next release (bump to 0.2.1 / code 4 or later). **Releasing:** bump versionName/versionCode in `app/build.gradle`, add a CHANGELOG section, commit, `READER_JDK=... node scripts/release-android.ts <v>` (`--dry-run` first). The signing key is `C:/Users/vinic/Documents/Reader-signing-key/reader-signing.keystore` via `apps/android/android/local.properties` (never commit or publish it). Kotlin updater tests: `node scripts/gradle.ts :updater:test`.
