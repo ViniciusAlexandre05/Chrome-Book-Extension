@@ -5,6 +5,23 @@ Android app releases (installed from GitHub Releases). The first version with in
 **Updates** button. Each `## <version>` section becomes that release's update log: from 0.2.2 on
 it needs `### Significant` and/or `### Minor` lists (the release script checks).
 
+## 0.2.3
+
+### Significant
+- **Messages in the middle of the screen**: "couldn't open", "the file was moved" and other
+  messages show in a small card at the center, in the theme's colors (errors in red), and no
+  longer push the start screen around. Errors stay until you tap them; others fade away.
+- **No more "Opening…"**: a book just opens; a small spinner shows only if it takes a moment.
+- **Smooth transitions**: books, folders, windows and menus fade in gently. Appearance › Screen ›
+  **Transitions › Fast** turns every animation off.
+- **Icons in the equation window and sheet**: Go to, Pin, Adjust, Larger/Smaller and Close are
+  icons now. **Hold any icon** (finger or S Pen) to see its name; holding doesn't press it.
+
+### Minor
+- "Choose the file again" is a button inside the message.
+- Opening a book while another is open keeps the current one on screen until the new one is ready.
+- Toolbar, ink, split-view and marker buttons show their names on hold, hover or keyboard focus.
+
 ## 0.2.2
 
 ### Significant
