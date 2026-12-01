@@ -510,6 +510,6 @@ v2 tasks are coarser on purpose. Refine each phase into `T2.x.y` tasks (same for
     - **Holding a button shows its name above it** (touch and S Pen: ~450 ms press without moving; mouse: hover after ~600 ms; keyboard: on focus). A small label in the theme's colors, centered above the button and kept on screen at the edges. It disappears on release, and **a hold doesn't trigger the button**. A quick tap acts at once.
     - One shared `IconButton` (icon + `label` for the hint, `aria-label` and tooltip) replaces the ad-hoc `title` attributes, so screen readers keep the words. The hint fades (opacity), and appears instantly in Fast mode (T2.8.2).
     - Acceptance: e2e for tap vs hold (hold shows the label and doesn't act), keyboard focus shows it; all 4 themes; checked on the tablet with finger and S Pen.
-    - Done 2026-12-01 (commit HASH). Hints go below the button when there is no room above (top toolbar). Surprise: the toolbar shifts when the equation count appears, so a still mouse ends up over another button (e2e waits for indexing). **Tablet check (finger + S Pen) pending.**
+    - Done 2026-12-01 (commit 0caee78). Hints go below the button when there is no room above (top toolbar). Surprise: the toolbar shifts when the equation count appears, so a still mouse ends up over another button (e2e waits for indexing). **Tablet check (finger + S Pen) pending.**
 
 - [ ] **2.x** Folders, notebooks and split screen in the Chrome extension (§9.5).
