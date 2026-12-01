@@ -164,6 +164,16 @@ describe('book-scoped repositories', () => {
     expect(n3).toMatchObject({ id: n1.id, deleted: false });
   });
 
+  it('equation notes: handwriting (T2.3.2) is saved beside the text, each keeps the other', async () => {
+    const ink = new Uint8Array([1, 2, 3]);
+    const n1 = await repos.equationNotes.saveInk('a', '4.1', ink);
+    expect(n1).toMatchObject({ text: '', ink });
+    const n2 = await repos.equationNotes.saveText('a', '4.1', 'see sketch');
+    expect(n2).toMatchObject({ id: n1.id, text: 'see sketch', ink });
+    const n3 = await repos.equationNotes.saveInk('a', '4.1', null);
+    expect(n3).toMatchObject({ id: n1.id, text: 'see sketch', ink: null });
+  });
+
   it('markers: bar order saved in one go, only changed rows touched', async () => {
     const mk = (name: string, order: number) =>
       repos.markers.create({

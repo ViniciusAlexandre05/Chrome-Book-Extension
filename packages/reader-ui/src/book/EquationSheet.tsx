@@ -3,6 +3,7 @@ import type { EquationEntry } from '@reader/core';
 import type { RenderScheduler } from '../render/render-scheduler';
 import { CropCanvas, cropCssSize } from './CropCanvas';
 import { NoteField } from './NoteField';
+import { NoteInk, type NoteInkProps } from '../ink/NoteInk';
 import { usePageNumber } from './page-number-context';
 
 /** A drag past this many CSS px closes (down) or expands (up) the sheet. */
@@ -24,6 +25,7 @@ export function EquationSheet({
   filter,
   filterKey,
   note,
+  handwriting,
   onGoTo,
   onPin,
   onClose,
@@ -34,6 +36,8 @@ export function EquationSheet({
   filter: string;
   filterKey: string;
   note: { initial: string; onChange: (text: string) => void; onFlush: () => void } | null;
+  /** The note's handwriting (T2.3.2); null until the book's notes are loaded. */
+  handwriting: Omit<NoteInkProps, 'label'> | null;
   onGoTo: () => void;
   onPin: () => void;
   onClose: () => void;
@@ -126,6 +130,7 @@ export function EquationSheet({
             onFlush={note.onFlush}
           />
         )}
+        {handwriting && <NoteInk label={entry.label} {...handwriting} />}
       </div>
     </div>
   );

@@ -107,4 +107,16 @@ describe('NoteSaver', () => {
     await s.flush();
     expect(saved).toEqual(['x']);
   });
+
+  it('text and handwriting journals are separate (T2.3.2)', () => {
+    const store = memoryStore();
+    const text = new NoteSaver(async () => {}, store, 'book');
+    const ink = new NoteSaver(async () => {}, store, 'book', () => {}, 'noteInk');
+    text.update('1.1', 'typed');
+    ink.update('1.1', 'AQID');
+    expect(new NoteSaver(async () => {}, store, 'book').recover()).toEqual({ '1.1': 'typed' });
+    expect(new NoteSaver(async () => {}, store, 'book', () => {}, 'noteInk').recover()).toEqual({
+      '1.1': 'AQID',
+    });
+  });
 });

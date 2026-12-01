@@ -63,14 +63,24 @@ describe('InkController toolbar state (T1.5.6)', () => {
     const m = ink.memory();
     const other = new InkController(PRESETS);
     other.restore(m);
-    expect(other.toolbar()).toMatchObject({ tool: 'eraser', writing: 'highlighter', slot: 3, size: 1 });
+    expect(other.toolbar()).toMatchObject({
+      tool: 'eraser',
+      writing: 'highlighter',
+      slot: 3,
+      size: 1,
+    });
     expect(parseInkToolMemory(JSON.stringify(m))).toEqual(m);
   });
 });
 
 describe('parseInkToolMemory', () => {
   it('rejects missing, damaged or out-of-range values', () => {
-    const ok = { tool: 'pen', writing: 'pen', pen: { slot: 1, size: 0 }, highlighter: { slot: 0, size: 1 } };
+    const ok = {
+      tool: 'pen',
+      writing: 'pen',
+      pen: { slot: 1, size: 0 },
+      highlighter: { slot: 0, size: 1 },
+    };
     expect(parseInkToolMemory(JSON.stringify(ok))).toEqual(ok);
     expect(parseInkToolMemory(null)).toBeNull();
     expect(parseInkToolMemory('{not json')).toBeNull();

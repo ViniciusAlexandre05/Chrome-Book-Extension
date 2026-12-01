@@ -840,8 +840,18 @@
 
 .eq-window__body {
   flex: 1;
+  min-height: 48px;
   overflow: auto;
   padding: var(--space-2);
+}
+
+.eq-window__notes {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 
 .eq-window__missing {
@@ -1808,4 +1818,40 @@
   box-shadow:
     0 0 0 2px var(--color-surface),
     0 0 0 4px var(--color-accent);
+}
+
+/* Handwriting in an equation note (T2.3.2): a page-colored writing area under the text note. */
+.eq-note-ink {
+  flex: 0 0 auto;
+  margin: 0 var(--space-2) var(--space-2);
+}
+
+.eq-note-ink__bar {
+  --tool-size: calc(var(--control-height) * 0.9);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.eq-note-ink__bar .tool-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+  background: transparent;
+}
+
+.eq-note-ink__pad {
+  display: block;
+  width: 100%;
+  aspect-ratio: 400 / 140;
+  margin-top: var(--space-1);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-page-bg);
+  cursor: crosshair;
+}
+
+.notes-list__hand {
+  color: var(--color-text-muted);
 }

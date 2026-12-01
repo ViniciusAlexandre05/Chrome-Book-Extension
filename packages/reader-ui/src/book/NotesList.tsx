@@ -51,7 +51,14 @@ export function NotesList({
                     <span className="equation-list__page">{pageNo(page)}</span>
                   )}
                 </span>
-                <span className="notes-list__text">{noteExcerpt(n.text)}</span>
+                <span className="notes-list__text">
+                  {n.handwritten && (
+                    <span className="notes-list__hand" title="Has handwriting">
+                      ✎{n.text.trim() ? ' ' : ''}
+                    </span>
+                  )}
+                  {n.text.trim() ? noteExcerpt(n.text) : n.handwritten ? 'Handwritten note' : ''}
+                </span>
               </button>
             );
           }}

@@ -225,12 +225,25 @@ export class EquationNotesRepository extends BookScopedRepository<EquationNote> 
 
   /** Autosave target (T1.3.4): one note per (book, label). */
   async saveText(bookId: string, label: string, text: string): Promise<EquationNote> {
+    return this.upsertNote(bookId, label, { text });
+  }
+
+  /** The note's handwriting (T2.3.2), encoded strokes (§5.1); `null` = none. Keeps the text. */
+  async saveInk(bookId: string, label: string, ink: Uint8Array | null): Promise<EquationNote> {
+    return this.upsertNote(bookId, label, { ink });
+  }
+
+  private async upsertNote(
+    bookId: string,
+    label: string,
+    changes: Partial<Pick<EquationNote, 'text' | 'ink'>>,
+  ): Promise<EquationNote> {
     return this.table.db.transaction('rw', this.table, async () => {
       const rows = await this.table.where('[bookId+label]').equals([bookId, label]).toArray();
       const existing = rows.find((r) => !r.deleted) ?? rows[0];
       const next = existing
-        ? revive(existing, { text }, this.env)
-        : newRecord<EquationNote>({ bookId, label, text, ink: null }, this.env);
+        ? revive(existing, changes, this.env)
+        : newRecord<EquationNote>({ bookId, label, text: '', ink: null, ...changes }, this.env);
       await this.table.put(next);
       return next;
     });

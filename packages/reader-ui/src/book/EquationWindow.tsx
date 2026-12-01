@@ -4,6 +4,8 @@ import type { RenderScheduler } from '../render/render-scheduler';
 import { CropCanvas } from './CropCanvas';
 import { CropAdjuster, adjusterSize } from './CropAdjuster';
 import { NoteField } from './NoteField';
+import { NoteInk, type NoteInkProps } from '../ink/NoteInk';
+import { NOTE_INK_HEIGHT, NOTE_INK_WIDTH } from '../ink/note-ink-pad';
 import { usePageNumber } from './page-number-context';
 
 /**
@@ -27,6 +29,7 @@ export function EquationWindow({
   onSaveCrop,
   onResetCrop,
   note,
+  handwriting,
 }: {
   win: EquationWindowState;
   entry: EquationEntry | null;
@@ -45,6 +48,8 @@ export function EquationWindow({
   onResetCrop: () => void;
   /** The note field (T1.3.4); null until the book's notes are loaded. */
   note: { initial: string; onChange: (text: string) => void; onFlush: () => void } | null;
+  /** The note's handwriting (T2.3.2); null until the book's notes are loaded. */
+  handwriting: Omit<NoteInkProps, 'label'> | null;
 }) {
   const pageNo = usePageNumber();
   const el = useRef<HTMLDivElement>(null);
@@ -62,6 +67,15 @@ export function EquationWindow({
     const y = Math.max(0, Math.min(win.y, window.innerHeight - height - 8));
     if (x !== win.x || y !== win.y) onMove(x, y);
     setAdjusting(true);
+  }
+
+  /** Handwriting opened (T2.3.2): grow by the pad's height, staying on screen. */
+  function growForHandwriting() {
+    const pad = Math.round(((win.width - 16) * NOTE_INK_HEIGHT) / NOTE_INK_WIDTH) + 48;
+    const height = Math.min(window.innerHeight - 16, win.height + pad);
+    if (height > win.height) onResize(win.width, height);
+    const y = Math.max(0, Math.min(win.y, window.innerHeight - height - 8));
+    if (y !== win.y) onMove(win.x, y);
   }
 
   const drag =
@@ -169,13 +183,21 @@ export function EquationWindow({
           <p className="eq-window__missing">This equation isn’t in the index (yet).</p>
         )}
       </div>
-      {note && !adjusting && (
-        <NoteField
-          label={win.label}
-          initial={note.initial}
-          onChange={note.onChange}
-          onFlush={note.onFlush}
-        />
+      {!adjusting && (note || handwriting) && (
+        // Its own scroll area: a short window keeps the equation and scrolls the note (T2.3.2).
+        <div className="eq-window__notes">
+          {note && (
+            <NoteField
+              label={win.label}
+              initial={note.initial}
+              onChange={note.onChange}
+              onFlush={note.onFlush}
+            />
+          )}
+          {handwriting && (
+            <NoteInk label={win.label} {...handwriting} onShow={growForHandwriting} />
+          )}
+        </div>
       )}
       <div className="eq-window__resize" aria-hidden="true" onPointerDown={drag('resize')} />
     </div>

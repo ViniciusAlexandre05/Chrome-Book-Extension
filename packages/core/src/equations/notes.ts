@@ -5,13 +5,15 @@ export interface NoteRow {
   label: string;
   text: string;
   updatedAt: number;
+  /** The note has handwriting (T2.3.2). */
+  handwritten?: boolean;
 }
 
 export type NoteOrder = 'label' | 'date';
 
-/** Non-empty notes in the chosen order (a blank note is no note). */
+/** Non-empty notes in the chosen order (a blank note is no note; handwriting alone is one). */
 export function sortNotes<T extends NoteRow>(notes: readonly T[], order: NoteOrder): T[] {
-  const shown = notes.filter((n) => n.text.trim() !== '');
+  const shown = notes.filter((n) => n.text.trim() !== '' || n.handwritten === true);
   return order === 'label'
     ? shown.sort((a, b) => compareLabels(a.label, b.label))
     : shown.sort((a, b) => b.updatedAt - a.updatedAt || compareLabels(a.label, b.label));

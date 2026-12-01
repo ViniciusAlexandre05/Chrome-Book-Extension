@@ -19,6 +19,7 @@ import {
   type CropOverride,
   type EquationOverride,
   type NoteRow,
+  type EquationNote,
   PANE_COUNT,
   DEFAULT_SPLIT,
   type PaneLayout,
@@ -53,8 +54,9 @@ import { Indexer } from '../indexer/indexer';
 import { useSettings, useSettingsStore } from '../app-context';
 import { useKeepAwake } from './use-keep-awake';
 import { InkController } from '../ink/ink-controller';
-import { InkJournal } from '../ink/ink-journal';
+import { InkJournal, fromBase64, toBase64 } from '../ink/ink-journal';
 import { InkToolbar } from '../ink/InkToolbar';
+import type { NoteInkProps } from '../ink/NoteInk';
 import {
   loadInkBarOpen,
   loadInkToolMemory,
@@ -113,6 +115,14 @@ const UNDO_MS = 6000;
  * The open book: a header and the virtualized page list. The scroller is imperative and owned by
  * a ref; React only creates and destroys it (and passes theme changes), never per frame.
  */
+/** A note as the book view keeps it: the list row plus its handwriting (T2.3.2). */
+type NoteState = NoteRow & { ink: Uint8Array | null };
+
+function noteState(r: EquationNote): NoteState {
+  const ink = r.ink && r.ink.length > 0 ? r.ink : null;
+  return { label: r.label, text: r.text, updatedAt: r.updatedAt, ink, handwritten: ink !== null };
+}
+
 export function BookView({
   session,
   originalColors,
@@ -381,8 +391,10 @@ export function BookView({
   const overrideWrites = useRef(new Map<string, Promise<void>>());
   const [adding, setAdding] = useState(false);
   /** Equation notes by label (T1.3.4); null while loading. */
-  const [notes, setNotes] = useState<ReadonlyMap<string, NoteRow> | null>(null);
+  const [notes, setNotes] = useState<ReadonlyMap<string, NoteState> | null>(null);
   const noteSaver = useRef<NoteSaver | null>(null);
+  /** Handwriting in notes (T2.3.2): same autosave, base64 drafts, its own journal. */
+  const inkNoteSaver = useRef<NoteSaver | null>(null);
   const noteRows = useMemo(() => (notes ? [...notes.values()] : []), [notes]);
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const overPopup = useRef(false);
@@ -720,30 +732,51 @@ export function BookView({
   useEffect(() => {
     const bookId = session.book.id;
     let cancelled = false;
-    const remember = (label: string, text: string, updatedAt: number) =>
-      setNotes((m) => new Map(m ?? []).set(label, { label, text, updatedAt }));
+    const remember = (rec: EquationNote) =>
+      setNotes((m) => new Map(m ?? []).set(rec.label, noteState(rec)));
+    const onError = (err: unknown) => {
+      if (import.meta.env.DEV) console.error(err);
+      setError('A note couldn’t be saved yet; it’s kept and will be retried.');
+    };
     const saver = new NoteSaver(
       async (label, text) => {
         const rec = await repos.equationNotes.saveText(bookId, label, text);
-        if (!cancelled) remember(label, rec.text, rec.updatedAt);
+        if (!cancelled) remember(rec);
       },
       browserJournalStore(),
       bookId,
-      (err) => {
-        if (import.meta.env.DEV) console.error(err);
-        setError('A note couldn’t be saved yet; it’s kept and will be retried.');
-      },
+      onError,
     );
     noteSaver.current = saver;
+    const inkSaver = new NoteSaver(
+      async (label, b64) => {
+        const rec = await repos.equationNotes.saveInk(bookId, label, b64 ? fromBase64(b64) : null);
+        if (!cancelled) remember(rec);
+      },
+      browserJournalStore(),
+      bookId,
+      onError,
+      'noteInk',
+    );
+    inkNoteSaver.current = inkSaver;
     repos.equationNotes.forBook(bookId).then(
       (rows) => {
         if (cancelled) return;
-        const map = new Map<string, NoteRow>();
-        for (const r of rows)
-          map.set(r.label, { label: r.label, text: r.text, updatedAt: r.updatedAt });
+        const map = new Map<string, NoteState>();
+        for (const r of rows) map.set(r.label, noteState(r));
         // Drafts an unload cut off are newer than what IndexedDB has.
+        const empty = (label: string): NoteState => ({ label, text: '', updatedAt: 0, ink: null });
         for (const [label, text] of Object.entries(saver.recover())) {
-          map.set(label, { label, text, updatedAt: Date.now() });
+          map.set(label, { ...(map.get(label) ?? empty(label)), text, updatedAt: Date.now() });
+        }
+        for (const [label, b64] of Object.entries(inkSaver.recover())) {
+          const ink = b64 ? fromBase64(b64) : null;
+          map.set(label, {
+            ...(map.get(label) ?? empty(label)),
+            ink,
+            handwritten: ink !== null,
+            updatedAt: Date.now(),
+          });
         }
         setNotes(map);
       },
@@ -752,7 +785,10 @@ export function BookView({
         if (!cancelled) setNotes(new Map());
       },
     );
-    const flush = () => void saver.flush();
+    const flush = () => {
+      void saver.flush();
+      void inkSaver.flush();
+    };
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') flush();
     };
@@ -764,6 +800,7 @@ export function BookView({
       document.removeEventListener('visibilitychange', onVisibility);
       flush();
       noteSaver.current = null;
+      inkNoteSaver.current = null;
       setNotes(null);
     };
   }, [session, repos]);
@@ -1206,6 +1243,20 @@ export function BookView({
     setEditingTrim(true);
   }
 
+  /** The handwriting props of an equation's note (T2.3.2), once notes are loaded. */
+  function handwriting(label: string): Omit<NoteInkProps, 'label'> | null {
+    const saver = inkNoteSaver.current;
+    if (!notes || !saver) return null;
+    const draft = saver.draft(label); // '' = all erased, not yet saved
+    return {
+      ink,
+      initial:
+        draft !== undefined ? (draft ? fromBase64(draft) : null) : (notes.get(label)?.ink ?? null),
+      onChange: (bytes) => inkNoteSaver.current?.update(label, bytes ? toBase64(bytes) : ''),
+      onFlush: () => void inkNoteSaver.current?.flush(label),
+    };
+  }
+
   function zoomStep(dir: 1 | -1) {
     const s = scrollerRef.current;
     if (s) s.setZoomMode({ kind: 'custom', zoom: stepZoom(s.zoom(), dir) });
@@ -1393,6 +1444,7 @@ export function BookView({
                         }
                       : null
                   }
+                  handwriting={handwriting(w.label)}
                 />
               );
             })}
@@ -1416,6 +1468,7 @@ export function BookView({
                   }
                 : null
             }
+            handwriting={handwriting(sheet.label)}
             onGoTo={() => {
               setSheet(null);
               goToEquation(sheet);

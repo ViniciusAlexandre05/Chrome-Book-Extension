@@ -23,10 +23,12 @@ export class NoteSaver {
     store: SyncStore | null,
     bookId: string,
     onError: (err: unknown) => void = () => {},
+    /** Journal name: 'notes' for text, 'noteInk' for handwriting (base64, T2.3.2). */
+    journal = 'notes',
   ) {
     this.save = save;
     this.store = store;
-    this.key = `reader.notes.${bookId}`;
+    this.key = `reader.${journal}.${bookId}`;
     this.onError = onError;
   }
 
