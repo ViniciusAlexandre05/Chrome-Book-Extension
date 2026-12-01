@@ -90,6 +90,11 @@ export interface Platform {
 
   /** Show the host's file picker. Resolves `null` if the user cancels. */
   openFile(options?: OpenFileOptions): Promise<OpenedFile | null>;
+  /**
+   * The picker with several files allowed (adding to a folder, T2.4.3). Resolves `[]` on cancel.
+   * Optional: hosts without it fall back to `openFile`.
+   */
+  openFiles?(options?: OpenFileOptions): Promise<OpenedFile[]>;
   /** Open a remote (or `file://`) URL; bytes are fetched lazily by range where supported. */
   openUrl(url: string): Promise<OpenedFile>;
   /** After `openUrl` failed: why, as far as the host can tell. */

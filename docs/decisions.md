@@ -522,3 +522,9 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **Folder view** replaces the start content: "← All folders", Edit (name and color, the same form as creating), Delete (asks first, says the books stay; tombstones the folder and its items), the folder's books (open, × to remove from the folder only), and "Add books from library" (checkboxes, several at once).
 - **No empty tabs:** Files, Notebooks and Annotations tabs (§9.2) appear when there is more than books to show (T2.4.3–T2.4.5), not as placeholders.
 - **The open folder is ReaderApp state,** so opening a book from a folder and pressing "Library" comes back to the folder. A fresh start shows all folders.
+
+## T2.4.3a Add PDFs to a folder (2026-12-01)
+- **`Platform.openFiles`** (optional) picks several files. Web: File System Access `multiple: true` (handles kept, so the books reopen), else `<input multiple>`. Android: `ACTION_OPEN_DOCUMENT` with `EXTRA_ALLOW_MULTIPLE` and a persistable read grant per document; unreadable picks are skipped natively. Hosts without it fall back to `openFile`.
+- **`registerBook`** puts a PDF in the library without opening the reader: PDF.js reads only its identity (fingerprint, metadata title, page count). It reuses an existing book with the same fingerprint, keeps file access (keep in place), and leaves `lastOpenedAt` at 0, shown as "Not opened yet". Page sizes and the hash come on the first real open, as for any book.
+- Several files are added one after another with "Adding 2 of 5…". A failure counts toward one calm message, and the others still go in.
+- T2.4.3 is split: a (this), b (copy / move, Android native), c (images and other files).

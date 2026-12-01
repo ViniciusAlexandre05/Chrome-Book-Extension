@@ -19,6 +19,8 @@ export interface NativeDoc {
 export interface NativeBridge {
   /** The system document picker (PDFs). Resolves `null` on cancel. */
   pickPdf(): Promise<NativeDoc | null>;
+  /** The picker with several documents allowed, of these types (none given: any type). `[]` on cancel. */
+  pickDocs(mimeTypes: readonly string[]): Promise<NativeDoc[]>;
   /** Current name and size, or `null` if the document is gone or access was lost. */
   stat(uri: string): Promise<NativeDoc | null>;
   /** Keeps read access across restarts. False when the sender didn't allow it. */
@@ -81,6 +83,11 @@ export function createAndroidPlatform(env: AndroidEnv): Platform {
     async openFile() {
       const doc = await native.pickPdf();
       return doc ? register(doc) : null;
+    },
+
+    async openFiles(options) {
+      const types = options?.mimeTypes?.length ? options.mimeTypes : ['*/*'];
+      return (await native.pickDocs(types)).map(register);
     },
 
     async readRange(file, start, end) {

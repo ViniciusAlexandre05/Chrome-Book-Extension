@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Book, Folder, FolderItem } from '@reader/core';
+import { PDF_FILE_OPTIONS } from '@reader/core';
 import { useRepos, useTheme } from '../app-context';
+import { usePlatform } from '../platform-context';
+import { registerBook } from '../book/open-book';
 import { lastOpened, useBookThumbs, useThumbFilter } from './book-thumbs';
 import { AddBooks } from './AddBooks';
 import { FolderForm } from './FolderForm';
@@ -30,6 +33,9 @@ export function FolderView({
   const [data, setData] = useState<Loaded | null>(null);
   const [mode, setMode] = useState<'view' | 'edit' | 'delete' | 'add'>('view');
   const [error, setError] = useState('');
+  /** Adding picked PDFs: "Adding 2 of 5…" (each is read for its identity, not opened). */
+  const [adding, setAdding] = useState('');
+  const platform = usePlatform();
   const back = useRef(onBack);
   back.current = onBack;
   const bookList = data ? [...data.books.values()] : null;
@@ -141,9 +147,46 @@ export function FolderView({
 
       <div className="folder-view__section">
         <h3>Books</h3>
+        <button
+          type="button"
+          disabled={adding !== ''}
+          onClick={() => {
+            (async () => {
+              const files = platform.openFiles
+                ? await platform.openFiles(PDF_FILE_OPTIONS)
+                : [await platform.openFile(PDF_FILE_OPTIONS)].filter((f) => f !== null);
+              let failed = 0;
+              for (const [i, file] of files.entries()) {
+                setAdding(`Adding ${i + 1} of ${files.length}…`);
+                try {
+                  const book = await registerBook(file, { platform, repos });
+                  await repos.folderItems.add(folderId, 'book', book.id);
+                } catch (err) {
+                  if (import.meta.env.DEV) console.error(err);
+                  failed++;
+                }
+              }
+              setAdding('');
+              await load();
+              if (failed > 0) {
+                setError(
+                  failed === 1
+                    ? 'One file couldn’t be added (not a readable PDF?).'
+                    : `${failed} files couldn’t be added (not readable PDFs?).`,
+                );
+              }
+            })().catch((err: unknown) => {
+              setAdding('');
+              fail('The files couldn’t be added.')(err);
+            });
+          }}
+        >
+          Add PDFs…
+        </button>
         <button type="button" aria-expanded={mode === 'add'} onClick={() => setMode('add')}>
           Add books from library
         </button>
+        {adding && <span role="status">{adding}</span>}
       </div>
       {mode === 'add' && (
         <AddBooks

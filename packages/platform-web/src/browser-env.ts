@@ -19,6 +19,18 @@ function pickWithInput(accept: string): Promise<FileLike | null> {
   });
 }
 
+function pickManyWithInput(accept: string): Promise<FileLike[]> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = accept;
+    input.multiple = true;
+    input.addEventListener('change', () => resolve([...(input.files ?? [])]), { once: true });
+    input.addEventListener('cancel', () => resolve([]), { once: true });
+    input.click();
+  });
+}
+
 function download(data: Uint8Array<ArrayBuffer>, name: string, mimeType: string): void {
   const url = URL.createObjectURL(new Blob([data], { type: mimeType }));
   const a = document.createElement('a');
@@ -46,6 +58,7 @@ export function browserEnv(kind: PlatformKind): WebPlatformEnv {
     ...(w.showOpenFilePicker ? { showOpenFilePicker: w.showOpenFilePicker.bind(w) } : {}),
     ...(w.showSaveFilePicker ? { showSaveFilePicker: w.showSaveFilePicker.bind(w) } : {}),
     pickFileFallback: pickWithInput,
+    pickFilesFallback: pickManyWithInput,
     downloadFile: download,
     ...('canShare' in nav && 'share' in nav
       ? {

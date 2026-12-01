@@ -171,3 +171,47 @@ export async function openBook(file: OpenedFile, deps: OpenBookDeps): Promise<Bo
     throw err;
   }
 }
+
+/**
+ * Puts a book in the library without opening it (adding PDFs to a folder, T2.4.3): reads its
+ * identity (fingerprint, title, page count), creates the `Book` or finds the existing one, and
+ * keeps access to the file where it is (keep in place). Not "opened": `lastOpenedAt` is left
+ * alone (0 for a new book), page sizes and the hash come on the first real open.
+ */
+export async function registerBook(
+  file: OpenedFile,
+  deps: Pick<OpenBookDeps, 'platform' | 'repos'>,
+): Promise<Book> {
+  const { platform, repos } = deps;
+  const doc = await openPdfDocument(file, platform);
+  try {
+    const fingerprint = doc.fingerprints[0] ?? '';
+    const metadata = await doc.getMetadata().catch(() => null);
+    const info = metadata?.info as { Title?: unknown } | undefined;
+    const existing = fingerprint ? await repos.books.byFingerprint(fingerprint) : undefined;
+    let book =
+      existing ??
+      (await repos.books.create({
+        title: bookTitle(file.name, typeof info?.Title === 'string' ? info.Title : null),
+        fileName: file.name,
+        fileSize: file.size,
+        fingerprint,
+        sha256: null,
+        pageCount: doc.numPages,
+        pageSizes: [],
+        lastOpenedAt: 0,
+        indexVersion: 0,
+        folderIds: [],
+        handleKey: null,
+        lastPosition: null,
+      }));
+    if (!book.handleKey) {
+      const key = await platform.persistHandle(file);
+      if (key) book = await repos.books.update(book.id, { handleKey: key });
+    }
+    return book;
+  } finally {
+    await doc.loadingTask.destroy();
+    platform.closeFile(file);
+  }
+}

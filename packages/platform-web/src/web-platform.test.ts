@@ -111,6 +111,37 @@ describe('device class', () => {
   });
 });
 
+describe('openFiles (T2.4.3)', () => {
+  it('asks the File System Access picker for several files', async () => {
+    const a = fakeHandle(fakeFile('a.pdf'));
+    const b = fakeHandle(fakeFile('b.pdf'));
+    const showOpenFilePicker = vi.fn(async () => [a, b]);
+    const { platform } = makeEnv({ showOpenFilePicker });
+    const files = await platform.openFiles!({
+      mimeTypes: ['application/pdf'],
+      extensions: ['.pdf'],
+    });
+    expect(showOpenFilePicker).toHaveBeenCalledWith({
+      multiple: true,
+      types: [{ accept: { 'application/pdf': ['.pdf'] } }],
+    });
+    expect(files.map((f) => f.name)).toEqual(['a.pdf', 'b.pdf']);
+    expect(await platform.readRange(files[1]!, 0, 4)).toEqual(BYTES.slice(0, 4));
+  });
+
+  it('cancel gives no files; without File System Access, <input multiple>', async () => {
+    const { platform } = makeEnv({ showOpenFilePicker: async () => Promise.reject(abortError()) });
+    expect(await platform.openFiles!()).toEqual([]);
+    const pickFilesFallback = vi.fn(async () => [fakeFile('x.pdf'), fakeFile('y.pdf')]);
+    const other = makeEnv({ pickFilesFallback }).platform;
+    expect((await other.openFiles!({ extensions: ['.pdf'] })).map((f) => f.name)).toEqual([
+      'x.pdf',
+      'y.pdf',
+    ]);
+    expect(pickFilesFallback).toHaveBeenCalledWith('.pdf');
+  });
+});
+
 describe('openFile', () => {
   it('uses the File System Access picker and reads ranges from the file', async () => {
     const handle = fakeHandle(fakeFile());

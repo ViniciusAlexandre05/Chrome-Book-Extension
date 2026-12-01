@@ -41,6 +41,8 @@ export interface WebPlatformEnv {
   readonly showSaveFilePicker?: ShowSaveFilePicker;
   /** `<input type=file>` fallback. Resolves `null` on cancel. */
   readonly pickFileFallback: (accept: string) => Promise<FileLike | null>;
+  /** `<input type=file multiple>` fallback; absent hosts pick one file. */
+  readonly pickFilesFallback?: (accept: string) => Promise<FileLike[]>;
   /** `<a download>` fallback for saving. */
   readonly downloadFile: (data: Uint8Array<ArrayBuffer>, name: string, mimeType: string) => void;
   readonly share?: {
@@ -213,6 +215,23 @@ export function createWebPlatform(env: WebPlatformEnv): Platform {
       const accept = [...(options.mimeTypes ?? []), ...(options.extensions ?? [])].join(',');
       const file = await env.pickFileFallback(accept);
       return file ? registerBlob(file) : null;
+    },
+
+    async openFiles(options = {}) {
+      if (env.showOpenFilePicker) {
+        let picked: FsFileHandle[];
+        try {
+          picked = await env.showOpenFilePicker({ multiple: true, types: pickerTypes(options) });
+        } catch (e) {
+          if (isAbortError(e)) return [];
+          throw new PlatformError('io', "Couldn't open the file picker", { cause: e });
+        }
+        return Promise.all(picked.map((h) => fromHandle(h)));
+      }
+      const accept = [...(options.mimeTypes ?? []), ...(options.extensions ?? [])].join(',');
+      if (env.pickFilesFallback) return (await env.pickFilesFallback(accept)).map((f) => registerBlob(f));
+      const one = await env.pickFileFallback(accept);
+      return one ? [registerBlob(one)] : [];
     },
 
     openUrl,

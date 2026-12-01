@@ -43,9 +43,15 @@ function fakeNative() {
     awake: false,
     orientation: 'auto' as string,
     pending: null as NativeDoc | null,
+    pickedMany: [] as NativeDoc[],
+    pickedTypes: [] as readonly string[],
   };
   const native: NativeBridge = {
     pickPdf: async () => state.picked,
+    pickDocs: async (mimeTypes) => {
+      state.pickedTypes = mimeTypes;
+      return state.pickedMany;
+    },
     stat: async (uri) => (state.present.has(uri) ? { ...BOOK, uri } : null),
     async persist(uri) {
       if (!state.persistable.has(uri)) return false;
@@ -97,6 +103,19 @@ function setup() {
 }
 
 describe('createAndroidPlatform', () => {
+  it('picks several documents at once, each read in place (T2.4.3)', async () => {
+    const { platform, state, reads } = setup();
+    const other = { uri: 'content://docs/b2', name: 'Spong.pdf', size: 1000 };
+    state.pickedMany = [BOOK, other];
+    const files = await platform.openFiles!({ mimeTypes: ['application/pdf'] });
+    expect(state.pickedTypes).toEqual(['application/pdf']);
+    expect(files.map((f) => f.name)).toEqual(['Craig.pdf', 'Spong.pdf']);
+    await platform.readRange(files[1]!, 0, 10);
+    expect(reads).toEqual([[other.uri, 0, 10]]);
+    state.pickedMany = [];
+    expect(await platform.openFiles!()).toEqual([]);
+  });
+
   it('opens a picked book in place and reads it in ranges (no copy)', async () => {
     const { platform, reads } = setup();
     const file = await platform.openFile();

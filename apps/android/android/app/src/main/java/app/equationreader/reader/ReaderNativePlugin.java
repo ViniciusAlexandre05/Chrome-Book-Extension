@@ -14,6 +14,7 @@ import android.view.WindowManager;
 
 import androidx.activity.result.ActivityResult;
 
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -21,7 +22,12 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import android.content.ClipData;
+
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import org.json.JSONException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -72,6 +78,58 @@ public class ReaderNativePlugin extends Plugin {
             } catch (IOException | SecurityException e) {
                 call.reject("Couldn't open the chosen file", e);
             }
+        });
+    }
+
+    /**
+     * The picker with several documents allowed (adding to a folder, T2.4.3), of the given MIME
+     * types. Each comes with a persistable read grant, like {@link #pickPdf}.
+     */
+    @PluginMethod
+    public void pickDocs(PluginCall call) {
+        String[] types = {"*/*"};
+        try {
+            JSArray given = call.getArray("mimeTypes", new JSArray());
+            if (given.length() > 0) {
+                List<String> list = given.toList();
+                types = list.toArray(new String[0]);
+            }
+        } catch (JSONException e) {
+            Log.w(TAG, "Bad mimeTypes, picking any type", e);
+        }
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType(types.length == 1 ? types[0] : "*/*");
+        if (types.length > 1) intent.putExtra(Intent.EXTRA_MIME_TYPES, types);
+        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(call, intent, "onPickedMany");
+    }
+
+    @ActivityCallback
+    private void onPickedMany(PluginCall call, ActivityResult result) {
+        Intent data = result.getData();
+        List<Uri> uris = new ArrayList<>();
+        if (result.getResultCode() == Activity.RESULT_OK && data != null) {
+            ClipData clip = data.getClipData();
+            if (clip != null) {
+                for (int i = 0; i < clip.getItemCount(); i++) uris.add(clip.getItemAt(i).getUri());
+            } else if (data.getData() != null) {
+                uris.add(data.getData());
+            }
+        }
+        io.execute(() -> {
+            JSArray docs = new JSArray();
+            for (Uri uri : uris) {
+                try {
+                    docs.put(describe(uri));
+                } catch (IOException | SecurityException e) {
+                    Log.w(TAG, "Skipped an unreadable pick: " + uri, e); // the others still come
+                }
+            }
+            JSObject out = new JSObject();
+            out.put("docs", docs);
+            call.resolve(out);
         });
     }
 

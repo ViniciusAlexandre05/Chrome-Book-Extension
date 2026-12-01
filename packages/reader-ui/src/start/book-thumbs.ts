@@ -3,8 +3,9 @@ import { DEFAULT_PAGE_IMAGE, pageFilterSpec, themePageRecolor, type Book } from 
 import { useSettings, useTheme } from '../app-context';
 import { pageColorsFilter } from '../theme/page-colors-filter';
 
-/** "Today", "Yesterday", "3 days ago", or a date (Library and folder cards). */
+/** "Today", "Yesterday", "3 days ago", a date, or "Not opened yet" (Library and folders). */
 export function lastOpened(ms: number): string {
+  if (ms <= 0) return 'Not opened yet'; // added to a folder, never read (T2.4.3)
   const days = Math.floor((Date.now() - ms) / 86_400_000);
   if (days <= 0) return 'Today';
   if (days === 1) return 'Yesterday';
