@@ -21,6 +21,7 @@ import { openBook, type BookSession } from './book/open-book';
 import { PlatformProvider, usePlatform } from './platform-context';
 import { AccessCard } from './start/AccessCard';
 import { AppearanceMenu } from './book/AppearanceMenu';
+import { FeedbackProvider, useFeedback } from './feedback/FeedbackProvider';
 import { Home } from './start/Home';
 import { UpdatesButton } from './updates/UpdatesButton';
 import { useAppUpdates } from './updates/use-app-updates';
@@ -145,20 +146,22 @@ export function ReaderApp({ platform, settings, initialUrl, repos }: ReaderAppPr
         {/* Comfort overlays (§10.1): amber warm filter and extra dim, over everything. */}
         <div className="comfort-overlay comfort-overlay--warm" aria-hidden="true" />
         <div className="comfort-overlay comfort-overlay--dim" aria-hidden="true" />
-        <ReaderShell
-          initialUrl={initialUrl ?? null}
-          originalColors={resolved.theme.originalColors}
-          zoomSetting={resolved.page.zoom}
-          trimSetting={resolved.page.trimMargins}
-          manualCrop={resolved.page.manualCrop}
-          pageImage={pageImage}
-          firstPrintedPage={resolved.page.firstPrintedPage}
-          cacheBytes={
-            (resolved.memory.renderCacheMB || AUTO_RENDER_CACHE_MB[platform.getDeviceClass()]) *
-            1024 *
-            1024
-          }
-        />
+        <FeedbackProvider>
+          <ReaderShell
+            initialUrl={initialUrl ?? null}
+            originalColors={resolved.theme.originalColors}
+            zoomSetting={resolved.page.zoom}
+            trimSetting={resolved.page.trimMargins}
+            manualCrop={resolved.page.manualCrop}
+            pageImage={pageImage}
+            firstPrintedPage={resolved.page.firstPrintedPage}
+            cacheBytes={
+              (resolved.memory.renderCacheMB || AUTO_RENDER_CACHE_MB[platform.getDeviceClass()]) *
+              1024 *
+              1024
+            }
+          />
+        </FeedbackProvider>
       </AppProviders>
     </PlatformProvider>
   );
@@ -169,10 +172,10 @@ type BlockedUrl = {
   access: Extract<UrlAccess, 'needs-file-access' | 'needs-site-permission'>;
 };
 
-type ShellState =
-  | { kind: 'start'; message: string; blocked?: BlockedUrl; choose?: string }
-  | { kind: 'opening'; name: string }
-  | { kind: 'open'; session: BookSession };
+type ShellState = { kind: 'start'; blocked?: BlockedUrl } | { kind: 'open'; session: BookSession };
+
+/** Messages about opening a book share this key, so a new attempt clears the last one. */
+const OPEN_MESSAGE = 'open';
 
 function ReaderShell({
   initialUrl,
@@ -198,7 +201,17 @@ function ReaderShell({
   const updateState = useAppUpdates(platform.updates);
   const repos = useRepos();
   const settingsStore = useSettingsStore();
-  const [state, setState] = useState<ShellState>({ kind: 'start', message: '' });
+  const feedback = useFeedback();
+  const [state, setState] = useState<ShellState>({ kind: 'start' });
+  /** An open in flight: a second one (double tap, drop) waits its turn instead of racing it. */
+  const opening = useRef(false);
+  /** A book replaced by another one, closed once its view is gone. */
+  const retiring = useRef<BookSession | null>(null);
+  useEffect(() => {
+    const old = retiring.current;
+    retiring.current = null;
+    void old?.close();
+  }, [state]);
   /** The folder open on the start screen (T2.4.2): kept while a book is open, so Library returns to it. */
   const [homeFolder, setHomeFolder] = useState<string | null>(null);
   const sessionRef = useRef<BookSession | null>(null);
@@ -222,15 +235,27 @@ function ReaderShell({
 
   async function open(getFile: () => Promise<OpenedFile | null>, url?: string) {
     let file: OpenedFile | null = null;
+    // No "Opening…" text (T2.8.1): the book just opens; the quiet indicator shows only if slow.
+    // A URL's fetch counts as work; a file picker's wait is the user choosing, so it doesn't.
+    let done = url ? feedback.busy() : null;
     try {
       file = await getFile();
       if (!file) return; // picker cancelled
-      setState({ kind: 'opening', name: file.name });
+      if (opening.current) {
+        platform.closeFile(file);
+        file = null;
+        return;
+      }
+      opening.current = true;
+      done ??= feedback.busy();
+      feedback.clear(OPEN_MESSAGE);
       performance.clearMarks('first-page-rendered');
       const session = await openBook(file, { platform, repos });
       // This book's own settings (e.g. original colors) before its first frame.
       await settingsStore.openBook(session.book.id);
-      await sessionRef.current?.close();
+      // The book on screen (if any) stays until the new one replaces it; its session closes only
+      // after its view has unmounted (and saved its place), in the effect below.
+      retiring.current = sessionRef.current;
       sessionRef.current = session;
       setState({ kind: 'open', session });
       // Background work (page sizes, hash) done: the bench's warm-open scenario waits for this.
@@ -242,16 +267,21 @@ function ReaderShell({
       if (url && !file) {
         const access = await platform.urlAccess(url).catch(() => 'unknown' as const);
         if (access === 'needs-file-access' || access === 'needs-site-permission') {
-          setState({ kind: 'start', message: '', blocked: { url, access } });
+          setState({ kind: 'start', blocked: { url, access } });
           return;
         }
       }
-      setState({
-        kind: 'start',
-        message: file
+      // A failed open over an open book (drop, "Open with") leaves that book on screen.
+      setState((s) => (s.kind === 'open' ? s : { kind: 'start' }));
+      feedback.show(
+        file
           ? `Couldn't open ${file.name}. It may be damaged or not a PDF.`
           : "Couldn't open that file.",
-      });
+        { tone: 'error', key: OPEN_MESSAGE },
+      );
+    } finally {
+      if (file) opening.current = false;
+      done?.();
     }
   }
 
@@ -259,14 +289,21 @@ function ReaderShell({
   async function closeBook() {
     const session = sessionRef.current;
     sessionRef.current = null;
-    setState({ kind: 'start', message: '' });
+    setState({ kind: 'start' });
     await settingsStore.closeBook();
     await session?.close();
   }
 
   /** Reopens a Library book through its saved handle, or asks for the file again. */
   async function reopen(book: Book) {
-    const choose = (message: string) => setState({ kind: 'start', message, choose: book.fileName });
+    const choose = (message: string) =>
+      feedback.show(message, {
+        key: OPEN_MESSAGE,
+        action: {
+          label: `Choose “${book.fileName}”…`,
+          run: () => void open(() => platform.openFile(PDF_FILE_OPTIONS)),
+        },
+      });
     if (!book.handleKey) {
       choose(`Choose “${book.fileName}” again to reopen it: the browser didn’t keep access to it.`);
       return;
@@ -376,7 +413,7 @@ function ReaderShell({
     );
   }
   return (
-    <main className="reader-shell">
+    <main className="reader-shell" data-device-class={platform.getDeviceClass()}>
       <header className="start-header">
         <h1>{APP_NAME}</h1>
         <div className="start-header__tools">
@@ -386,11 +423,7 @@ function ReaderShell({
           )}
         </div>
       </header>
-      <button
-        type="button"
-        disabled={state.kind === 'opening'}
-        onClick={() => void open(() => platform.openFile(PDF_FILE_OPTIONS))}
-      >
+      <button type="button" onClick={() => void open(() => platform.openFile(PDF_FILE_OPTIONS))}>
         Open file…
       </button>
       {state.kind === 'start' && state.blocked && (
@@ -403,17 +436,7 @@ function ReaderShell({
           }}
         />
       )}
-      <p role="status" data-device-class={platform.getDeviceClass()}>
-        {state.kind === 'opening' ? `Opening ${state.name}…` : state.message}
-      </p>
-      {state.kind === 'start' && state.choose && (
-        <button type="button" onClick={() => void open(() => platform.openFile(PDF_FILE_OPTIONS))}>
-          Choose “{state.choose}”…
-        </button>
-      )}
-      {state.kind !== 'opening' && (
-        <Home folderId={homeFolder} onFolder={setHomeFolder} onOpenBook={(b) => void reopen(b)} />
-      )}
+      <Home folderId={homeFolder} onFolder={setHomeFolder} onOpenBook={(b) => void reopen(b)} />
       {dropOverlay}
     </main>
   );

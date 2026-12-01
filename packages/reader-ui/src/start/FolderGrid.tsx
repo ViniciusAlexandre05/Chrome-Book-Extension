@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { folderSummary, type Folder, type FolderItemKind } from '@reader/core';
 import { useRepos, useTheme } from '../app-context';
+import { useFeedback } from '../feedback/FeedbackProvider';
 import { lastOpened } from './book-thumbs';
 import { FolderForm } from './FolderForm';
 
@@ -18,7 +19,7 @@ export function FolderGrid({ onOpen }: { onOpen: (folder: Folder) => void }) {
   const theme = useTheme();
   const [cards, setCards] = useState<Card[] | null>(null);
   const [creating, setCreating] = useState(false);
-  const [error, setError] = useState('');
+  const feedback = useFeedback();
 
   useEffect(() => {
     let cancelled = false;
@@ -88,13 +89,12 @@ export function FolderGrid({ onOpen }: { onOpen: (folder: Folder) => void }) {
               },
               (err: unknown) => {
                 if (import.meta.env.DEV) console.error(err);
-                setError('The folder couldn’t be created. Try again.');
+                feedback.show('The folder couldn’t be created. Try again.', { tone: 'error' });
               },
             );
           }}
         />
       )}
-      {error && <p role="status">{error}</p>}
     </section>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   NO_CROP,
   cropForPage,
@@ -51,6 +51,7 @@ import {
 import { TrimMeasurer } from '../pdf/trim-measurer';
 import { makeThumbnail } from '../pdf/thumbnail';
 import { Indexer } from '../indexer/indexer';
+import { useFeedback } from '../feedback/FeedbackProvider';
 import { useSettings, useSettingsStore } from '../app-context';
 import { useKeepAwake } from './use-keep-awake';
 import { InkController } from '../ink/ink-controller';
@@ -149,6 +150,12 @@ export function BookView({
   onClose: () => void;
 }) {
   const settingsStore = useSettingsStore();
+  const feedback = useFeedback();
+  /** Failures go to the centered status layer (T2.8.1); errors stay until tapped. */
+  const setError = useCallback(
+    (message: string) => feedback.show(message, { tone: 'error' }),
+    [feedback],
+  );
   const [editingTrim, setEditingTrim] = useState(false);
   /** View to return to after the trim editor (it shows the whole page at fit-page). */
   const restoreAfterTrim = useRef<{
@@ -317,7 +324,6 @@ export function BookView({
       .filter((el): el is HTMLDivElement => el !== null);
   const pageBox = useRef<PageNumberBoxHandle>(null);
   const zoomBox = useRef<ZoomControlsHandle>(null);
-  const [error, setError] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>('contents');
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -803,7 +809,7 @@ export function BookView({
       inkNoteSaver.current = null;
       setNotes(null);
     };
-  }, [session, repos]);
+  }, [session, repos, setError]);
 
   // Markers of this book (T1.4.3).
   useEffect(() => {
@@ -1318,11 +1324,6 @@ export function BookView({
               title={index.complete ? 'Equations found in this book' : 'Finding equations…'}
             >
               {entries.length} equations{index.complete ? '' : '…'}
-            </span>
-          )}
-          {error && (
-            <span className="book-view__error" role="status">
-              {error}
             </span>
           )}
         </header>

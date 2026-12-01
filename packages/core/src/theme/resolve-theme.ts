@@ -83,6 +83,7 @@ export function themeCssVars(theme: Theme): Record<string, string> {
     '--color-accent': theme.ui.accent,
     '--color-on-accent': theme.ui.onAccent,
     '--color-focus': theme.ui.focus,
+    '--color-danger': theme.ui.danger,
     '--highlight-blend': theme.dark ? 'screen' : 'multiply',
     'color-scheme': theme.dark ? 'dark' : 'light',
   };

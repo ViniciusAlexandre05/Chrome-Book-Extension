@@ -74,6 +74,12 @@ describe('presets (§10.1)', () => {
       expect(contrast(t.ui.focus, t.ui.background)).toBeGreaterThanOrEqual(3);
     });
 
+    it('keeps error messages legible and distinct from body text (T2.8.1)', () => {
+      expect(contrast(t.ui.danger, t.ui.background)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(t.ui.danger, t.ui.surface)).toBeGreaterThanOrEqual(4.5);
+      expect(t.ui.danger).not.toBe(t.ui.text);
+    });
+
     it('keeps ink visible on the page and markers visible on the UI', () => {
       for (const c of t.ink) expect(contrast(c, t.page.background)).toBeGreaterThanOrEqual(3);
       for (const c of t.marker) expect(contrast(c, t.ui.background)).toBeGreaterThanOrEqual(3);

@@ -1693,11 +1693,6 @@
   }
 }
 
-.book-view__error {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-}
-
 /* Touch: 44 px targets; pinch replaces the zoom buttons. */
 @media (pointer: coarse) {
   .book-view__bar {
@@ -2329,4 +2324,108 @@
 
 .change-entry__group li + li {
   margin-top: var(--space-2);
+}
+
+/* Status messages (T2.8.1): centered over the screen, never in the flow, so nothing jumps.
+   Under the comfort overlays (they dim messages too). Fades use opacity only. */
+.status-layer {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-toast) - 1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  pointer-events: none;
+}
+
+.status-layer__msg {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: min(32rem, 100%);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-window);
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+  opacity: 0;
+  transition: opacity var(--duration-normal) ease-out;
+}
+
+.status-layer__msg[data-tone='error'] {
+  color: var(--color-danger);
+}
+
+.status-layer__msg[data-shown='true'] {
+  opacity: 1;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.status-layer__msg:empty {
+  display: none;
+}
+
+.status-layer__msg button {
+  flex: none;
+  color: var(--color-text);
+}
+
+.status-layer__close {
+  border: 0;
+  background: none;
+  font-size: var(--font-size-lg);
+  line-height: 1;
+}
+
+/* "Still working" (shown only after BUSY_DELAY_MS): a quiet ring, no text on screen. */
+.status-layer__busy {
+  opacity: 0;
+  transition: opacity var(--duration-normal) ease-out;
+}
+
+.status-layer__busy[data-shown='true'] {
+  opacity: 1;
+}
+
+.status-layer__spinner {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border: 3px solid color-mix(in srgb, var(--color-text-muted) 30%, transparent);
+  border-top-color: var(--color-text-muted);
+  border-radius: 50%;
+}
+
+/* Spins only while visible: a hidden infinite animation would still cost compositor frames. */
+.status-layer__busy[data-shown='true'] .status-layer__spinner {
+  animation: status-spin 0.9s linear infinite;
+}
+
+@keyframes status-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-reduce-motion='off']) .status-layer__spinner {
+    animation: none !important;
+  }
+}
+
+:root[data-reduce-motion='on'] .status-layer__spinner {
+  animation: none !important;
+}
+
+/* The card leaves display:none (:empty) on its first message; start the fade from 0 there too. */
+@starting-style {
+  .status-layer__msg[data-shown='true'] {
+    opacity: 0;
+  }
 }

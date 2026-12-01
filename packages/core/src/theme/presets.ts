@@ -26,6 +26,8 @@ export interface Theme {
     /** Text drawn on top of `accent`. */
     onAccent: string;
     focus: string;
+    /** Error messages (T2.8.1): a red tone readable on `background` and `surface`. */
+    danger: string;
   };
   ink: readonly [string, string, string, string];
   highlight: readonly [string, string, string, string];
@@ -51,6 +53,7 @@ export const THEME_PRESETS: Readonly<Record<ThemePresetId, Theme>> = {
       accent: '#3e6c8c',
       onAccent: '#faf8f3',
       focus: '#3e6c8c',
+      danger: '#a8372f',
     },
     ink: ['#1f1f1f', '#b23a3a', '#2f5f9e', '#2e7d4f'],
     // Highlighters multiply on light pages, so they can be fairly saturated.
@@ -71,6 +74,7 @@ export const THEME_PRESETS: Readonly<Record<ThemePresetId, Theme>> = {
       accent: '#8c5a2b',
       onAccent: '#f4ecd8',
       focus: '#8c5a2b',
+      danger: '#9b3324',
     },
     ink: ['#3b2e20', '#a63d2f', '#2f5b8a', '#3d6e3a'],
     highlight: ['#ebc85a', '#a9d29b', '#a3c8de', '#e9adb2'],
@@ -90,6 +94,7 @@ export const THEME_PRESETS: Readonly<Record<ThemePresetId, Theme>> = {
       accent: '#8fb3c9',
       onAccent: '#1f1e1c',
       focus: '#8fb3c9',
+      danger: '#e58f82',
     },
     ink: ['#dcd6c8', '#e08a7e', '#8fb8e8', '#93c99a'],
     // Highlighters use `screen` on dark pages: dark, muted tones brighten the area only gently.
@@ -110,6 +115,7 @@ export const THEME_PRESETS: Readonly<Record<ThemePresetId, Theme>> = {
       accent: '#7fa6bf',
       onAccent: '#141414',
       focus: '#7fa6bf',
+      danger: '#dd8478',
     },
     ink: ['#c8c4ba', '#d98073', '#86addb', '#8bbf92'],
     highlight: ['#5e4f1a', '#29502f', '#24425a', '#5c2c3e'],

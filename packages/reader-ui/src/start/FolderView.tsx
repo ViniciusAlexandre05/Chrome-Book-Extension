@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Book, Folder, FolderItem } from '@reader/core';
 import { PDF_FILE_OPTIONS, type KeepMode, type OpenedFile } from '@reader/core';
 import { useRepos, useTheme } from '../app-context';
+import { useFeedback } from '../feedback/FeedbackProvider';
 import { usePlatform } from '../platform-context';
 import { addPdfs } from './add-pdfs';
 import { addPdfsMessage } from './add-pdfs-message';
@@ -9,6 +10,8 @@ import { KeepChoice } from './KeepChoice';
 import { lastOpened, useBookThumbs, useThumbFilter } from './book-thumbs';
 import { AddBooks } from './AddBooks';
 import { FolderForm } from './FolderForm';
+
+const ADDING = { key: 'adding-pdfs', sticky: true } as const;
 
 interface Loaded {
   folder: Folder;
@@ -34,9 +37,9 @@ export function FolderView({
   const theme = useTheme();
   const [data, setData] = useState<Loaded | null>(null);
   const [mode, setMode] = useState<'view' | 'edit' | 'delete' | 'add'>('view');
-  const [error, setError] = useState('');
-  /** Adding picked PDFs: "Adding 2 of 5…" (each is read for its identity, not opened). */
-  const [adding, setAdding] = useState('');
+  const feedback = useFeedback();
+  /** Picked PDFs being added: one batch at a time. */
+  const [adding, setAdding] = useState(false);
   const platform = usePlatform();
   /** Picked files waiting for "where should they be kept?" (hosts that can copy or move). */
   const [pending, setPending] = useState<{ files: OpenedFile[]; modes: KeepMode[] } | null>(null);
@@ -46,12 +49,15 @@ export function FolderView({
   const thumbs = useBookThumbs(bookList);
   const filter = useThumbFilter();
 
-  const fail = useCallback((what: string) => {
-    return (err: unknown) => {
-      if (import.meta.env.DEV) console.error(err);
-      setError(`${what} Try again.`);
-    };
-  }, []);
+  const fail = useCallback(
+    (what: string) => {
+      return (err: unknown) => {
+        if (import.meta.env.DEV) console.error(err);
+        feedback.show(`${what} Try again.`, { tone: 'error' });
+      };
+    },
+    [feedback],
+  );
 
   const load = useCallback(async () => {
     const folder = await repos.folders.get(folderId);
@@ -77,11 +83,21 @@ export function FolderView({
   async function addPicked(files: readonly OpenedFile[], how: KeepMode) {
     const current = data?.folder;
     if (!current) return;
-    const result = await addPdfs(files, how, current, { platform, repos }, (done, total) =>
-      setAdding(done < total ? `Adding ${done + 1} of ${total}…` : ''),
-    );
+    // Progress, "Adding 2 of 5…" (each is read for its identity, not opened), in the status layer.
+    // One file shows only the delayed busy ring (no flash of text for a quick add).
+    setAdding(true);
+    const busy = feedback.busy();
+    const result = await addPdfs(files, how, current, { platform, repos }, (done, total) => {
+      if (done < total && total > 1) feedback.show(`Adding ${done + 1} of ${total}…`, ADDING);
+      else feedback.clear(ADDING.key);
+    }).finally(() => {
+      busy();
+      setAdding(false);
+      feedback.clear(ADDING.key);
+    });
     await load();
-    setError(addPdfsMessage(result) ?? '');
+    const message = addPdfsMessage(result);
+    if (message) feedback.show(message, { tone: result.failed > 0 ? 'error' : 'info' });
   }
 
   if (!data) return null;
@@ -163,7 +179,7 @@ export function FolderView({
         <h3>Books</h3>
         <button
           type="button"
-          disabled={adding !== ''}
+          disabled={adding}
           onClick={() => {
             (async () => {
               const files = platform.openFiles
@@ -182,7 +198,6 @@ export function FolderView({
         <button type="button" aria-expanded={mode === 'add'} onClick={() => setMode('add')}>
           Add books from library
         </button>
-        {adding && <span role="status">{adding}</span>}
       </div>
       {pending && (
         <KeepChoice
@@ -251,7 +266,6 @@ export function FolderView({
           })}
         </ul>
       )}
-      {error && <p role="status">{error}</p>}
     </section>
   );
 }

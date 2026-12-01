@@ -51,8 +51,8 @@ test('a file that is not a PDF shows a calm error', async ({ page }) => {
     mimeType: 'application/pdf',
     buffer: Buffer.from('%PDF-1.7\n%%EOF\n'),
   });
-  await expect(page.getByRole('status')).toHaveText(/Couldn't open tiny\.pdf/);
-  await expect(page.getByRole('status')).toHaveAttribute('data-device-class', 'desktop');
+  await expect(page.getByRole('status')).toContainText(/Couldn't open tiny\.pdf/);
+  await expect(page.getByRole('main')).toHaveAttribute('data-device-class', 'desktop');
 });
 
 test('pages are recolored by the theme (Night dark, Paper light)', async ({ page }) => {
