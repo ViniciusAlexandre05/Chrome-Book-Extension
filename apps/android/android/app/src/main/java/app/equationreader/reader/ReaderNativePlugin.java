@@ -23,6 +23,19 @@ import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import android.content.ClipData;
+import android.content.ContentValues;
+import android.os.Environment;
+import android.provider.DocumentsContract;
+import android.provider.MediaStore;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.UUID;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -131,6 +144,145 @@ public class ReaderNativePlugin extends Plugin {
             out.put("docs", docs);
             call.resolve(out);
         });
+    }
+
+    /** Whether "Move" can write into the shared Documents folder without a permission (API 29+). */
+    @PluginMethod
+    public void canMove(PluginCall call) {
+        JSObject out = new JSObject();
+        out.put("ok", Build.VERSION.SDK_INT >= 29);
+        call.resolve(out);
+    }
+
+    /**
+     * Keeps a picked PDF somewhere other than where it is (adding to a folder, T2.4.3b):
+     * "copy" into the app's own storage (books/<sha256>/<name>; the same bytes are stored once),
+     * or "move" into Documents/Reader/<folder>/, where the Files app sees it. A move checks the
+     * copy's SHA-256 against the original's before deleting the original: the one path that may
+     * delete a user's PDF, only on the user's explicit choice (user decision 2026-11-27).
+     */
+    @PluginMethod
+    public void keep(PluginCall call) {
+        Uri src = Uri.parse(call.getString("uri", ""));
+        String mode = call.getString("mode", "copy");
+        String folder = safeName(call.getString("folder", ""), "Reader");
+        io.execute(() -> {
+            try {
+                JSObject out = "move".equals(mode) ? moveToDocuments(src, folder) : copyIntoApp(src);
+                call.resolve(out);
+            } catch (IOException | SecurityException | NoSuchAlgorithmException e) {
+                Log.e(TAG, "Couldn't keep " + src, e);
+                call.reject("Couldn't " + mode + " the file", e);
+            }
+        });
+    }
+
+    private JSObject copyIntoApp(Uri src) throws IOException, NoSuchAlgorithmException {
+        ContentResolver resolver = getContext().getContentResolver();
+        String name = safeName(describe(src).getString("name"), "Book.pdf");
+        File books = new File(getContext().getFilesDir(), "books");
+        if (!books.isDirectory() && !books.mkdirs()) throw new IOException("No app storage");
+        File tmp = new File(books, "tmp-" + UUID.randomUUID());
+        String hash;
+        try (InputStream in = resolver.openInputStream(src); OutputStream out = new FileOutputStream(tmp)) {
+            if (in == null) throw new IOException("Can't read " + src);
+            hash = copyHashing(in, out);
+        }
+        File dir = new File(books, hash);
+        File[] existing = dir.listFiles();
+        File dest;
+        if (existing != null && existing.length > 0) {
+            dest = existing[0]; // these bytes are already kept
+            if (!tmp.delete()) Log.w(TAG, "Left a temp file: " + tmp);
+        } else {
+            if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("No app storage");
+            dest = new File(dir, name);
+            if (!tmp.renameTo(dest)) throw new IOException("Couldn't store the copy");
+        }
+        String check;
+        try (InputStream in = new FileInputStream(dest)) {
+            check = copyHashing(in, null);
+        }
+        if (!check.equals(hash)) throw new IOException("The copy doesn't match the original");
+        JSObject out = new JSObject();
+        out.put("doc", describe(Uri.fromFile(dest)));
+        out.put("originalDeleted", false);
+        return out;
+    }
+
+    private JSObject moveToDocuments(Uri src, String folder) throws IOException, NoSuchAlgorithmException {
+        if (Build.VERSION.SDK_INT < 29) throw new IOException("Moving needs Android 10 or later");
+        ContentResolver resolver = getContext().getContentResolver();
+        String name = safeName(describe(src).getString("name"), "Book.pdf");
+        String location = Environment.DIRECTORY_DOCUMENTS + "/Reader/" + folder;
+        ContentValues v = new ContentValues();
+        v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+        v.put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf");
+        v.put(MediaStore.MediaColumns.RELATIVE_PATH, location);
+        v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+        Uri dest = resolver.insert(MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), v);
+        if (dest == null) throw new IOException("Couldn't create the file in Documents");
+        try {
+            String hash;
+            try (InputStream in = resolver.openInputStream(src); OutputStream out = resolver.openOutputStream(dest)) {
+                if (in == null || out == null) throw new IOException("Can't copy " + src);
+                hash = copyHashing(in, out);
+            }
+            String check;
+            try (InputStream in = resolver.openInputStream(dest)) {
+                if (in == null) throw new IOException("Can't read the copy back");
+                check = copyHashing(in, null);
+            }
+            if (!check.equals(hash)) throw new IOException("The copy doesn't match the original");
+        } catch (IOException | RuntimeException e) {
+            resolver.delete(dest, null, null); // never leave a half copy; the original is untouched
+            throw e;
+        }
+        ContentValues done = new ContentValues();
+        done.put(MediaStore.MediaColumns.IS_PENDING, 0);
+        resolver.update(dest, done, null, null);
+        // Verified: now (and only now) the original goes.
+        boolean deleted = false;
+        try {
+            deleted = DocumentsContract.isDocumentUri(getContext(), src)
+                ? DocumentsContract.deleteDocument(resolver, src)
+                : resolver.delete(src, null, null) > 0;
+        } catch (IOException | SecurityException | UnsupportedOperationException | IllegalArgumentException e) {
+            Log.w(TAG, "The original couldn't be deleted; both copies are kept: " + src, e);
+        }
+        if (deleted) {
+            try {
+                resolver.releasePersistableUriPermission(src, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (SecurityException e) {
+                // No kept grant (e.g. an "Open with" document): nothing to release.
+            }
+        }
+        JSObject out = new JSObject();
+        out.put("doc", describe(dest));
+        out.put("originalDeleted", deleted);
+        out.put("location", location);
+        return out;
+    }
+
+    /** Copies (when `out` isn't null) and returns the SHA-256 of what was read, hex. */
+    private static String copyHashing(InputStream in, OutputStream out) throws IOException, NoSuchAlgorithmException {
+        MessageDigest sha = MessageDigest.getInstance("SHA-256");
+        byte[] buf = new byte[1 << 16];
+        int n;
+        while ((n = in.read(buf)) > 0) {
+            sha.update(buf, 0, n);
+            if (out != null) out.write(buf, 0, n);
+        }
+        StringBuilder hex = new StringBuilder();
+        for (byte b : sha.digest()) hex.append(String.format("%02x", b));
+        return hex.toString();
+    }
+
+    /** A file or folder name without path characters. */
+    private static String safeName(String raw, String fallback) {
+        String s = raw == null ? "" : raw.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "-").trim();
+        if (s.length() > 80) s = s.substring(0, 80).trim();
+        return s.isEmpty() || s.equals(".") || s.equals("..") ? fallback : s;
     }
 
     /** Name and size, or no `doc` when the file is gone or access was lost. */

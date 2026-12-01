@@ -30,10 +30,26 @@ final class DocRangeHandler {
 
     private DocRangeHandler() {}
 
+    /**
+     * A copy the app keeps in its own storage (T2.4.3b, files/books/...). Any other file: path
+     * is refused, so the page can never read the app's private files through this handler.
+     */
+    private static boolean isAppBook(Context context, Uri uri) {
+        if (!"file".equals(uri.getScheme()) || uri.getPath() == null) return false;
+        try {
+            String books = new java.io.File(context.getFilesDir(), "books").getCanonicalPath() + java.io.File.separator;
+            return new java.io.File(uri.getPath()).getCanonicalPath().startsWith(books);
+        } catch (java.io.IOException e) {
+            return false;
+        }
+    }
+
     static WebResourceResponse handle(Context context, WebResourceRequest request) {
         String raw = request.getUrl().getQueryParameter("uri");
         Uri uri = raw != null ? Uri.parse(raw) : null;
-        if (uri == null || !"content".equals(uri.getScheme())) return error(400, "Bad Request");
+        if (uri == null || !("content".equals(uri.getScheme()) || isAppBook(context, uri))) {
+            return error(400, "Bad Request");
+        }
 
         ParcelFileDescriptor pfd;
         try {

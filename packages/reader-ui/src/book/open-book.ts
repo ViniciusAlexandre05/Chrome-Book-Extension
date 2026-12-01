@@ -181,6 +181,8 @@ export async function openBook(file: OpenedFile, deps: OpenBookDeps): Promise<Bo
 export async function registerBook(
   file: OpenedFile,
   deps: Pick<OpenBookDeps, 'platform' | 'repos'>,
+  /** The file is a new copy (copied or moved, T2.4.3b): the book now reads from it. */
+  { replaceHandle = false }: { replaceHandle?: boolean } = {},
 ): Promise<Book> {
   const { platform, repos } = deps;
   const doc = await openPdfDocument(file, platform);
@@ -205,9 +207,14 @@ export async function registerBook(
         handleKey: null,
         lastPosition: null,
       }));
-    if (!book.handleKey) {
+    if (!book.handleKey || replaceHandle) {
       const key = await platform.persistHandle(file);
-      if (key) book = await repos.books.update(book.id, { handleKey: key });
+      if (key && key !== book.handleKey) {
+        const old = book.handleKey;
+        book = await repos.books.update(book.id, { handleKey: key });
+        // The old place (moved away, or now copied): its kept access isn't needed any more.
+        if (old) await platform.forgetHandle(old).catch(() => {});
+      }
     }
     return book;
   } finally {

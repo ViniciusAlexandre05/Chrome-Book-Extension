@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Book, Folder, FolderItem } from '@reader/core';
-import { PDF_FILE_OPTIONS } from '@reader/core';
+import { PDF_FILE_OPTIONS, type KeepMode, type OpenedFile } from '@reader/core';
 import { useRepos, useTheme } from '../app-context';
 import { usePlatform } from '../platform-context';
-import { registerBook } from '../book/open-book';
+import { addPdfs } from './add-pdfs';
+import { addPdfsMessage } from './add-pdfs-message';
+import { KeepChoice } from './KeepChoice';
 import { lastOpened, useBookThumbs, useThumbFilter } from './book-thumbs';
 import { AddBooks } from './AddBooks';
 import { FolderForm } from './FolderForm';
@@ -36,6 +38,8 @@ export function FolderView({
   /** Adding picked PDFs: "Adding 2 of 5…" (each is read for its identity, not opened). */
   const [adding, setAdding] = useState('');
   const platform = usePlatform();
+  /** Picked files waiting for "where should they be kept?" (hosts that can copy or move). */
+  const [pending, setPending] = useState<{ files: OpenedFile[]; modes: KeepMode[] } | null>(null);
   const back = useRef(onBack);
   back.current = onBack;
   const bookList = data ? [...data.books.values()] : null;
@@ -69,6 +73,16 @@ export function FolderView({
     void repos.folders.opened(folderId).catch(() => {}); // "last opened" only: not worth a toast
     load().catch(fail('The folder couldn’t be loaded.'));
   }, [repos, folderId, load, fail]);
+
+  async function addPicked(files: readonly OpenedFile[], how: KeepMode) {
+    const current = data?.folder;
+    if (!current) return;
+    const result = await addPdfs(files, how, current, { platform, repos }, (done, total) =>
+      setAdding(done < total ? `Adding ${done + 1} of ${total}…` : ''),
+    );
+    await load();
+    setError(addPdfsMessage(result) ?? '');
+  }
 
   if (!data) return null;
   const { folder, items, books } = data;
@@ -155,30 +169,12 @@ export function FolderView({
               const files = platform.openFiles
                 ? await platform.openFiles(PDF_FILE_OPTIONS)
                 : [await platform.openFile(PDF_FILE_OPTIONS)].filter((f) => f !== null);
-              let failed = 0;
-              for (const [i, file] of files.entries()) {
-                setAdding(`Adding ${i + 1} of ${files.length}…`);
-                try {
-                  const book = await registerBook(file, { platform, repos });
-                  await repos.folderItems.add(folderId, 'book', book.id);
-                } catch (err) {
-                  if (import.meta.env.DEV) console.error(err);
-                  failed++;
-                }
-              }
-              setAdding('');
-              await load();
-              if (failed > 0) {
-                setError(
-                  failed === 1
-                    ? 'One file couldn’t be added (not a readable PDF?).'
-                    : `${failed} files couldn’t be added (not readable PDFs?).`,
-                );
-              }
-            })().catch((err: unknown) => {
-              setAdding('');
-              fail('The files couldn’t be added.')(err);
-            });
+              if (files.length === 0) return;
+              const modes = (await platform.keepModes?.()) ?? [];
+              // Only one way to keep them (the web): no question to ask.
+              if (modes.length === 0) await addPicked(files, 'place');
+              else setPending({ files, modes });
+            })().catch(fail('The files couldn’t be added.'));
           }}
         >
           Add PDFs…
@@ -188,6 +184,21 @@ export function FolderView({
         </button>
         {adding && <span role="status">{adding}</span>}
       </div>
+      {pending && (
+        <KeepChoice
+          count={pending.files.length}
+          folderName={folder.name}
+          modes={pending.modes}
+          onCancel={() => {
+            for (const f of pending.files) platform.closeFile(f);
+            setPending(null);
+          }}
+          onChoose={(how) => {
+            setPending(null);
+            addPicked(pending.files, how).catch(fail('The files couldn’t be added.'));
+          }}
+        />
+      )}
       {mode === 'add' && (
         <AddBooks
           exclude={new Set(books.keys())}

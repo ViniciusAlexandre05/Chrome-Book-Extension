@@ -44,6 +44,21 @@ export interface OpenFileOptions {
   readonly extensions?: readonly string[];
 }
 
+/**
+ * Where a picked book is kept when it's added to a folder (T2.4.3b, user decision 2026-11-27):
+ * where it is (read in place), a copy in the app's storage, or moved into a visible device
+ * folder (the original deleted after the copy is verified).
+ */
+export type KeepMode = 'place' | 'copy' | 'move';
+
+export interface KeptFile {
+  readonly file: OpenedFile;
+  /** Move only: false when the original couldn't be deleted (both copies are kept). */
+  readonly originalDeleted: boolean;
+  /** Move only: the visible folder it went to, e.g. "Documents/Reader/Robotics". */
+  readonly location?: string;
+}
+
 export const PDF_FILE_OPTIONS: OpenFileOptions = {
   description: 'PDF documents',
   mimeTypes: ['application/pdf'],
@@ -95,6 +110,13 @@ export interface Platform {
    * Optional: hosts without it fall back to `openFile`.
    */
   openFiles?(options?: OpenFileOptions): Promise<OpenedFile[]>;
+  /** The keep modes this host offers besides 'place' (absent: only 'place'). */
+  keepModes?(): Promise<KeepMode[]>;
+  /**
+   * Copies or moves a picked file (T2.4.3b). The result reads from the new place; the given
+   * file is closed. Move deletes the original only after checking the copy.
+   */
+  keepFile?(file: OpenedFile, mode: 'copy' | 'move', folderName: string): Promise<KeptFile>;
   /** Open a remote (or `file://`) URL; bytes are fetched lazily by range where supported. */
   openUrl(url: string): Promise<OpenedFile>;
   /** After `openUrl` failed: why, as far as the host can tell. */

@@ -2048,3 +2048,40 @@
   gap: var(--space-2);
   min-height: var(--control-height);
 }
+
+/* Keep / copy / move, asked when adding PDFs to a folder (T2.4.3b). */
+.keep-choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.keep-choice legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+}
+
+.keep-choice label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+.keep-choice input {
+  margin-top: 0.25em;
+}
+
+.keep-choice__label {
+  display: block;
+  font-weight: 600;
+}
+
+.keep-choice__hint {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}

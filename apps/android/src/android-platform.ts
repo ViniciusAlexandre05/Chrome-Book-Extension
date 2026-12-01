@@ -21,6 +21,14 @@ export interface NativeBridge {
   pickPdf(): Promise<NativeDoc | null>;
   /** The picker with several documents allowed, of these types (none given: any type). `[]` on cancel. */
   pickDocs(mimeTypes: readonly string[]): Promise<NativeDoc[]>;
+  /** Moving into Documents is possible (Android 10+). */
+  canMove(): Promise<boolean>;
+  /** Copy into app storage or move into Documents/Reader/<folder> (verified before deleting). */
+  keep(
+    uri: string,
+    mode: 'copy' | 'move',
+    folder: string,
+  ): Promise<{ doc: NativeDoc; originalDeleted: boolean; location?: string }>;
   /** Current name and size, or `null` if the document is gone or access was lost. */
   stat(uri: string): Promise<NativeDoc | null>;
   /** Keeps read access across restarts. False when the sender didn't allow it. */
@@ -60,6 +68,8 @@ export function createAndroidPlatform(env: AndroidEnv): Platform {
   const { web, native } = env;
   /** Open documents by OpenedFile id; other ids belong to the web platform. */
   const docs = new Map<string, NativeDoc>();
+  /** Copies the app made (its storage, or its own Documents files): no grant to persist. */
+  const owned = new Set<string>();
   let awake = 0;
 
   function register(doc: NativeDoc): OpenedFile {
@@ -90,6 +100,28 @@ export function createAndroidPlatform(env: AndroidEnv): Platform {
       return (await native.pickDocs(types)).map(register);
     },
 
+    async keepModes() {
+      return (await native.canMove()) ? ['copy', 'move'] : ['copy'];
+    },
+
+    async keepFile(file, mode, folderName) {
+      const doc = docs.get(file.id);
+      if (!doc) throw new PlatformError('io', `"${file.name}" can't be copied from here`);
+      let kept;
+      try {
+        kept = await native.keep(doc.uri, mode, folderName);
+      } catch (cause) {
+        throw new PlatformError('io', `Couldn't ${mode} "${file.name}"`, { cause });
+      }
+      docs.delete(file.id);
+      owned.add(kept.doc.uri);
+      return {
+        file: register(kept.doc),
+        originalDeleted: kept.originalDeleted,
+        ...(kept.location ? { location: kept.location } : {}),
+      };
+    },
+
     async readRange(file, start, end) {
       const doc = docs.get(file.id);
       if (!doc) return web.readRange(file, start, end);
@@ -109,6 +141,7 @@ export function createAndroidPlatform(env: AndroidEnv): Platform {
     async persistHandle(file) {
       const doc = docs.get(file.id);
       if (!doc) return web.persistHandle(file);
+      if (owned.has(doc.uri)) return DOC_HANDLE_PREFIX + doc.uri;
       // Picked documents always allow it; "Open with" senders may not (then: choose again later).
       return (await native.persist(doc.uri)) ? DOC_HANDLE_PREFIX + doc.uri : null;
     },

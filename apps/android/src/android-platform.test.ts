@@ -44,10 +44,24 @@ function fakeNative() {
     orientation: 'auto' as string,
     pending: null as NativeDoc | null,
     pickedMany: [] as NativeDoc[],
+    canMove: true,
+    keepFails: false,
+    kept_: [] as [string, string, string][],
     pickedTypes: [] as readonly string[],
   };
   const native: NativeBridge = {
     pickPdf: async () => state.picked,
+    canMove: async () => state.canMove,
+    async keep(uri, mode, folder) {
+      state.kept_.push([uri, mode, folder]);
+      if (state.keepFails) throw new Error('disk full');
+      const where = mode === 'move' ? `content://media/${folder}/1` : 'file:///data/books/h/a.pdf';
+      return {
+        doc: { uri: where, name: 'Craig.pdf', size: BOOK.size },
+        originalDeleted: mode === 'move',
+        ...(mode === 'move' ? { location: `Documents/Reader/${folder}` } : {}),
+      };
+    },
     pickDocs: async (mimeTypes) => {
       state.pickedTypes = mimeTypes;
       return state.pickedMany;
@@ -103,6 +117,29 @@ function setup() {
 }
 
 describe('createAndroidPlatform', () => {
+  it('copies or moves a picked book (T2.4.3b); the copy is read and remembered without a grant', async () => {
+    const { platform, state, reads } = setup();
+    expect(await platform.keepModes!()).toEqual(['copy', 'move']);
+    state.canMove = false;
+    expect(await platform.keepModes!()).toEqual(['copy']);
+
+    const picked = (await platform.openFile()) as OpenedFile;
+    const moved = await platform.keepFile!(picked, 'move', 'Robotics');
+    expect(state.kept_).toEqual([[BOOK.uri, 'move', 'Robotics']]);
+    expect(moved).toMatchObject({ originalDeleted: true, location: 'Documents/Reader/Robotics' });
+    await platform.readRange(moved.file, 0, 8);
+    expect(reads).toEqual([['content://media/Robotics/1', 0, 8]]);
+    // An app-made copy needs no persistable grant: its key comes straight back.
+    expect(await platform.persistHandle(moved.file)).toBe('android-doc:content://media/Robotics/1');
+    expect(state.kept.size).toBe(0);
+
+    state.keepFails = true;
+    const again = (await platform.openFile()) as OpenedFile;
+    await expect(platform.keepFile!(again, 'copy', 'Robotics')).rejects.toMatchObject({
+      code: 'io',
+    });
+  });
+
   it('picks several documents at once, each read in place (T2.4.3)', async () => {
     const { platform, state, reads } = setup();
     const other = { uri: 'content://docs/b2', name: 'Spong.pdf', size: 1000 };

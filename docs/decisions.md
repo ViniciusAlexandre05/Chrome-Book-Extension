@@ -528,3 +528,10 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **`registerBook`** puts a PDF in the library without opening the reader: PDF.js reads only its identity (fingerprint, metadata title, page count). It reuses an existing book with the same fingerprint, keeps file access (keep in place), and leaves `lastOpenedAt` at 0, shown as "Not opened yet". Page sizes and the hash come on the first real open, as for any book.
 - Several files are added one after another with "Adding 2 of 5…". A failure counts toward one calm message, and the others still go in.
 - T2.4.3 is split: a (this), b (copy / move, Android native), c (images and other files).
+
+## T2.4.3b Copy / Move PDFs into a folder (2026-12-01)
+- **Asked once per batch** after picking: "Keep where they are" (default), "Copy into the app", or "Move to Documents/Reader/<folder>". Only hosts with `Platform.keepFile` ask (Android); the web keeps in place without a question.
+- **Copy** goes to app storage, `files/books/<sha256>/<original name>`: the same bytes are stored once, and the copy is read back and hashed before use. The book's handle now points to the copy (`registerBook({ replaceHandle })`), and the old grant is released.
+- **Move** (Android 10+, no storage permission: MediaStore with RELATIVE_PATH `Documents/Reader/<folder>`, IS_PENDING while writing) is the one path that deletes a user's PDF (user decision 2026-11-27). Order: copy while hashing, read the copy back and hash it, compare, and only then delete the original with `DocumentsContract.deleteDocument`. On a mismatch or error the partial copy is deleted and the original is untouched. If the original can't be deleted (provider refuses), both are kept and the user is told so. Android 7–9 offers Copy only.
+- **Range handler:** `file:` URIs are served only inside the app's `files/books/` (canonical path check), so the page can't read other private files.
+- **Folder names** are sanitized for the file system (`/\\:*?"<>|` and control characters become "-", max 80 characters).

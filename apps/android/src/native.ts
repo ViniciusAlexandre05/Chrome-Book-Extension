@@ -6,6 +6,12 @@ import type { NativeBridge, NativeDoc } from './android-platform';
 interface ReaderNativePlugin {
   pickPdf(): Promise<{ doc?: NativeDoc }>;
   pickDocs(options: { mimeTypes: string[] }): Promise<{ docs: NativeDoc[] }>;
+  canMove(): Promise<{ ok: boolean }>;
+  keep(options: {
+    uri: string;
+    mode: 'copy' | 'move';
+    folder: string;
+  }): Promise<{ doc: NativeDoc; originalDeleted: boolean; location?: string }>;
   stat(options: { uri: string }): Promise<{ doc?: NativeDoc }>;
   persist(options: { uri: string }): Promise<{ ok: boolean }>;
   release(options: { uri: string }): Promise<void>;
@@ -24,6 +30,8 @@ export function nativeBridge(): NativeBridge {
     pickPdf: async () => (await ReaderNative.pickPdf()).doc ?? null,
     pickDocs: async (mimeTypes) =>
       (await ReaderNative.pickDocs({ mimeTypes: [...mimeTypes] })).docs,
+    canMove: async () => (await ReaderNative.canMove()).ok,
+    keep: (uri, mode, folder) => ReaderNative.keep({ uri, mode, folder }),
     stat: async (uri) => (await ReaderNative.stat({ uri })).doc ?? null,
     persist: async (uri) => (await ReaderNative.persist({ uri })).ok,
     release: (uri) => ReaderNative.release({ uri }),
