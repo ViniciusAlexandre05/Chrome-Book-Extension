@@ -124,7 +124,7 @@
       }
     },
     "scroll-1000-inked": {
-      "spec": "§5.4 Scrolling holds 60 fps with ink on 200 pages, T1.5.4",
+      "spec": "§5.4 Scrolling holds 60 fps with dense ink loaded from storage on 200 pages, T1.5.5",
       "metrics": {
         "frameP95Ms": {
           "max": 17.5

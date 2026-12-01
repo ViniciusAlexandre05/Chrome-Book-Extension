@@ -240,7 +240,7 @@ export function BookView({
     return () => {
       window.removeEventListener('pagehide', away);
       document.removeEventListener('visibilitychange', onVisibility);
-      void ink.destroy();
+      void ink.close();
     };
   }, [ink]);
   const markerJournal = useMemo(

@@ -2,33 +2,7 @@
 
 **Read this right after `CLAUDE.md`.** It holds what a new agent session needs to continue the work: where the project stands, what the user has decided, how they like to work, and what past sessions learned the hard way. Keep it current: update it at the end of every task, in the same commit as the completion note.
 
-_Last updated: 2026-12-01, user stopped the session mid-T1.5.5 (see "Interrupted work" below)._
-
-## Interrupted work (read first, then delete this section once resumed)
-- **Stopped by the user on 2026-11-30 in T1.5.5 (ink persistence).** Branch `t1.5.5-ink-persistence`, commit `c474b9a` (WIP, not merged into `main`).
-- **Done on that branch:**
-  - `reader-ui/src/ink/ink-journal.ts`: a synchronous localStorage journal of unsaved pages.
-  - `InkController` persistence: `show`/`hide` per page with a view count, load on show, a 1 s debounced save, saves chained per page, `journalNow`, `flush`, `destroy`; a broken record is never overwritten.
-  - The scroller calls `ink.show`/`ink.hide` in `createSlot`/`removeSlot`.
-  - BookView wires the `repos.pageInk` backend and flushes on pagehide, on hide, and on unmount.
-  - `ink-controller.test.ts` (11 tests) passes.
-- **Failing (the next step):**
-  - In `e2e/web-harness/ink.spec.ts`, two tests fail: "ink survives an immediate reload" and "ink of a page scrolled far away is unloaded, and back". The strokes don't come back after a reload or a scroll back.
-  - Not debugged yet. Suspects:
-    1. `createSlot` calls `ink.show()` before `this.slots.set(page, slot)`, so the load's `emit(page, null)` may find no slot. It is async, though, so it's more likely the other two.
-    2. `load()` never runs because `loaded` was already set by an earlier path.
-    3. `commit()` only marks a page dirty once it is `loaded`. Ink drawn before the load finished is merged at load time, which is fine, but check that `changed()` really schedules the save and the journal.
-  - Start by logging `backend.save` / `backend.load` calls in the e2e.
-- **Still to do in T1.5.5 after that:**
-  - ⚡ `scroll-1000-inked` bench: put 200 inked pages in IndexedDB (encode with core `encodeStrokes` + `handwriting()` from `core/src/ink/test-strokes.ts` in node, write via `page.evaluate`), reload, scroll like `bench/scenarios/scroll.ts`. Budget is already in `bench/budgets.json`.
-  - Storage check: ≤ 20 MB for the synthetic stress book.
-  - Docs, and the usual commits and merge.
-- **Done since the interruption** (user requests 2026-12-01, on `main`): T2.2.9, equation hotspots in the right place (page box offset and rotation; index version 3), and T2.2.10, the link hint option. The T1.5.5 branch predates them: rebase it on `main` before continuing.
-- **Then:**
-  1. T1.5.6 toolbar (pen, highlighter, eraser, 4 colors, 2 widths, undo/redo; move the highlighter-multiply e2e there).
-  2. 2.3 S Pen.
-  3. 2.4 folders.
-- Also unmeasured, on branch `t2.2.3b-portrait-fling`: an experiment that skips renders above 8 px/ms. It needs the tablet.
+_Last updated: 2026-12-01, T1.5.5 done (ink is saved); next T1.5.6 ink toolbar._
 
 ## Where we are
 - **Current focus: the Android app (v2).** On 2026-11-26 the user asked to focus on Android and make it "usable and efficient", before the v1 gate. See `docs/decisions.md` "v2 started before the v1 gate".
@@ -41,10 +15,11 @@ _Last updated: 2026-12-01, user stopped the session mid-T1.5.5 (see "Interrupted
   - Wake the screen with `adb shell input keyevent KEYCODE_WAKEUP`.
   - Test only with synthetic fixtures pushed to `/sdcard/Download/reader-test-*.pdf` (media-scan them). Never open the user's own books.
 - **User-requested, in order (2026-11-27):** T2.2.6 marker management ✓, T2.2.5 page text quality ✓, T2.2.7 printed page numbers ✓, T2.2.8 numbered chapters ✓; now the roadmap below. Folder add flow: keep in place / copy / move (see decisions.md).
+- **User-requested 2026-12-01:** T2.2.9 equation hotspots in the right place (page box offset and rotation; INDEX_VERSION 3) ✓, T2.2.10 link hint option ✓. **On the tablet next time:** ask the user whether hotspots in their own books now line up.
 - **Next for Android, in order:**
   0. T2.2.4 ✓ (keep screen on with an idle limit, rotation lock). **On the tablet next time:** check Appearance → Screen → Rotation locks the app, and that the screen stays on.
   1. **T2.2.3b (needs the tablet): portrait fling ≤ 22 ms p95** (now 33–50; landscape 16.8 ✓, pinch ✓ in T2.2.3a). See IMPLEMENTATION.md for the profile and ideas. Device scripts in `scripts/device/` (`fling.cjs`, `profile-fling.cjs` swipe along the current orientation; `trace-fling.cjs`, `pinch.cjs`). Rebuild + reinstall + reopen the test book: build:android, adb install -r, launch, forward :9333, click the "reader-test-long-book" library entry.
-  2. Ink: T1.5.3 ✓, T1.5.4 ✓ (rendering, ⚡ ink-latency p95 16.7 ms), T1.5.5 **in progress** (see above), T1.5.6, then 2.3 (S Pen). When the tablet is away (user said 2026-11-30: "continue implementing without the tablet"), go on with these and leave device measurements for later.
+  2. Ink: T1.5.3 ✓, T1.5.4 ✓ (rendering, ⚡ ink-latency p95 16.7 ms), T1.5.5 ✓ (ink saved per page + journal; ⚡ scroll-1000-inked 16.8 ms), **T1.5.6 next** (pen, highlighter, eraser, 4 colors, 2 widths, undo/redo; move the highlighter-multiply e2e there), then 2.3 (S Pen). When the tablet is away (user said 2026-11-30: "continue implementing without the tablet"), go on with these and leave device measurements for later.
   - Two/three-finger tap gestures (`input.gestures`) are settings only, not wired yet (part of "tablet gestures" in 2.2).
   3. Then 2.4 onward.
 - **v1 still open:** T1.5.3–T1.5.4 (shared with Android) and Phase 1.7. Phases 1.0–1.4, T1.5.1 and T1.5.2 are done.

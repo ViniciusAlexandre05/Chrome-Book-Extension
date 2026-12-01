@@ -358,12 +358,13 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
   - Acceptance: ⚡ `ink-latency` (synthetic pointer events) shows no frame over budget; ⚡ `scroll-1000-inked` (200 inked pages) holds the scroll budgets.
   - _Done 2026-11-30 · eccf6fd · Core `strokeOutline` (perfect-freehand) + Path2D cache; ink baked into the page canvas and detail overlay after the page bitmap; wet layer per pane drawn in the pointer handler; highlighter multiply/screen by theme. ⚡ ink-latency p95 16.7 ms, 0 dropped frames, 0 long tasks; scroll-1000 and theme-switch unchanged. `scroll-1000-inked` moved to T1.5.5 (needs ink loaded from storage)._
 
-- [ ] **T1.5.5 Ink persistence** 🧪
+- [x] **T1.5.5 Ink persistence** 🧪
   - Spec: §5.1.
   - One `PageInk` record per page.
   - Ink is loaded when a page becomes visible and unloaded when it leaves.
   - Writes are debounced 1 s and flushed when the page leaves the view or the tab is hidden (`visibilitychange`).
   - Acceptance: e2e test — draw, reload immediately, and the stroke is there. Storage for the synthetic stress book is ≤ 20 MB. ⚡ `scroll-1000-inked` (200 inked pages, from T1.5.4) holds the scroll budgets.
+  - _Done 2026-12-01 · HASH · Per-page records, load on show / drop on hide, 1 s debounced saves plus a synchronous localStorage journal. Surprise: a permanent `destroyed` flag broke everything under StrictMode's remount (now `close()`). Dense 1,000-page book ≈ 7.6 MB. ⚡ scroll-1000-inked p95 16.8 ms, 0 long tasks._
 
 - [ ] **T1.5.6 Ink toolbar & presets**
   - Pen, highlighter, eraser, 4 palette slots, 2 widths, undo/redo.

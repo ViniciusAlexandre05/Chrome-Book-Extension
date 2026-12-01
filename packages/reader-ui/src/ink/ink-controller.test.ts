@@ -192,7 +192,28 @@ describe('InkController persistence', () => {
     t.ink.commit(0, line(0), STYLE);
     await vi.runAllTimersAsync();
     t.ink.undo();
-    await t.ink.destroy();
+    await t.ink.close();
     expect(t.saves.at(-1)).toEqual([0, null]);
+  });
+
+  it('a page without ink loads silently (no repaint of plain pages)', async () => {
+    const t = setup();
+    const seen: number[] = [];
+    t.ink.subscribe((p) => seen.push(p));
+    t.ink.show(3);
+    await vi.runAllTimersAsync();
+    expect(seen).toEqual([]);
+    expect(t.ink.dirty(3)).toBe(false);
+  });
+
+  it('keeps loading and saving after close (StrictMode closes and reuses the controller)', async () => {
+    const t = setup({ 8: stored(0) });
+    await t.ink.close();
+    t.ink.show(8);
+    await vi.runAllTimersAsync();
+    expect(t.ink.strokes(8)).toHaveLength(1);
+    t.ink.commit(8, line(50), STYLE);
+    await vi.runAllTimersAsync();
+    expect(t.saves).toEqual([[8, expect.any(Number) as number]]);
   });
 });

@@ -1,7 +1,7 @@
 import type { Scenario } from '../lib/context.ts';
 import { openCold, openWarm } from './open.ts';
 import { placeholder } from './placeholder.ts';
-import { scroll1000, scroll1000Night } from './scroll.ts';
+import { scroll1000, scroll1000Inked, scroll1000Night } from './scroll.ts';
 import { themeSwitch } from './theme.ts';
 import { indexNearby } from './index-nearby.ts';
 import { eqPopup } from './eq-popup.ts';
@@ -16,6 +16,7 @@ export const scenarios: Scenario[] = [
   openWarm,
   scroll1000,
   scroll1000Night,
+  scroll1000Inked,
   themeSwitch,
   indexNearby,
   eqPopup,

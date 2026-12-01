@@ -1,3 +1,6 @@
+import { simplifyStroke } from './simplify.ts';
+import type { InkStroke } from './stroke.ts';
+
 /**
  * Synthetic pen strokes for ink tests and micro-benchmarks (not shipped code paths).
  *
@@ -24,4 +27,20 @@ export function handwriting(seed: number, n: number, curl: number, x = 100, y = 
     out.push(x, y, 0.4 + rand() * 0.2);
   }
   return Float32Array.from(out);
+}
+
+/**
+ * A densely written page for storage and scroll stress tests: 60 handwriting strokes of 150 pen
+ * samples (~1.2 s of writing each; every tenth a highlighter), thinned on commit like every
+ * stroke (§5.1). Fits a letter page.
+ */
+export function denseInkPage(seed: number): InkStroke[] {
+  return Array.from({ length: 60 }, (_, i) => ({
+    tool: i % 10 === 9 ? ('highlighter' as const) : ('pen' as const),
+    slot: i % 4,
+    width: i % 10 === 9 ? 12 : 1,
+    points: simplifyStroke(
+      handwriting(seed * 100 + i + 1, 150, 0.15, 50 + (i % 6) * 80, 60 + Math.floor(i / 6) * 60),
+    ),
+  }));
 }

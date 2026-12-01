@@ -84,7 +84,6 @@ export class InkController {
   private readonly broken = new Set<number>();
   private readonly timers = new Map<number, ReturnType<typeof setTimeout>>();
   private journalTimer: ReturnType<typeof setTimeout> | null = null;
-  private destroyed = false;
 
   constructor(
     presets: { pen: readonly InkPreset[]; highlighter: readonly InkPreset[] },
@@ -228,14 +227,14 @@ export class InkController {
     await Promise.all([...this.models.keys()].map((p) => this.flushPage(p)));
   }
 
-  /** The book is closing: journal and save what's unsaved, stop timers. */
-  async destroy(): Promise<void> {
+  /**
+   * The view closing: journal and save what's unsaved now. The controller stays usable: React
+   * StrictMode unmounts and remounts the same memoized controller, and a permanent "destroyed"
+   * flag silently turned every later load and save into a no-op.
+   */
+  async close(): Promise<void> {
     this.journalNow();
-    const done = this.flush();
-    this.destroyed = true;
-    for (const t of this.timers.values()) clearTimeout(t);
-    this.timers.clear();
-    await done;
+    await this.flush(); // flushPage clears each page's pending timer
   }
 
   /** Whether `page` has changes not yet saved to IndexedDB. */
@@ -264,7 +263,6 @@ export class InkController {
         this.broken.add(page);
         persist.onError(err);
       }
-      if (this.destroyed) return;
       const drawn = this.models.get(page);
       let model: PageInkModel;
       if (drawn && drawn.size > 0 && stored) {
@@ -276,7 +274,9 @@ export class InkController {
       if (model === stored || (!stored && model.size === 0)) {
         this.clean.set(page, { model, rev: model.revision });
       } else this.changed(page);
-      this.emit(page, null);
+      // Only pages with ink repaint: a full repaint of every page shown doubled the work of
+      // opening a book (theme-switch bench: a 50 ms long task).
+      if (model.size > 0) this.emit(page, null);
     })()
       .catch(persist.onError)
       .finally(() => this.loading.delete(page));
@@ -285,7 +285,7 @@ export class InkController {
 
   /** A page was edited: save it after a pause, journal it right after this task. */
   private changed(page: number): void {
-    if (!this.persist || this.destroyed || !this.loaded.has(page)) return;
+    if (!this.persist || !this.loaded.has(page)) return;
     const old = this.timers.get(page);
     if (old) clearTimeout(old);
     this.timers.set(
