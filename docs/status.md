@@ -5,7 +5,7 @@
 _Last updated: 2026-12-01, T2.7.1 done (in-app updates from GitHub Releases, v0.2.0 released); next T2.4.3c images and other files._
 
 ## Where we are
-- **In-app updates (T2.7.1, user request 2026-12-01) ✓.** The tablet runs release **v0.2.0**, installed from GitHub. **Releasing:** bump versionName/versionCode in `app/build.gradle`, add a CHANGELOG section, commit, `READER_JDK=... node scripts/release-android.ts <v>` (`--dry-run` first). The signing key is `C:/Users/vinic/Documents/Reader-signing-key/reader-signing.keystore` via `apps/android/android/local.properties` (never commit or publish it). Kotlin updater tests: `node scripts/gradle.ts :updater:test`.
+- **In-app updates (T2.7.1, user request 2026-12-01) ✓.** The tablet runs **v0.2.1-test1**, updated from inside the app (verified end to end, data intact). Google Play Protect flags each in-app update as a harmful app; the user taps *More details › Install anyway* (see decisions.md T2.7.1). The fix for the UI staying "installing" after a Play Protect block is in main and ships with the next release (bump to 0.2.1 / code 4 or later). **Releasing:** bump versionName/versionCode in `app/build.gradle`, add a CHANGELOG section, commit, `READER_JDK=... node scripts/release-android.ts <v>` (`--dry-run` first). The signing key is `C:/Users/vinic/Documents/Reader-signing-key/reader-signing.keystore` via `apps/android/android/local.properties` (never commit or publish it). Kotlin updater tests: `node scripts/gradle.ts :updater:test`.
 - **Current focus: the Android app (v2).** On 2026-11-26 the user asked to focus on Android and make it "usable and efficient", before the v1 gate. See `docs/decisions.md` "v2 started before the v1 gate".
 - **Done for Android:**
   - T2.1.1: the shell.

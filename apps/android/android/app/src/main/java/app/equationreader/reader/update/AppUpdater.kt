@@ -23,6 +23,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -70,6 +71,8 @@ object AppUpdater {
     private var job: Job? = null
     /** Downloaded APK waiting for "Install unknown apps" to be allowed. */
     private var pending: File? = null
+    /** The install session waiting for Android's answer, or -1. */
+    private var session = -1
     private var code = 0
 
     @Volatile
@@ -102,6 +105,7 @@ object AppUpdater {
                 when (e) {
                     InstallEvent.WaitingForUser -> set { it.copy(installing = true) }
                     is InstallEvent.Finished -> set {
+                        session = -1
                         val ok = e.status == PackageInstaller.STATUS_SUCCESS
                         it.copy(
                             installing = false,
@@ -230,9 +234,27 @@ object AppUpdater {
         set { it.copy(installing = true, info = null) }
         scope.launch {
             try {
-                withContext(Dispatchers.IO) { ApkInstaller.install(app, apk) }
+                session = withContext(Dispatchers.IO) { ApkInstaller.install(app, apk) }
             } catch (e: Exception) {
                 set { it.copy(installing = false, error = "Android could not start the install (${e.message}).") }
+            }
+        }
+    }
+
+    /**
+     * Play Protect can end an install without the session reporting back (seen on the tablet):
+     * the UI would stay "installing" with every button disabled. Shortly after coming back, a
+     * session Android no longer knows means it ended without a result.
+     */
+    private fun checkDroppedSession() {
+        if (!ui.installing || session < 0) return
+        val id = session
+        scope.launch {
+            delay(2_000) // the result broadcast can arrive just after the resume
+            if (session != id || !ui.installing) return@launch
+            if (app.packageManager.packageInstaller.getSessionInfo(id) == null) {
+                session = -1
+                set { it.copy(installing = false, error = "The update was not installed. $PLAY_PROTECT_HINT") }
             }
         }
     }
@@ -240,6 +262,7 @@ object AppUpdater {
     /** Back from Android's settings or install prompt. */
     fun onResume() {
         if (!::app.isInitialized) return
+        checkDroppedSession()
         val apk = pending ?: return
         if (canInstall()) {
             startInstall(apk)

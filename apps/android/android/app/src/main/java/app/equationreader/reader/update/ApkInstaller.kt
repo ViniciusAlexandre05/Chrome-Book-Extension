@@ -44,9 +44,14 @@ class UpdateInstallReceiver : BroadcastReceiver() {
     }
 }
 
+/** Play Protect may block a sideloaded app it doesn't know (seen on the tablet, T2.7.1). */
+const val PLAY_PROTECT_HINT =
+    "If Google Play Protect blocked it: tap Install again, then More details › Install anyway."
+
 object ApkInstaller {
     /** Hands [apk] to Android's package installer; the result arrives through [InstallEvents]. */
-    fun install(context: Context, apk: File) {
+    /** Returns the session id, to tell later whether Android dropped the session without a result. */
+    fun install(context: Context, apk: File): Int {
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(context.packageName)
@@ -63,6 +68,7 @@ object ApkInstaller {
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
             session.commit(PendingIntent.getBroadcast(context, id, intent, flags).intentSender)
         }
+        return id
     }
 
     /** Plain text for an install result. */
@@ -73,7 +79,7 @@ object ApkInstaller {
             "Android refused the update: it is signed with a different key than the installed Reader. " +
                 "Updates only install over a Reader built with the same key."
         PackageInstaller.STATUS_FAILURE_STORAGE -> "Not enough space to install the update."
-        PackageInstaller.STATUS_FAILURE_BLOCKED -> "Android blocked the install" + (detail?.let { " ($it)" } ?: "") + "."
+        PackageInstaller.STATUS_FAILURE_BLOCKED -> "Android blocked the install" + (detail?.let { " ($it)" } ?: "") + ". " + PLAY_PROTECT_HINT
         PackageInstaller.STATUS_FAILURE_INVALID -> "The downloaded file is not a valid Reader update. Try again."
         else -> "Android could not install the update" + (detail?.let { " ($it)" } ?: "") + "."
     }
