@@ -11,3 +11,4 @@ playwright-report/
 Thumbs.db
 # Screenshots of copyrighted textbook pages (reference only, never committed)
 /Screenshot*.png
+/build/

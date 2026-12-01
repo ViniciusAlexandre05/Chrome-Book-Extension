@@ -1,0 +1,27 @@
+{
+    "schema":  1,
+    "tag":  "v0.1.2",
+    "date":  "2026-11-24",
+    "notes":  "Android 0.1.2 and PC 0.1.2.\n\n- **New feature**: what it does, in one or two lines; long lines\n  wrap like this in CHANGELOG.md.\n- Settings › Updates: the app's own text (PowerShell's ConvertTo-Json escapes quotes like this).",
+    "android":  {
+                    "versionCode":  6,
+                    "versionName":  "0.1.2",
+                    "minSdk":  28,
+                    "asset":  "MyApp-0.1.2-debug.apk",
+                    "size":  59843285,
+                    "sha256":  "c0299a54142cca59a11b104df7fd429f71f06d6e05305c946c36e1f4a4369c56"
+                },
+    "desktop":  {
+                    "version":  "0.1.2",
+                    "msi":  {
+                                "asset":  "MyApp-0.1.2-windows.msi",
+                                "size":  101396544,
+                                "sha256":  "ebb6e87af49de6875a584a2fba516ec9dd90b71066b5342cab0654e840034a64"
+                            },
+                    "portable":  {
+                                     "asset":  "MyApp-0.1.2-windows-portable.zip",
+                                     "size":  100347062,
+                                     "sha256":  "a9667a5cfb79a0b195998f54255c1874542b7a483f5fdf7238d4af14b65e2a85"
+                                 }
+                }
+}

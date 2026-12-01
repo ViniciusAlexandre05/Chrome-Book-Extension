@@ -1,5 +1,6 @@
 import {
   checkRange,
+  type AppUpdates,
   PlatformError,
   type OpenedFile,
   type OrientationLock,
@@ -54,6 +55,8 @@ export interface AndroidEnv {
   readonly randomId: () => string;
   /** Where errors that have no UI to show them go (dev log). */
   readonly report: (error: unknown) => void;
+  /** In-app updates from GitHub Releases (T2.7.1); absent in tests. */
+  readonly updates?: AppUpdates;
 }
 
 /** Handle keys of documents the app keeps access to (other keys belong to the web platform). */
@@ -87,6 +90,7 @@ export function createAndroidPlatform(env: AndroidEnv): Platform {
   return {
     ...web,
     kind: 'android',
+    ...(env.updates ? { updates: env.updates } : {}),
     // A phone-sized or tablet WebView: always the touch UI.
     getDeviceClass: () => 'tablet',
 

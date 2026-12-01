@@ -20,6 +20,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         // App plugins must be registered before the bridge starts.
         registerPlugin(ReaderNativePlugin.class);
+        registerPlugin(app.equationreader.reader.update.UpdaterPlugin.class);
         super.onCreate(savedInstanceState);
         bridge.setWebViewClient(new ReaderWebViewClient(bridge));
         // Android 15 draws apps edge to edge: keep the reader clear of the status and navigation

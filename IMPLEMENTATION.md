@@ -488,4 +488,6 @@ v2 tasks are coarser on purpose. Refine each phase into `T2.x.y` tasks (same for
   - BLE GATT server plugin in Kotlin; chunked protocol with checksum and pairing code.
   - Mock-transport tests.
 - [ ] **2.7 Release** — Play Store internal-testing build.
+  - [x] **T2.7.1 In-app updates from GitHub Releases** (user request 2026-12-01; kit in `docs/github-updates/`). Start screen › App updates: check, notes, install with progress/cancel, test versions switch, all versions (older → saved to Downloads). Native Kotlin `updater` module (manifest, versions, verified resumable download; JUnit tests vs a fake GitHub) + `ReaderUpdater` Capacitor plugin + PackageInstaller session; `scripts/release-android.ts` (gate, cert check, `reader-release.json`, tag, `gh release`). Repo made public under PolyForm Noncommercial. Acceptance: v0.2.0 released and installed on the tablet; an in-app update to a test pre-release installs with data intact.
+    - Done 2026-12-01 (commit HASH_PENDING). Surprise: a release APK can't be inspected over CDP (no WebView debugging); dev builds still can, signed with the same key.
 - [ ] **2.x** Folders, notebooks and split screen in the Chrome extension (§9.5).

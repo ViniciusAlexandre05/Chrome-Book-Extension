@@ -1,6 +1,7 @@
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
-import type { OrientationLock } from '@reader/core';
+import type { AppUpdates, OrientationLock } from '@reader/core';
 import type { NativeBridge, NativeDoc } from './android-platform';
+import { parseUpdateState } from './update-state';
 
 /** Mirrors `ReaderNativePlugin.java`. */
 interface ReaderNativePlugin {
@@ -58,4 +59,34 @@ export async function readDoc(uri: string, start: number, end: number): Promise<
     throw new Error(`Range read returned ${bytes.length} bytes, expected ${end - start}`);
   }
   return bytes;
+}
+
+/** Mirrors `update/UpdaterPlugin.kt` (T2.7.1). */
+interface ReaderUpdaterPlugin {
+  state(): Promise<unknown>;
+  check(options: { includeTest: boolean }): Promise<void>;
+  loadVersions(options: { includeTest: boolean }): Promise<void>;
+  clearResults(): Promise<void>;
+  install(options: { tag: string }): Promise<void>;
+  cancel(): Promise<void>;
+  dismissUpdated(): Promise<void>;
+  addListener(event: 'state', listener: (state: unknown) => void): Promise<PluginListenerHandle>;
+}
+
+const ReaderUpdater = registerPlugin<ReaderUpdaterPlugin>('ReaderUpdater');
+
+export function nativeUpdates(): AppUpdates {
+  return {
+    state: async () => parseUpdateState(await ReaderUpdater.state()),
+    subscribe(listener) {
+      const handle = ReaderUpdater.addListener('state', (raw) => listener(parseUpdateState(raw)));
+      return () => void handle.then((h) => h.remove());
+    },
+    check: (includeTest) => ReaderUpdater.check({ includeTest }),
+    loadVersions: (includeTest) => ReaderUpdater.loadVersions({ includeTest }),
+    clearResults: () => ReaderUpdater.clearResults(),
+    install: (tag) => ReaderUpdater.install({ tag }),
+    cancel: () => ReaderUpdater.cancel(),
+    dismissUpdated: () => ReaderUpdater.dismissUpdated(),
+  };
 }

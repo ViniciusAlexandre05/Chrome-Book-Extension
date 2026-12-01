@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "tag": "v0.2.0",
+  "date": "2026-12-01",
+  "notes": "- **In-app updates**: the start screen has an App updates section. Check for updates, read\n  what's new, and install the newest version from GitHub without a computer. Test versions and\n  older versions are available too.\n- Study folders: add several PDFs at once, and copy or move them into a folder.\n- Handwritten equation notes, the ink toolbar, and pens writing straight on pages.\n- Equation links land in the right place on rotated and offset pages.",
+  "android": {
+    "versionCode": 2,
+    "versionName": "0.2.0",
+    "minSdk": 24,
+    "asset": "Reader-0.2.0.apk",
+    "size": 9949346,
+    "sha256": "7966629d34ccda21e57f9d4926a7c94243cd647f62ac22c1dabd385fd1f4cfb1"
+  }
+}

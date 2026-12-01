@@ -73,3 +73,30 @@ Package boundaries are enforced by lint: `core` can't touch the DOM, and only `a
 
 ## Test books and copyright
 Textbook PDFs belong to their publishers and are **never committed**. Tests use generated PDFs in `fixtures/synthetic/`. Tests that need a real book read it from `fixtures/private/` (gitignored) and are skipped when it's absent.
+
+## Android app: install and updates
+
+1. **First install, by hand, once:** download `Reader-<version>.apk` from the newest
+   [GitHub release](https://github.com/ViniciusAlexandre05/Chrome-Book-Extension/releases) on the
+   tablet and open it (Android asks to allow installing from the browser or Files app).
+2. **Every later version** installs from inside the app: start screen › **App updates** ›
+   **Check for updates** › **Install**. Android asks once to let Reader install apps, then
+   confirms each update. Books, notes, ink and markers are kept.
+   - **Show test versions** also offers pre-releases. **All versions…** lists every release;
+     an older one is saved to Downloads, because going back needs an uninstall (which deletes the
+     app's data).
+   - The app goes online only when you tap a button; nothing is checked in the background.
+
+**Releasing** (maintainer): set `versionName` and bump `versionCode` by 1 in
+`apps/android/android/app/build.gradle`, add a `## <version>` section to `CHANGELOG.md`, commit,
+then run `node scripts/release-android.ts <version>` (`--dry-run` first; `0.3.1-test1` makes a
+test pre-release). APKs must be signed with the project key: put
+`reader.keystore=<path>` in `apps/android/android/local.properties`. The script refuses any
+other key, because Android can't install an update signed with a different one. How the updater
+works: [`docs/github-updates/GUIDE.md`](docs/github-updates/GUIDE.md).
+
+## License
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md). You may use, study, change and share this code for
+any **noncommercial** purpose, and you must keep the `Required Notice` lines crediting
+Vinicius Alexandre Gomes. **Commercial use needs the author's written permission.**

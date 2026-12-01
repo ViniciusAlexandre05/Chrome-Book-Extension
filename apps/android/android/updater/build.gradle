@@ -1,0 +1,24 @@
+// Pure-Kotlin update logic (GitHub Releases manifest, version choice, verified download): no
+// Android imports, so its tests run on the JVM against a fake GitHub (docs/decisions.md T2.7.1).
+apply plugin: 'java-library'
+apply plugin: 'org.jetbrains.kotlin.jvm'
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+kotlin {
+    jvmToolchain(21)
+}
+
+dependencies {
+    api "org.jetbrains.kotlinx:kotlinx-serialization-json:$kotlinxSerializationVersion"
+    api "org.jetbrains.kotlinx:kotlinx-coroutines-core:$kotlinxCoroutinesVersion"
+    testImplementation "org.junit.jupiter:junit-jupiter:$junitJupiterVersion"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+}
+
+test {
+    useJUnitPlatform()
+}

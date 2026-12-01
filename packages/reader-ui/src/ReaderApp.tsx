@@ -21,6 +21,9 @@ import { openBook, type BookSession } from './book/open-book';
 import { PlatformProvider, usePlatform } from './platform-context';
 import { AccessCard } from './start/AccessCard';
 import { Home } from './start/Home';
+import { UpdatedNotice } from './updates/UpdatedNotice';
+import { UpdatesPanel } from './updates/UpdatesPanel';
+import { useAppUpdates } from './updates/use-app-updates';
 import { applyComfortOverlays, applyTheme, applyUiSettings } from './theme/apply-theme';
 import './styles/tokens.css';
 import './styles/shell.css';
@@ -191,6 +194,8 @@ function ReaderShell({
   firstPrintedPage: number;
 }) {
   const platform = usePlatform();
+  // Subscribed for the whole app session, so a download keeps reporting while a book is open.
+  const updateState = useAppUpdates(platform.updates);
   const repos = useRepos();
   const settingsStore = useSettingsStore();
   const [state, setState] = useState<ShellState>({ kind: 'start', message: '' });
@@ -373,6 +378,9 @@ function ReaderShell({
   return (
     <main className="reader-shell">
       <h1>{APP_NAME}</h1>
+      {platform.updates && updateState && (
+        <UpdatedNotice updates={platform.updates} state={updateState} />
+      )}
       <button
         type="button"
         disabled={state.kind === 'opening'}
@@ -400,6 +408,9 @@ function ReaderShell({
       )}
       {state.kind !== 'opening' && (
         <Home folderId={homeFolder} onFolder={setHomeFolder} onOpenBook={(b) => void reopen(b)} />
+      )}
+      {platform.updates && updateState && !homeFolder && (
+        <UpdatesPanel updates={platform.updates} state={updateState} />
       )}
       {dropOverlay}
     </main>

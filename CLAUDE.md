@@ -33,6 +33,8 @@ pnpm fixtures         # regenerate synthetic PDFs + expected JSON
 pnpm dev:android      # Android web bundle in a browser dev server (port 5174)
 pnpm build:android    # web build → cap sync → debug APK (needs JDK 21: set READER_JDK if JAVA_HOME is older)
                       #   APK: apps/android/android/app/build/outputs/apk/debug/app-debug.apk
+node scripts/gradle.ts :updater:test           # Kotlin in-app updater tests (JVM, fake GitHub)
+node scripts/release-android.ts <v> [--dry-run] # release to GitHub Releases (see README › Android app)
 ```
 These scripts are created in T1.0.1. Keep them working, and if you add or rename one, update this list.
 

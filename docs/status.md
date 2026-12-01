@@ -2,9 +2,10 @@
 
 **Read this right after `CLAUDE.md`.** It holds what a new agent session needs to continue the work: where the project stands, what the user has decided, how they like to work, and what past sessions learned the hard way. Keep it current: update it at the end of every task, in the same commit as the completion note.
 
-_Last updated: 2026-12-01, T2.4.3b done (copy / move into a folder); next T2.4.3c images and other files._
+_Last updated: 2026-12-01, T2.7.1 done (in-app updates from GitHub Releases, v0.2.0 released); next T2.4.3c images and other files._
 
 ## Where we are
+- **In-app updates (T2.7.1, user request 2026-12-01) ✓.** The tablet runs release **v0.2.0**, installed from GitHub. **Releasing:** bump versionName/versionCode in `app/build.gradle`, add a CHANGELOG section, commit, `READER_JDK=... node scripts/release-android.ts <v>` (`--dry-run` first). The signing key is `C:/Users/vinic/Documents/Reader-signing-key/reader-signing.keystore` via `apps/android/android/local.properties` (never commit or publish it). Kotlin updater tests: `node scripts/gradle.ts :updater:test`.
 - **Current focus: the Android app (v2).** On 2026-11-26 the user asked to focus on Android and make it "usable and efficient", before the v1 gate. See `docs/decisions.md` "v2 started before the v1 gate".
 - **Done for Android:**
   - T2.1.1: the shell.
@@ -36,7 +37,7 @@ _Last updated: 2026-12-01, T2.4.3b done (copy / move into a folder); next T2.4.3
   1. Commit on the task branch (`T<id>: <summary>`).
   2. Make a second commit, `T<id>: record completion note`, that fills in the commit hash.
   3. Fast-forward `main`, then **push `main`** to `origin` (GitHub, ViniciusAlexandre05/Chrome-Book-Extension).
-- **The GitHub repo must stay PRIVATE.** Never change its visibility.
+- **The GitHub repo is PUBLIC** since 2026-12-01 (user decision, for the in-app updater), under PolyForm Noncommercial (`LICENSE.md`). Commits use the GitHub noreply email (`198402462+ViniciusAlexandre05@users.noreply.github.com`, set in the local git config); never commit with the university email. Never commit textbook content, keys or private fixtures.
 - **Reports:** after a task (or a group), summarize in plain language what the user now gets, the bugs found and fixed, and the limits. The user is a student reading their own textbook. Their main book is a scan with an OCR text layer (see memory `scanned-book-scope`).
 - **Decisions the user already made** (don't ask again):
   - `host_permissions: ["file:///*"]` is approved, so local PDFs open.
@@ -78,6 +79,7 @@ _Last updated: 2026-12-01, T2.4.3b done (copy / move into a folder); next T2.4.3
 - **Why things are the way they are:** `docs/decisions.md`, one section per task. Read the relevant sections before changing an area.
 
 ## Gotchas learned in past sessions
+- **Release builds (what the tablet runs now) have no WebView debugging.** For CDP device scripts, install a dev build first: `pnpm build:android` then `adb install -r` (same key and versionCode, so it replaces the release; never lower versionCode).
 - **Never use `sed` with a backslash-backtick pattern on Windows Git Bash:** in GNU sed that sequence means "start of buffer" (it prefixed every line of decisions.md with a backtick). For text with backticks, write a .cjs script with the Write tool.
 - **The user may be using the tablet:** if the app state changes unexpectedly (layout, menus, theme), stop driving it and ask.
 - **Shell (Windows + Git Bash):**

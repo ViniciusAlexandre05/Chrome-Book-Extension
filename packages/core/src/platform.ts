@@ -98,8 +98,67 @@ export interface WakeLockHandle {
  */
 export type UrlAccess = 'ok' | 'needs-file-access' | 'needs-site-permission' | 'unknown';
 
+/** A release offered by the in-app updater (T2.7.1). Notes are plain text. */
+export interface AppRelease {
+  readonly tag: string;
+  readonly versionName: string;
+  readonly versionCode: number;
+  readonly date: string | null;
+  readonly notes: string;
+  /** Download size in bytes. */
+  readonly size: number;
+  /** A GitHub pre-release ("test version"). */
+  readonly prerelease: boolean;
+}
+
+export type ReleaseRelation = 'newer' | 'installed' | 'older';
+
+export interface AppReleaseChoice extends AppRelease {
+  readonly relation: ReleaseRelation;
+}
+
+/** What the updater is doing; the host pushes a new one on every change. */
+export interface AppUpdateState {
+  readonly versionName: string;
+  readonly versionCode: number;
+  readonly checking: boolean;
+  /** "Up to date · checked 14:05". */
+  readonly status: string | null;
+  readonly available: AppRelease | null;
+  readonly loadingVersions: boolean;
+  readonly versions: readonly AppReleaseChoice[] | null;
+  readonly download: { readonly tag: string; readonly done: number; readonly total: number } | null;
+  /** Android's install prompt is up. */
+  readonly installing: boolean;
+  readonly error: string | null;
+  readonly info: string | null;
+  /** Once, after an in-app update: the new version and what's new. */
+  readonly updatedTo: { readonly version: string; readonly notes: string } | null;
+}
+
+/**
+ * In-app updates from GitHub Releases (T2.7.1): online only when the user asks. Every action
+ * returns at once; progress and results arrive through `subscribe`.
+ */
+export interface AppUpdates {
+  state(): Promise<AppUpdateState>;
+  /** Calls `listener` on every change. Returns an unsubscribe function. */
+  subscribe(listener: (state: AppUpdateState) => void): () => void;
+  check(includeTest: boolean): Promise<void>;
+  loadVersions(includeTest: boolean): Promise<void>;
+  /** The test-version switch changed: forget earlier results. */
+  clearResults(): Promise<void>;
+  /** Newer: download, verify and install. Older: download and save to Downloads. */
+  install(tag: string): Promise<void>;
+  cancel(): Promise<void>;
+  dismissUpdated(): Promise<void>;
+}
+
 export interface Platform {
   readonly kind: PlatformKind;
+
+  /** In-app updates (Android, T2.7.1). Hosts that update another way leave this out. */
+  readonly updates?: AppUpdates;
 
   getDeviceClass(): DeviceClass;
 

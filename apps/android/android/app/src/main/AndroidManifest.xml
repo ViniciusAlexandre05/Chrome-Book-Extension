@@ -48,8 +48,16 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+
+        <!-- Result of an in-app update install (T2.7.1); only our own PackageInstaller session sends it. -->
+        <receiver
+            android:name=".update.UpdateInstallReceiver"
+            android:exported="false" />
     </application>
 
-    <!-- Only for opening a PDF from a web link; books, pages and OCR never use the network. -->
+    <!-- Opening a PDF from a web link, and in-app updates from GitHub Releases when the user taps
+         "Check for updates" (T2.7.1). Books, pages and OCR never use the network. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- In-app updates: hand a downloaded, checksum-verified APK of this app to the installer. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 </manifest>
