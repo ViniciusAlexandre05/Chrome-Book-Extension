@@ -48,6 +48,7 @@ const RULES: Record<string, Rule> = {
   'equations.windowWidth': range(200, 1600, true),
   'equations.windowHeight': range(100, 1200, true),
   'equations.maxPinnedWindows': range(1, 12, true),
+  'equations.linkHint': oneOf('off', 'settle', 'always'),
   'ink.pressureCurve': range(0.3, 3),
   'ink.toolbarSide': oneOf('left', 'right'),
   'ink.drawToggleKey': { kind: 'key' },

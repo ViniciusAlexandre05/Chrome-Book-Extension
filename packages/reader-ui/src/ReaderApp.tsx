@@ -118,6 +118,7 @@ export function ReaderApp({ platform, settings, initialUrl, repos }: ReaderAppPr
     const root = document.documentElement;
     applyTheme(root, theme);
     applyUiSettings(root, resolved.ui);
+    root.dataset.linkHint = resolved.equations.linkHint;
     applyComfortOverlays(
       root,
       warmFilterIntensity(resolved.theme, minutes),

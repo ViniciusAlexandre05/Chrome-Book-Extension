@@ -475,3 +475,9 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **Fix:** core `viewportTextItems` maps text items through the page's viewport transform (origin + rotation) before `textRuns`; the scan path's bitmap width is the viewport width. `INDEX_VERSION` 2 → 3, so stored indexes (with the old positions) are rebuilt in the background on next open.
 - **Second, smaller cause:** hotspot positions are fractions of the page size known when they were built; when the measured size replaced the first-page estimate (first open of a book whose pages differ in size), they weren't rebuilt. Their cache key now includes the page size, and `setSizes` rebuilds them.
 - e2e `link-positions.spec.ts` serves a copy of a fixture with every page box moved by (50, 30) pt; it fails without the fix.
+
+## T2.2.10 Equation link hint (2026-12-01, user request)
+- **The request:** an option so that, when the page stops moving, links show they're interactive "without getting too much attention while reading". New global setting `equations.linkHint`: `settle` (default, what was asked), `always`, `off`. Appearance → "Show equation links".
+- **settle:** when scrolling or zooming comes to rest (the scroller's idle point, 120 ms), references get a soft accent tint (16% accent) for 1.4 s. It fades in and out with opacity only, in 150 ms (0 with reduce motion). It never shows while moving, and the first scroll event removes it.
+- **always:** a faint 1 px accent underline under every reference.
+- **Cost:** the scroller toggles one `data-settled` attribute per rest point; the look is CSS (`.eq-link::after`, keyed on `:root[data-link-hint]`). No per-frame work, and no DOM writes per scroll event (a flag guards the removal).

@@ -127,6 +127,8 @@ const IDLE_MS = 120;
 const FAST_PX_PER_MS = 1.5;
 /** Above this (~3 portrait screens/s on the tablet), the cheaper fling preview (T2.2.3). */
 const VERY_FAST_PX_PER_MS = 4;
+/** How long the link hint shows after the pages stop moving (T2.2.10). */
+const LINK_HINT_MS = 1400;
 /** Detail render margin around the viewport, CSS px (small pans stay sharp). */
 const DETAIL_MARGIN = 96;
 
@@ -206,6 +208,9 @@ export class PageScroller implements InkMapper, WetInk {
   private pinchFrame = 0;
   private readonly inkInput: InkInput | null = null;
   private wet: Wet | null = null;
+  /** The pages just stopped: links hint that they're links (CSS, `data-settled`). */
+  private hinting = false;
+  private hintTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly unsubscribeInk: () => void = () => {};
 
   constructor(container: HTMLElement, options: ScrollerOptions) {
@@ -390,6 +395,7 @@ export class PageScroller implements InkMapper, WetInk {
     cancelAnimationFrame(this.zoomFrame);
     cancelAnimationFrame(this.pinchFrame);
     if (this.idleTimer) clearTimeout(this.idleTimer);
+    if (this.hintTimer) clearTimeout(this.hintTimer);
     this.container.removeEventListener('scroll', this.onScroll);
     this.container.removeEventListener('wheel', this.onWheel);
     this.container.removeEventListener('pointerdown', this.onPointerDown);
@@ -512,6 +518,7 @@ export class PageScroller implements InkMapper, WetInk {
     this.lastScrollTop = top;
     this.remember();
     this.lastScrollTime = now;
+    if (this.hinting) this.hideHint(); // only once per scroll: a flag check, no DOM write per event
     if (this.speed > FAST_PX_PER_MS) this.fast = true;
     // One update per frame, however many scroll events arrive.
     if (!this.frame) this.frame = requestAnimationFrame(() => this.update());
@@ -628,7 +635,26 @@ export class PageScroller implements InkMapper, WetInk {
     this.speed = 0;
     this.fast = false;
     this.update();
+    this.showHint();
   };
+
+  /**
+   * The pages came to rest: for a moment, references show they're links (`equations.linkHint`;
+   * the CSS decides whether and how). Never while moving, so it doesn't pull the eye mid-scroll.
+   */
+  private showHint(): void {
+    if (this.hintTimer) clearTimeout(this.hintTimer);
+    if (!this.hinting) this.container.dataset.settled = '';
+    this.hinting = true;
+    this.hintTimer = setTimeout(() => this.hideHint(), LINK_HINT_MS);
+  }
+
+  private hideHint(): void {
+    if (this.hintTimer) clearTimeout(this.hintTimer);
+    this.hintTimer = null;
+    this.hinting = false;
+    delete this.container.dataset.settled;
+  }
 
   private flushPosition(): void {
     if (this.positionTimer) clearTimeout(this.positionTimer);

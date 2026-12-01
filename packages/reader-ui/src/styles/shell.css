@@ -586,6 +586,32 @@
   border-radius: var(--radius-sm);
 }
 
+/*
+ * Link hint (T2.2.10, setting `equations.linkHint` on :root): a soft accent tint when the pages
+ * come to rest ('settle'), or a faint underline ('always'). Opacity only, ≤150 ms (calm UI).
+ */
+.eq-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-normal) var(--easing);
+}
+
+:root[data-link-hint='settle'] .page-scroller[data-settled] .eq-link::after {
+  opacity: 1;
+}
+
+:root[data-link-hint='always'] .eq-link::after {
+  inset: auto 3px 1px;
+  height: 1px;
+  background: color-mix(in srgb, var(--color-accent) 55%, transparent);
+  opacity: 1;
+}
+
 .eq-link:hover {
   background: color-mix(in srgb, var(--color-accent) 18%, transparent);
 }

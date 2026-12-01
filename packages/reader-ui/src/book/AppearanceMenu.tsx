@@ -3,6 +3,7 @@ import {
   DEFAULT_PAGE_IMAGE,
   THEME_PRESET_IDS,
   THEME_PRESETS,
+  type EquationSettings,
   type OrientationLock,
   type PageImageAdjust,
   type ThemePresetId,
@@ -33,6 +34,12 @@ const PAGE_IMAGE_SLIDERS: {
 const KEEP_ON_MINUTES = [0, 5, 10, 30, 60, 120];
 const keepOnText = (m: number) =>
   m === 0 ? 'Off' : m < 60 ? `Until ${m} min idle` : `Until ${m / 60} h idle`;
+
+const LINK_HINTS: { value: EquationSettings['linkHint']; label: string }[] = [
+  { value: 'settle', label: 'When the page stops' },
+  { value: 'always', label: 'Always (underline)' },
+  { value: 'off', label: 'Off' },
+];
 
 const ORIENTATIONS: { value: OrientationLock; label: string }[] = [
   { value: 'auto', label: 'Auto' },
@@ -296,6 +303,21 @@ export function AppearanceMenu({ onAdjustTrim }: { onAdjustTrim?: () => void }) 
             />
             {THEME_PRESETS[t.darkPreset].name} from {t.darkSchedule.from} to {t.darkSchedule.to}
           </label>
+
+          <fieldset className="appearance__choices">
+            <legend>Show equation links</legend>
+            {LINK_HINTS.map((o) => (
+              <label key={o.value}>
+                <input
+                  type="radio"
+                  name={`${id}-link-hint`}
+                  checked={settings.equations.linkHint === o.value}
+                  onChange={() => store.update('global', { equations: { linkHint: o.value } })}
+                />
+                {o.label}
+              </label>
+            ))}
+          </fieldset>
 
           <fieldset className="appearance__group">
             <legend>Screen</legend>

@@ -60,6 +60,11 @@ export interface EquationSettings {
   windowHeight: number;
   /** Pinned windows kept open before the oldest closes, 1–12. */
   maxPinnedWindows: number;
+  /**
+   * Showing which references are links (T2.2.10): a brief soft tint when the page stops moving
+   * ('settle'), a faint underline all the time ('always'), or nothing ('off').
+   */
+  linkHint: 'off' | 'settle' | 'always';
 }
 
 export interface InkPreset {

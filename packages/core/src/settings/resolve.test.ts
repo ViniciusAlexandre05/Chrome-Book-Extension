@@ -243,3 +243,15 @@ describe('tablet comfort settings (T2.2.4)', () => {
     expect(resolveSettings({ ui: { orientation: 'landscape' } }).ui.orientation).toBe('landscape');
   });
 });
+
+describe('equation link hint (T2.2.10)', () => {
+  it('defaults to a hint when the page settles, and rejects unknown values', () => {
+    expect(resolveSettings().equations.linkHint).toBe('settle');
+    expect(resolveSettings({ equations: { linkHint: 'always' } }).equations.linkHint).toBe(
+      'always',
+    );
+    expect(resolveSettings({ equations: { linkHint: 'blink' as 'off' } }).equations.linkHint).toBe(
+      'settle',
+    );
+  });
+});

@@ -39,6 +39,7 @@ export const DEFAULT_SETTINGS: Settings = {
     windowWidth: 480,
     windowHeight: 200,
     maxPinnedWindows: 6,
+    linkHint: 'settle',
   },
   ink: {
     penPresets: [

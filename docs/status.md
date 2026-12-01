@@ -23,6 +23,7 @@ _Last updated: 2026-12-01, user stopped the session mid-T1.5.5 (see "Interrupted
   - ⚡ `scroll-1000-inked` bench: put 200 inked pages in IndexedDB (encode with core `encodeStrokes` + `handwriting()` from `core/src/ink/test-strokes.ts` in node, write via `page.evaluate`), reload, scroll like `bench/scenarios/scroll.ts`. Budget is already in `bench/budgets.json`.
   - Storage check: ≤ 20 MB for the synthetic stress book.
   - Docs, and the usual commits and merge.
+- **Done since the interruption** (user requests 2026-12-01, on `main`): T2.2.9, equation hotspots in the right place (page box offset and rotation; index version 3), and T2.2.10, the link hint option. The T1.5.5 branch predates them: rebase it on `main` before continuing.
 - **Then:**
   1. T1.5.6 toolbar (pen, highlighter, eraser, 4 colors, 2 widths, undo/redo; move the highlighter-multiply e2e there).
   2. 2.3 S Pen.
