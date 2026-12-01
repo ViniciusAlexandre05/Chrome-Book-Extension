@@ -4,6 +4,10 @@ Android app releases (installed from GitHub Releases). The first version with in
 0.2.0, has to be installed by hand once; later ones install from the start screen's
 **App updates › Check for updates**. Each `## <version>` section becomes that release's notes.
 
+## 0.2.1-test1
+
+- Test version: checks that updating from inside the app works. Nothing new for reading.
+
 ## 0.2.0
 
 - **In-app updates**: the start screen has an App updates section. Check for updates, read
