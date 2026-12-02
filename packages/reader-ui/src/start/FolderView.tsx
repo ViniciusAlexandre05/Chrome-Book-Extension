@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Book, Folder, FolderItem, StoredFile } from '@reader/core';
+import type { Book, Folder, FolderItem, Notebook, StoredFile } from '@reader/core';
 import {
   PDF_FILE_OPTIONS,
   fileExtension,
@@ -24,6 +24,8 @@ import { addStoredFiles } from './add-files';
 import { ImageViewer } from './ImageViewer';
 import { FolderTabs, type FolderTab } from './FolderTabs';
 import { AnnotationsView } from './AnnotationsView';
+import { NotebooksTab } from '../notebook/NotebooksTab';
+import { NotebookView } from '../notebook/NotebookView';
 
 const ADDING = { key: 'adding-pdfs', sticky: true } as const;
 /** Stable: a fresh [] each render would reload the annotations every render. */
@@ -35,6 +37,8 @@ interface Loaded {
   books: Map<string, Book>;
   /** Images and other files (T2.4.3c), by StoredFile id. */
   stored: Map<string, StoredFile>;
+  /** Notebooks (T2.5.1), in folder order. */
+  notebooks: Notebook[];
 }
 
 /**
@@ -63,6 +67,8 @@ export function FolderView({
   const [pending, setPending] = useState<{ files: OpenedFile[]; modes: KeepMode[] } | null>(null);
   /** The image open in the viewer. */
   const [viewing, setViewing] = useState<StoredFile | null>(null);
+  /** The notebook open full screen (T2.5.1). */
+  const [writing, setWriting] = useState<Notebook | null>(null);
   const [tab, setTab] = useState<FolderTab>('files');
   const back = useRef(onBack);
   back.current = onBack;
@@ -91,16 +97,20 @@ export function FolderView({
     const items = await repos.folderItems.forFolder(folderId);
     const books = new Map<string, Book>();
     const stored = new Map<string, StoredFile>();
+    const notebooks: Notebook[] = [];
     for (const i of items) {
       if (i.kind === 'book') {
         const b = await repos.books.get(i.refId);
         if (b) books.set(b.id, b);
+      } else if (i.kind === 'notebook') {
+        const n = await repos.notebooks.get(i.refId);
+        if (n) notebooks.push(n);
       } else if (i.kind === 'image' || i.kind === 'file') {
         const f = await repos.storedFiles.get(i.refId);
         if (f) stored.set(f.id, f);
       }
     }
-    setData({ folder, items, books, stored });
+    setData({ folder, items, books, stored, notebooks });
   }, [repos, folderId]);
 
   useEffect(() => {
@@ -279,14 +289,14 @@ export function FolderView({
 
       <FolderTabs tab={tab} onTab={setTab} />
       {tab === 'notebooks' && (
-        <p
-          className="folder-view__empty folder-view__soon"
-          role="tabpanel"
-          id="folder-panel"
-          aria-labelledby={`folder-tab-${tab}`}
-        >
-          Notebooks are on the way: pages to write on with the S Pen or type on, next to your books.
-        </p>
+        <div role="tabpanel" id="folder-panel" aria-labelledby="folder-tab-notebooks">
+          <NotebooksTab
+            folder={folder}
+            notebooks={data.notebooks}
+            onChanged={load}
+            onOpen={setWriting}
+          />
+        </div>
       )}
       {tab === 'annotations' && (
         <div role="tabpanel" id="folder-panel" aria-labelledby="folder-tab-annotations">
@@ -441,6 +451,16 @@ export function FolderView({
             </ul>
           )}
         </div>
+      )}
+      {writing && (
+        <NotebookView
+          key={writing.id}
+          notebook={writing}
+          onClose={() => {
+            setWriting(null);
+            load().catch(fail('The folder couldn’t be loaded.'));
+          }}
+        />
       )}
       {viewing && (
         <ImageViewer

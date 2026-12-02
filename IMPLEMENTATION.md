@@ -481,9 +481,17 @@ v2 tasks are coarser on purpose. Refine each phase into `T2.x.y` tasks (same for
   - Folder home, items, multi-import, "Share → Add to folder", Annotations view.
   - **Adding a book asks** (user decision 2026-11-27): *Keep in place* (link, the default; books are read in place), *Copy to app storage*, or *Move*: copy into a visible device folder (e.g. `Documents/Reader/<folder>/`, reachable from the Files app), verify, then delete the original. Supersedes §9.2 "files are copied". The Move delete is the one explicit exception to "never modify the user's PDFs", by the user's approval.
 - [ ] **2.5 Notebooks + split screen**
-  - Spec: §9.3–9.4.
+  - Spec: §9.1, §9.3–9.4.
   - `NotebookView` implements `DocumentView` and reuses the ink engine.
   - Equation drag-in, snip tool, per-folder layout restore.
+  - [x] **T2.5.1 Notebooks: pages and pen** 🧪: Notebooks tab in a folder (new with title + paper blank/lined/grid, open, rename, delete); a notebook opens full screen: virtualized A4 pages, the book's ink engine and toolbar (pens write, fingers scroll, the mouse writes), add a page, delete a page (asks); ink saved per page with the journal; the place is remembered.
+    - Acceptance: core + storage unit tests (titles, zoom, page order, insert/remove, delete tombstones); e2e: create, write, immediate reload, undo, add/delete pages with ink following its page, ≤ 5 mounted pages in a 12-page notebook, rename, delete; all 4 themes.
+    - _Done 2026-12-02 · COMMIT · Ruling is CSS (no pixels); an ink canvas only on inked pages. Ink keyed by page index, so deleting a page saves everything first and restarts the page view._
+  - [ ] **T2.5.2 Typed text on notebook pages**: tap with the text tool to place a text box (`NotebookPage.textBoxes`), type, move, delete; theme colors; saved like ink (journal + debounced write).
+  - [ ] **T2.5.3 Split screen in a folder** ⚡: **Split** opens a book and a notebook side by side (portrait: top and bottom), draggable divider, double tap = 50/50, a picker per pane to swap in another folder item; both panes share one render budget; the folder remembers its last split (`Folder.lastLayout`).
+  - [ ] **T2.5.4 Equation drag-in**: drag an equation from its window or sheet onto a notebook page → an equation embed (crop rendered from the book, cached, plus a `(3.6) · p. 74` tag); tap the embed → the book pane jumps there.
+  - [ ] **T2.5.5 Snip into a notebook**: in split screen the snip panel (T2.8.6) offers *Add to notebook*: a linked image embed (`bookId + page + bbox`), rendered when shown.
+  - [ ] **T2.5.6 Writing on images** (§9.1): pen ink on a folder image in the image viewer, stored per image.
 - [ ] **2.6 Transfer**
   - Spec: §8.
   - Bundle via the share sheet.

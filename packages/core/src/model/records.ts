@@ -216,6 +216,8 @@ export interface Notebook extends BaseRecord {
   title: string;
   template: 'blank' | 'lined' | 'grid';
   pageSize: PageSize;
+  /** Where the notebook was left (T2.5.1). Optional: added after the v2 schema shipped. */
+  lastPosition?: { page: number; pageOffset: number };
 }
 
 /** Typed text on a notebook page, in page points. */

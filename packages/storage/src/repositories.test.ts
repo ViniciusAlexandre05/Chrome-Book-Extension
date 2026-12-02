@@ -350,6 +350,85 @@ describe('study folders (T2.4.1)', () => {
   });
 });
 
+describe('notebooks (T2.5.1)', () => {
+  const size: [number, number] = [595, 842];
+
+  it('a new notebook has one empty page and is in its folder', async () => {
+    const f = await repos.folders.createNamed('Robotics', 0);
+    const nb = await repos.notebooks.createIn(f.id, {
+      title: 'Lecture',
+      template: 'lined',
+      pageSize: size,
+    });
+    const pages = await repos.notebookPages.forNotebook(nb.id);
+    expect(pages).toHaveLength(1);
+    expect(pages[0]).toMatchObject({ index: 0, textBoxes: [], embeds: [] });
+    expect(pages[0]!.strokes.length).toBe(0);
+    const items = await repos.folderItems.forFolder(f.id);
+    expect(items).toMatchObject([{ kind: 'notebook', refId: nb.id }]);
+  });
+
+  it('saves strokes per page, keeping the rest of the page', async () => {
+    const f = await repos.folders.createNamed('R', 0);
+    const nb = await repos.notebooks.createIn(f.id, {
+      title: 'N',
+      template: 'blank',
+      pageSize: size,
+    });
+    await repos.notebookPages.saveStrokes(nb.id, 0, new Uint8Array([1, 2, 3]));
+    const page = await repos.notebookPages.at(nb.id, 0);
+    expect([...(page?.strokes ?? [])]).toEqual([1, 2, 3]);
+    expect(page?.textBoxes).toEqual([]);
+    expect(await repos.notebookPages.forNotebook(nb.id)).toHaveLength(1); // no second record
+  });
+
+  it('inserts and removes pages, shifting the others', async () => {
+    const f = await repos.folders.createNamed('R', 0);
+    const nb = await repos.notebooks.createIn(f.id, {
+      title: 'N',
+      template: 'grid',
+      pageSize: size,
+    });
+    await repos.notebookPages.saveStrokes(nb.id, 0, new Uint8Array([0]));
+    expect(await repos.notebookPages.insert(nb.id)).toBe(2);
+    await repos.notebookPages.saveStrokes(nb.id, 1, new Uint8Array([1]));
+    expect(await repos.notebookPages.insert(nb.id, 0)).toBe(3); // new first page
+    const marks = async () =>
+      (await repos.notebookPages.forNotebook(nb.id)).map((p) => [p.index, p.strokes[0] ?? -1]);
+    expect(await marks()).toEqual([
+      [0, -1],
+      [1, 0],
+      [2, 1],
+    ]);
+    expect(await repos.notebookPages.remove(nb.id, 1)).toBe(2);
+    expect(await marks()).toEqual([
+      [0, -1],
+      [1, 1],
+    ]);
+    // Tombstoned, not purged.
+    expect((await repos.notebookPages.allIncludingDeleted()).filter((p) => p.deleted)).toHaveLength(
+      1,
+    );
+    // Removing a page that isn't there changes nothing.
+    expect(await repos.notebookPages.remove(nb.id, 9)).toBe(2);
+  });
+
+  it('deleting a notebook tombstones it, its pages and its folder item', async () => {
+    const f = await repos.folders.createNamed('R', 0);
+    const nb = await repos.notebooks.createIn(f.id, {
+      title: 'N',
+      template: 'blank',
+      pageSize: size,
+    });
+    await repos.notebookPages.insert(nb.id);
+    await repos.notebooks.deleteWithPages(nb.id);
+    expect(await repos.notebooks.get(nb.id)).toBeUndefined();
+    expect(await repos.notebookPages.forNotebook(nb.id)).toEqual([]);
+    expect(await repos.folderItems.forFolder(f.id)).toEqual([]);
+    expect((await repos.notebookPages.allIncludingDeleted()).every((p) => p.deleted)).toBe(true);
+  });
+});
+
 describe('SettingsRepository', () => {
   it('stores one record per level and upserts it', async () => {
     expect(await repos.settings.getLevel('global')).toBeUndefined();

@@ -2886,3 +2886,248 @@ button {
   align-items: center;
   gap: var(--space-2);
 }
+
+/* ---- Notebooks (T2.5.1) ---- */
+
+/* A notebook, full screen over the folder (as the image viewer). */
+.notebook-view {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-palette);
+  display: flex;
+  flex-direction: column;
+  background: var(--color-ui-bg);
+  color: var(--color-text);
+  animation: motion-fade-in var(--duration-view) var(--easing);
+}
+
+.notebook-view__bar {
+  --tool-size: calc(var(--control-height) * 1.1);
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--border-width) solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.notebook-view__bar .tool-button {
+  width: var(--tool-size);
+  padding: 0;
+}
+
+.notebook-view__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notebook-view__page {
+  padding: 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.notebook-view__confirm {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: var(--border-width) solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.notebook-view__confirm span {
+  flex: 1;
+  min-width: 12ch;
+}
+
+.notebook-view__body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.notebook-view__body[data-ink-side='left'] .ink-toolbar {
+  order: -1;
+  border-left: 0;
+  border-right: var(--border-width) solid var(--color-border);
+}
+
+/* The pages: scrolled natively, virtualized by NotebookScroller. */
+.nb-scroller {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  overflow-anchor: none;
+  touch-action: pan-x pan-y;
+  background: var(--color-ui-bg);
+}
+
+.nb-scroller:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.nb-scroller[data-ink='draw'] {
+  cursor: crosshair;
+}
+
+.nb-scroller[data-ink='erase'] {
+  cursor: cell;
+}
+
+.nb-scroller__content {
+  position: relative;
+}
+
+/* A notebook page: the paper's ruling is CSS (no pixels, theme colors); ink is one canvas. */
+.nb-page {
+  --nb-line: color-mix(in srgb, var(--color-page-fg) 16%, transparent);
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: var(--color-page-bg);
+  box-shadow: var(--shadow-window);
+  contain: strict;
+}
+
+.nb-page::before {
+  content: '';
+  position: absolute;
+  inset: var(--nb-top, 0) 0 0;
+  pointer-events: none;
+}
+
+.nb-scroller[data-template='lined'] .nb-page::before {
+  background: linear-gradient(
+      to bottom,
+      transparent calc(var(--nb-rule) - 1px),
+      var(--nb-line) calc(var(--nb-rule) - 1px)
+    )
+    0 0 / 100% var(--nb-rule);
+}
+
+.nb-scroller[data-template='grid'] .nb-page::before {
+  background:
+    linear-gradient(
+        to bottom,
+        transparent calc(var(--nb-rule) - 1px),
+        var(--nb-line) calc(var(--nb-rule) - 1px)
+      )
+      0 0 / 100% var(--nb-rule),
+    linear-gradient(
+        to right,
+        transparent calc(var(--nb-rule) - 1px),
+        var(--nb-line) calc(var(--nb-rule) - 1px)
+      )
+      0 0 / var(--nb-rule) 100%;
+}
+
+.nb-page__ink {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.nb-scroller__wet {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  display: none;
+  pointer-events: none;
+}
+
+/* Paper samples in the new-notebook form. */
+.notebook-form__paper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.notebook-form__paper legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+}
+
+.notebook-form__template {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  cursor: pointer;
+}
+
+.notebook-form__template input {
+  position: absolute;
+  opacity: 0;
+}
+
+.notebook-form__sample {
+  --nb-rule: 6px;
+  --nb-line: color-mix(in srgb, var(--color-page-fg) 22%, transparent);
+  display: block;
+  width: calc(40px * var(--ui-scale));
+  height: calc(54px * var(--ui-scale));
+  border-radius: var(--radius-sm);
+  background-color: var(--color-page-bg);
+  box-shadow: 0 0 0 var(--border-width) var(--color-border);
+}
+
+.notebook-form__sample[data-template='lined'] {
+  background-image: linear-gradient(
+    to bottom,
+    transparent calc(var(--nb-rule) - 1px),
+    var(--nb-line) calc(var(--nb-rule) - 1px)
+  );
+  background-size: 100% var(--nb-rule);
+}
+
+.notebook-form__sample[data-template='grid'] {
+  background-image:
+    linear-gradient(
+      to bottom,
+      transparent calc(var(--nb-rule) - 1px),
+      var(--nb-line) calc(var(--nb-rule) - 1px)
+    ),
+    linear-gradient(
+      to right,
+      transparent calc(var(--nb-rule) - 1px),
+      var(--nb-line) calc(var(--nb-rule) - 1px)
+    );
+  background-size:
+    100% var(--nb-rule),
+    var(--nb-rule) 100%;
+}
+
+.notebook-form__template input:checked + .notebook-form__sample {
+  box-shadow:
+    0 0 0 2px var(--color-surface),
+    0 0 0 4px var(--color-accent);
+}
+
+.notebook-form__template input:focus-visible + .notebook-form__sample {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 4px;
+}
+
+@media (pointer: coarse) {
+  .notebook-view__bar {
+    --tool-size: 44px;
+  }
+}

@@ -65,7 +65,7 @@ test('share files into a new folder, then the folder tabs', async ({ page }) => 
   const tabs = page.getByRole('tablist', { name: 'Folder contents' });
   await expect(tabs.getByRole('tab', { name: 'Files' })).toHaveAttribute('aria-selected', 'true');
   await tabs.getByRole('tab', { name: 'Notebooks' }).click();
-  await expect(page.getByRole('tabpanel')).toContainText('Notebooks are on the way');
+  await expect(page.getByRole('tabpanel')).toContainText('No notebooks yet');
   await expect(files).toBeHidden();
   await page.keyboard.press('ArrowRight');
   await expect(tabs.getByRole('tab', { name: 'Annotations' })).toBeFocused();

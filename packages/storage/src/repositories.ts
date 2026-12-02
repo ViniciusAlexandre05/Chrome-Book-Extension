@@ -18,6 +18,7 @@ import type {
   SettingsRecord,
   Workspace,
 } from '@reader/core';
+import { normalizePageOrder, shiftAfterRemove, shiftForInsert } from '@reader/core';
 import {
   defaultEnv,
   newRecord,
@@ -413,6 +414,125 @@ export class StoredFilesRepository extends Repository<StoredFile> {
   }
 }
 
+/** Notebooks (§9.3, T2.5.1): created inside a folder with a first page, deleted with their pages. */
+export class NotebooksRepository extends Repository<Notebook> {
+  constructor(
+    table: Table<Notebook, string>,
+    private readonly pages: Table<NotebookPage, string>,
+    private readonly items: Table<FolderItem, string>,
+    env: RecordEnv = defaultEnv,
+  ) {
+    super(table, env);
+  }
+
+  /**
+   * A new notebook in a folder: the notebook, its first (empty) page and its folder item, in one
+   * transaction, so a notebook is never left without a page or outside its folder.
+   */
+  async createIn(
+    folderId: string,
+    data: Pick<Notebook, 'title' | 'template' | 'pageSize'>,
+  ): Promise<Notebook> {
+    return this.table.db.transaction('rw', this.table, this.pages, this.items, async () => {
+      const notebook = newRecord<Notebook>({ folderId, ...data }, this.env);
+      await this.table.add(notebook);
+      await this.pages.add(newRecord<NotebookPage>(emptyPage(notebook.id, 0), this.env));
+      const rows = await this.items.where('folderId').equals(folderId).toArray();
+      const order = rows.filter((r) => !r.deleted).reduce((m, r) => Math.max(m, r.order), -1) + 1;
+      await this.items.add(
+        newRecord<FolderItem>({ folderId, kind: 'notebook', refId: notebook.id, order }, this.env),
+      );
+      return notebook;
+    });
+  }
+
+  /** Tombstones the notebook, its pages and its folder items (§7: nothing is hard-deleted). */
+  async deleteWithPages(id: string): Promise<void> {
+    await this.table.db.transaction('rw', this.table, this.pages, this.items, async () => {
+      const current = live(await this.table.get(id));
+      if (current) await this.table.put(softDelete(current, this.env));
+      const pages = await this.pages.where('notebookId').equals(id).toArray();
+      await this.pages.bulkPut(pages.filter((r) => !r.deleted).map((r) => softDelete(r, this.env)));
+      const items = await this.items.where('refId').equals(id).toArray();
+      await this.items.bulkPut(items.filter((r) => !r.deleted).map((r) => softDelete(r, this.env)));
+    });
+  }
+}
+
+const emptyPage = (notebookId: string, index: number) => ({
+  notebookId,
+  index,
+  strokes: new Uint8Array(0),
+  textBoxes: [],
+  embeds: [],
+});
+
+/** A notebook's pages (§9.4: stored per page, like a book's ink). */
+export class NotebookPagesRepository extends Repository<NotebookPage> {
+  /** Live pages in order (indexes as stored; see `normalizePageOrder`). */
+  async forNotebook(notebookId: string): Promise<NotebookPage[]> {
+    const rows = await this.table.where('notebookId').equals(notebookId).toArray();
+    return normalizePageOrder(rows.filter((r) => !r.deleted));
+  }
+
+  /** The live page at `index`, if any. */
+  async at(notebookId: string, index: number): Promise<NotebookPage | undefined> {
+    const rows = await this.table.where('[notebookId+index]').equals([notebookId, index]).toArray();
+    return normalizePageOrder(rows.filter((r) => !r.deleted))[0];
+  }
+
+  /**
+   * A page's ink (§5.1 format). A page with no live record gets one: ink is only ever saved for
+   * a page the view showed, so this re-creates a page an interrupted write lost, never a stray.
+   */
+  async saveStrokes(notebookId: string, index: number, strokes: Uint8Array): Promise<void> {
+    await this.table.db.transaction('rw', this.table, async () => {
+      const current = await this.at(notebookId, index);
+      await this.table.put(
+        current
+          ? touch(current, { strokes }, this.env)
+          : newRecord<NotebookPage>({ ...emptyPage(notebookId, index), strokes }, this.env),
+      );
+    });
+  }
+
+  /** A new empty page at `at` (default: the end); later pages move down. Returns the count. */
+  async insert(notebookId: string, at?: number): Promise<number> {
+    return this.table.db.transaction('rw', this.table, async () => {
+      const pages = await this.forNotebook(notebookId);
+      const where = Math.min(Math.max(at ?? pages.length, 0), pages.length);
+      const byId = new Map(pages.map((p) => [p.id, p]));
+      for (const move of shiftForInsert(reindexed(pages), where)) {
+        const p = byId.get(move.id);
+        if (p) await this.table.put(touch(p, { index: move.index }, this.env));
+      }
+      await this.table.add(newRecord<NotebookPage>(emptyPage(notebookId, where), this.env));
+      return pages.length + 1;
+    });
+  }
+
+  /** Tombstones the page at `index`; later pages move up. Returns the count left. */
+  async remove(notebookId: string, index: number): Promise<number> {
+    return this.table.db.transaction('rw', this.table, async () => {
+      const pages = reindexed(await this.forNotebook(notebookId));
+      const target = pages.find((p) => p.index === index);
+      if (!target) return pages.length;
+      await this.table.put(softDelete(target, this.env));
+      const byId = new Map(pages.map((p) => [p.id, p]));
+      for (const move of shiftAfterRemove(pages, index)) {
+        const p = byId.get(move.id);
+        if (p) await this.table.put(touch(p, { index: move.index }, this.env));
+      }
+      return pages.length - 1;
+    });
+  }
+}
+
+/** Pages with contiguous indexes (their order kept): repairs gaps before shifting. */
+function reindexed(pages: readonly NotebookPage[]): NotebookPage[] {
+  return pages.map((p, i) => (p.index === i ? p : { ...p, index: i }));
+}
+
 export class SettingsRepository extends Repository<SettingsRecord> {
   /** The stored values of one level, or undefined. `scopeId` is '' for global. */
   async getLevel(scope: SettingsRecord['scope'], scopeId = ''): Promise<unknown> {
@@ -449,8 +569,8 @@ export interface Repositories {
   settings: SettingsRepository;
   folders: FoldersRepository;
   folderItems: FolderItemsRepository;
-  notebooks: Repository<Notebook>;
-  notebookPages: Repository<NotebookPage>;
+  notebooks: NotebooksRepository;
+  notebookPages: NotebookPagesRepository;
   storedFiles: StoredFilesRepository;
 }
 
@@ -468,8 +588,8 @@ export function createRepositories(db: ReaderDB, env: RecordEnv = defaultEnv): R
     settings: new SettingsRepository(db.settings, env),
     folders: new FoldersRepository(db.folders, db.folderItems, env),
     folderItems: new FolderItemsRepository(db.folderItems, env),
-    notebooks: new Repository(db.notebooks, env),
-    notebookPages: new Repository(db.notebookPages, env),
+    notebooks: new NotebooksRepository(db.notebooks, db.notebookPages, db.folderItems, env),
+    notebookPages: new NotebookPagesRepository(db.notebookPages, env),
     storedFiles: new StoredFilesRepository(db.storedFiles, env),
   };
 }

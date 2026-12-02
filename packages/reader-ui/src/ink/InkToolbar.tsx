@@ -28,10 +28,13 @@ export function InkToolbar({
   ink,
   palette,
   drawKey,
+  selectTools = true,
 }: {
   ink: InkController;
   palette: InkPalette;
   drawKey: string;
+  /** Copy text and snip (T2.8.5–T2.8.6): only where there is a page to take them from. */
+  selectTools?: boolean;
 }) {
   const s = useSyncExternalStore(
     (cb) => {
@@ -67,8 +70,8 @@ export function InkToolbar({
           onClick={() => choose(tool)}
         />
       ))}
-      <span className="ink-toolbar__sep" aria-hidden="true" />
-      {SELECT_TOOLS.map(({ tool, label, hint }) => (
+      {selectTools && <span className="ink-toolbar__sep" aria-hidden="true" />}
+      {(selectTools ? SELECT_TOOLS : []).map(({ tool, label, hint }) => (
         <IconButton
           key={tool}
           className="tool-button"

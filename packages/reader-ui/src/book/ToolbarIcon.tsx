@@ -27,7 +27,10 @@ export type ToolbarIconName =
   | 'snip'
   | 'copy'
   | 'share'
-  | 'save';
+  | 'save'
+  | 'notebook'
+  | 'page-add'
+  | 'delete';
 
 const PATHS: Record<ToolbarIconName, string> = {
   // Two books standing and one leaning.
@@ -81,6 +84,12 @@ const PATHS: Record<ToolbarIconName, string> = {
   share: 'M10 12.5V3.5M6.5 7L10 3.5 13.5 7M5.5 10H4v6.5h12V10h-1.5',
   // An arrow down onto a line.
   save: 'M10 3.5v10M6 10l4 4 4-4M4 17h12',
+  // A spiral-bound pad with ruled lines (T2.5.1).
+  notebook: 'M5.5 3h10v14h-10zM3.5 6h3M3.5 10h3M3.5 14h3M9 7h4M9 10h4M9 13h4',
+  // A page with a plus: add a notebook page.
+  'page-add': 'M5.5 3h9v14h-9zM10 7.5v5M7.5 10h5',
+  // A bin: delete.
+  delete: 'M4 5.5h12M8 5.5V3.5h4v2M5.5 5.5l1 11h7l1-11M8.5 8.5v5M11.5 8.5v5',
 };
 
 export function ToolbarIcon({ name }: { name: ToolbarIconName }) {
