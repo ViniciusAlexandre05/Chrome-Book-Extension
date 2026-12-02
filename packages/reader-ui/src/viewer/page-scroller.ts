@@ -33,10 +33,13 @@ import {
 } from '@reader/core';
 import { ALL_PAGES, type InkController, type InkStyle } from '../ink/ink-controller';
 import { InkInput, type InkMapper, type WetInk } from '../ink/ink-input';
+import { PageSelect, type SelectHandler, type SelectMapper } from '../ink/page-select';
 import { outlinePath, paintInk, strokeColor, type InkTransform } from '../ink/ink-paint';
 import type { RenderScheduler } from '../render/render-scheduler';
 
 export interface ScrollerOptions {
+  /** Copy text and snip tools (T2.8.5–T2.8.6). */
+  select?: SelectHandler;
   sizes: readonly PageSize[];
   scheduler: RenderScheduler;
   /** This scroller's name in the shared scheduler (split panes, T1.4.1). Default 'primary'. */
@@ -138,7 +141,7 @@ const DETAIL_MARGIN = 96;
  * have DOM nodes; the scheduler renders what each frame needs, in priority order, into its
  * budgeted cache, and slots draw the best bitmap available (a low-res one while moving fast).
  */
-export class PageScroller implements InkMapper, WetInk {
+export class PageScroller implements InkMapper, WetInk, SelectMapper {
   private readonly container: HTMLElement;
   private readonly content: HTMLDivElement;
   private readonly slots = new Map<number, Slot>();
@@ -255,7 +258,8 @@ export class PageScroller implements InkMapper, WetInk {
     this.resizeObserver.observe(container);
     const ink = options.ink;
     if (ink) {
-      this.inkInput = new InkInput(container, this, ink, this);
+      const select = options.select ? new PageSelect(container, this, options.select) : null;
+      this.inkInput = new InkInput(container, this, ink, this, select);
       this.unsubscribeInk = ink.subscribe((page, change) => {
         if (page === ALL_PAGES) {
           for (const slot of this.slots.values()) this.inkChanged(slot, null);
@@ -379,6 +383,21 @@ export class PageScroller implements InkMapper, WetInk {
     return {
       x: (cx - this.slotX(page)) / z + crop[0] * w,
       y: (cy - (this.layout.tops[page] ?? 0)) / z + crop[1] * h,
+    };
+  }
+
+  /** A page point in client coordinates (the inverse of `toPage`). */
+  fromPage(page: number, x: number, y: number): { x: number; y: number } {
+    const z = this.layout.zoom || 1;
+    const [w, h] = this.sizes[page] ?? [0, 0];
+    const crop = this.cropOf(page);
+    return {
+      x: (x - crop[0] * w) * z + this.slotX(page) + this.origin.x - this.container.scrollLeft,
+      y:
+        (y - crop[1] * h) * z +
+        (this.layout.tops[page] ?? 0) +
+        this.origin.y -
+        this.container.scrollTop,
     };
   }
 

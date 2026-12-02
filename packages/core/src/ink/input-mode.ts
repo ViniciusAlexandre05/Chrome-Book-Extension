@@ -6,8 +6,14 @@
  *   and only with the main button.
  * - **Touch** never writes: fingers scroll and zoom (palm rejection for free).
  */
-export type InkToolChoice = 'pen' | 'highlighter' | 'eraser';
-export type PointerAction = 'draw' | 'erase' | 'navigate';
+export type InkToolChoice = 'pen' | 'highlighter' | 'eraser' | SelectTool;
+/** Tools that pick something on the page instead of writing (T2.8.5–T2.8.6). */
+export type SelectTool = 'text' | 'snip';
+export type PointerAction = 'draw' | 'erase' | 'select' | 'navigate';
+
+export function isSelectTool(tool: InkToolChoice): tool is SelectTool {
+  return tool === 'text' || tool === 'snip';
+}
 
 /** The parts of a PointerEvent that decide (plain data, testable without a DOM). */
 export interface PointerFacts {
@@ -35,7 +41,8 @@ const ERASER_BUTTON = 5;
 
 export function resolvePointerAction(p: PointerFacts, state: InkInputState): PointerAction {
   if (!state.enabled || p.onControl) return 'navigate';
-  const toolAction: PointerAction = state.tool === 'eraser' ? 'erase' : 'draw';
+  const toolAction: PointerAction =
+    state.tool === 'eraser' ? 'erase' : isSelectTool(state.tool) ? 'select' : 'draw';
   switch (p.pointerType) {
     case 'pen':
       if ((p.buttons & (BARREL | ERASER)) !== 0 || p.button === ERASER_BUTTON) return 'erase';

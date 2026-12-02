@@ -148,7 +148,7 @@ export class InkController {
   }
 
   setTool(tool: InkToolChoice): void {
-    if (tool !== 'eraser') this.writing = tool;
+    if (tool === 'pen' || tool === 'highlighter') this.writing = tool;
     if (this.state.tool === tool) return;
     this.state = { ...this.state, tool };
     this.emitState();

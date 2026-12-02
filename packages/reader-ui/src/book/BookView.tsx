@@ -14,6 +14,7 @@ import {
   cropRequest,
   entryPosition,
   resolveLabel,
+  noteExcerpt,
   windowId,
   applyOverrides,
   type CropOverride,
@@ -44,6 +45,7 @@ import {
   type Rect,
   type BookTarget,
   type EquationEntry,
+  type Line,
   type EquationWindowState,
   type IndexSnapshot,
   type PageSettings,
@@ -98,6 +100,8 @@ import { loadPageNumbering } from '../pdf/page-numbering';
 import { PositionSaver } from './position-saver';
 import { ZoomControls, type ZoomControlsHandle } from './ZoomControls';
 import { IconButton } from '../controls/IconButton';
+import { SnipPanel, type Snip } from './SnipPanel';
+import { pageLines } from './snip-image';
 
 const shortcut = (id: string) => SHORTCUTS.find((s) => s.id === id);
 
@@ -383,7 +387,32 @@ export function BookView({
   const [startTick, setStartTick] = useState(0);
   // Tablet (§13.3, T2.2.1): opening an equation shows it in a bottom sheet; its Pin button makes
   // the floating window that a click makes on PC.
-  const touchUi = usePlatform().getDeviceClass() === 'tablet';
+  const platform = usePlatform();
+  const touchUi = platform.getDeviceClass() === 'tablet';
+  /** A snipped part of a page, shown with Copy / Share / Save (T2.8.6). */
+  const [snip, setSnip] = useState<Snip | null>(null);
+  /** Text lines of recently selected pages (copy text, T2.8.5): a few pages, read once each. */
+  const pageText = useRef(new Map<number, Promise<Line[] | null>>());
+  const copyTextRef = useRef<(text: string) => void>(() => {});
+  copyTextRef.current = (text) => {
+    if (!text) {
+      feedback.show('No text there. This page may be an image without a text layer.', {
+        tone: 'error',
+      });
+      return;
+    }
+    if (!platform.copyText) {
+      setError('Copying text isn’t available here.');
+      return;
+    }
+    platform.copyText(text).then(
+      () => feedback.show(`Copied: “${noteExcerpt(text, 60)}”`),
+      (err: unknown) => {
+        if (import.meta.env.DEV) console.error(err);
+        setError('The text couldn’t be copied. Try again.');
+      },
+    );
+  };
   const [sheet, setSheet] = useState<EquationEntry | null>(null);
   const sheetRef = useRef(sheet);
   sheetRef.current = sheet;
@@ -484,6 +513,29 @@ export function BookView({
         owner: `pane-${index}`,
         maxPagePixels: MAX_PAGE_PIXELS[touchUi ? 'tablet' : 'desktop'],
         ink,
+        select: {
+          lines: (page) => {
+            const cache = pageText.current;
+            let lines = cache.get(page);
+            if (!lines) {
+              lines = pageLines(session.doc, page);
+              cache.set(page, lines);
+              // A few pages are enough: one drag stays on one page.
+              const oldest = cache.keys().next().value;
+              if (cache.size > 6 && oldest !== undefined) cache.delete(oldest);
+            }
+            return lines;
+          },
+          pageSize: (page) => {
+            const [width = 0, height = 0] = session.pageSizes()[page] ?? [];
+            return { width, height };
+          },
+          copyText: (text) => copyTextRef.current(text),
+          snip: (page, rect) => {
+            const [width = 0, height = 0] = session.pageSizes()[page] ?? [];
+            setSnip({ page, rect, pageSize: { width, height } });
+          },
+        },
         filter: initialFilter.current ?? 'none',
         initialPosition: from?.position ?? startPosition,
         initialZoom: from?.zoom ?? initialZoom(zoomSetting, startPosition?.zoom),
@@ -1520,6 +1572,17 @@ export function BookView({
             }}
             onPin={() => pinFloating(sheet)}
             onClose={() => setSheet(null)}
+          />
+        )}
+        {snip && (
+          <SnipPanel
+            doc={session.doc}
+            snip={snip}
+            bookTitle={session.book.title}
+            onClose={() => {
+              setSnip(null);
+              pagesRef.current?.focus({ preventScroll: true });
+            }}
           />
         )}
         {adding && (

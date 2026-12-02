@@ -43,6 +43,7 @@ function fakeNative() {
     kept: new Set<string>(),
     awake: false,
     orientation: 'auto' as string,
+    sent: [] as [string, string, number, string][],
     pending: null as NativeDoc | null,
     pickedMany: [] as NativeDoc[],
     canMove: true,
@@ -73,6 +74,9 @@ function fakeNative() {
     async view(uri, mime) {
       state.viewed.push([uri, mime]);
       return state.hasViewer;
+    },
+    async send(name, mime, bytes, mode) {
+      state.sent.push([name, mime, bytes.length, mode]);
     },
     pickDocs: async (mimeTypes) => {
       state.pickedTypes = mimeTypes;
@@ -236,6 +240,19 @@ describe('createAndroidPlatform', () => {
     expect(got).toEqual(['a.pdf']);
   });
 
+  it('shares and copies images through Android, not the WebView (T2.8.6)', async () => {
+    const { platform, state } = setup();
+    const data = new Uint8Array([1, 2, 3]);
+    expect(
+      await platform.shareFile({ suggestedName: 'p1 snip.png', mimeType: 'image/png', data }),
+    ).toBe('shared');
+    await platform.copyImage?.(data);
+    expect(state.sent).toEqual([
+      ['p1 snip.png', 'image/png', 3, 'share'],
+      ['snip.png', 'image/png', 3, 'copy'],
+    ]);
+  });
+
   it('hands shared files over open, with the count that couldn’t be read (T2.4.4)', async () => {
     const { platform, share } = setup();
     const got: { names: string[]; types: string[]; failed: number }[] = [];
@@ -346,5 +363,14 @@ describe('createAndroidPlatform', () => {
     expect(state.orientation).toBe('landscape');
     await platform.setOrientation?.('auto');
     expect(state.orientation).toBe('auto');
+  });
+});
+
+describe('toBase64', () => {
+  it('encodes in chunks, the same as one btoa', async () => {
+    const { toBase64 } = await import('./native');
+    const bytes = Uint8Array.from({ length: 70_000 }, (_, i) => (i * 7) % 256);
+    expect(toBase64(bytes)).toBe(Buffer.from(bytes).toString('base64'));
+    expect(toBase64(new Uint8Array(0))).toBe('');
   });
 });

@@ -37,6 +37,17 @@ describe('resolvePointerAction', () => {
     expect(resolvePointerAction(press({}), s)).toBe('erase');
   });
 
+  it('copy text and snip tools select with the pen and a drawing mouse, never with fingers', () => {
+    for (const tool of ['text', 'snip'] as const) {
+      const s = state({ tool, drawMode: true });
+      expect(resolvePointerAction(press({ pointerType: 'pen' }), s)).toBe('select');
+      expect(resolvePointerAction(press({}), s)).toBe('select');
+      expect(resolvePointerAction(press({ pointerType: 'touch' }), s)).toBe('navigate');
+      // The barrel button still erases.
+      expect(resolvePointerAction(press({ pointerType: 'pen', buttons: 2 }), s)).toBe('erase');
+    }
+  });
+
   it('a mouse writes only in draw mode, and only with the main button', () => {
     expect(resolvePointerAction(press({}), state())).toBe('navigate');
     expect(resolvePointerAction(press({}), state({ drawMode: true }))).toBe('draw');

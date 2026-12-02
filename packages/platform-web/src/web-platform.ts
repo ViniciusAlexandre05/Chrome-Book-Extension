@@ -51,6 +51,11 @@ export interface WebPlatformEnv {
     share(data: { files: File[]; title?: string }): Promise<void>;
   };
   readonly wakeLock?: { request(type: 'screen'): Promise<WakeLockSentinel> };
+  /** The async clipboard (T2.8.5–T2.8.6); `write` (images) is missing in some browsers. */
+  readonly clipboard?: {
+    writeText(text: string): Promise<void>;
+    writeImage?(png: Uint8Array<ArrayBuffer>): Promise<void>;
+  };
   readonly isVisible: () => boolean;
   /** Subscribe to visibility changes; returns an unsubscribe function. */
   readonly onVisibilityChange: (listener: () => void) => () => void;
@@ -111,6 +116,16 @@ function pickerTypes(options: OpenFileOptions): FsPickerType[] {
       accept: Object.fromEntries(mimes.map((m) => [m, exts])),
     },
   ];
+}
+
+/** Copy text and images, where the host has a clipboard (T2.8.5–T2.8.6). */
+function clipboardMethods(clipboard: WebPlatformEnv['clipboard']): Partial<Platform> {
+  if (!clipboard) return {};
+  const { writeImage } = clipboard;
+  return {
+    copyText: (text) => clipboard.writeText(text),
+    ...(writeImage ? { copyImage: (png: Uint8Array<ArrayBuffer>) => writeImage(png) } : {}),
+  };
 }
 
 export function createWebPlatform(env: WebPlatformEnv): Platform {
@@ -360,6 +375,8 @@ export function createWebPlatform(env: WebPlatformEnv): Platform {
     forgetHandle: (key) => handles.delete(key),
 
     saveFile,
+
+    ...clipboardMethods(env.clipboard),
 
     async shareFile(req): Promise<ShareResult> {
       const share = env.share;

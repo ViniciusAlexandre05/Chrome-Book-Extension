@@ -2,7 +2,7 @@ import type { SyncStore } from '../book/position-journal';
 import type { InkToolMemory } from './ink-controller';
 
 const KEY = 'reader.inkTools';
-const TOOLS = ['pen', 'highlighter', 'eraser'] as const;
+const TOOLS = ['pen', 'highlighter', 'eraser', 'text', 'snip'] as const;
 
 function choice(v: unknown): { slot: number; size: 0 | 1 } | null {
   if (!v || typeof v !== 'object') return null;

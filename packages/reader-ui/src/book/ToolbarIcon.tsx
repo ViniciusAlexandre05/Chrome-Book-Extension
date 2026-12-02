@@ -22,7 +22,12 @@ export type ToolbarIconName =
   | 'fit'
   | 'image'
   | 'file'
-  | 'update';
+  | 'update'
+  | 'text'
+  | 'snip'
+  | 'copy'
+  | 'share'
+  | 'save';
 
 const PATHS: Record<ToolbarIconName, string> = {
   // Two books standing and one leaning.
@@ -66,6 +71,16 @@ const PATHS: Record<ToolbarIconName, string> = {
   file: 'M5.5 3h6l3.5 3.5V17h-9.5zM11.5 3v3.5H15',
   // An arrow coming down into a tray: get a new version (the start screen's Updates button).
   update: 'M10 3.5v9M6.5 9l3.5 3.5L13.5 9M4 13.5v3h12v-3',
+  // An I-beam over a line of text: select text to copy (T2.8.5).
+  text: 'M7.5 3.5h5M10 3.5v11M7.5 14.5h5M3.5 17h13',
+  // Selection corners around a crosshair: snip a part of the page (T2.8.6).
+  snip: 'M3.5 7V3.5H7M13 3.5h3.5V7M16.5 13v3.5H13M7 16.5H3.5V13M10 7.5v5M7.5 10h5',
+  // Two overlapping sheets.
+  copy: 'M7 7h9.5v9.5H7zM13 7V3.5H3.5V13H7',
+  // A box with an arrow going out.
+  share: 'M10 12.5V3.5M6.5 7L10 3.5 13.5 7M5.5 10H4v6.5h12V10h-1.5',
+  // An arrow down onto a line.
+  save: 'M10 3.5v10M6 10l4 4 4-4M4 17h12',
 };
 
 export function ToolbarIcon({ name }: { name: ToolbarIconName }) {

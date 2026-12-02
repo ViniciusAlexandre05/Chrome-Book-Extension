@@ -112,6 +112,21 @@ export function browserEnv(kind: PlatformKind): WebPlatformEnv {
         }
       : {}),
     ...('wakeLock' in nav ? { wakeLock: nav.wakeLock } : {}),
+    ...(nav.clipboard
+      ? {
+          clipboard: {
+            writeText: (text: string) => nav.clipboard.writeText(text),
+            ...('ClipboardItem' in window && typeof nav.clipboard.write === 'function'
+              ? {
+                  writeImage: (png: Uint8Array<ArrayBuffer>) =>
+                    nav.clipboard.write([
+                      new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) }),
+                    ]),
+                }
+              : {}),
+          },
+        }
+      : {}),
     isVisible: () => document.visibilityState === 'visible',
     onVisibilityChange: (listener) => {
       document.addEventListener('visibilitychange', listener);

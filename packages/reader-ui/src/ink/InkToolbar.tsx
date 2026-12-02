@@ -10,6 +10,12 @@ const TOOLS: { tool: InkToolChoice; label: string }[] = [
   { tool: 'eraser', label: 'Eraser' },
 ];
 
+/** Tools that take something from the page instead of writing on it (T2.8.5–T2.8.6). */
+const SELECT_TOOLS: { tool: InkToolChoice; label: string; hint: string }[] = [
+  { tool: 'text', label: 'Copy text', hint: 'Copy text: drag over the words' },
+  { tool: 'snip', label: 'Snip', hint: 'Snip: drag a box around a part of the page' },
+];
+
 const COLOR_NAMES = ['Color 1', 'Color 2', 'Color 3', 'Color 4'];
 
 /**
@@ -55,8 +61,20 @@ export function InkToolbar({
         <IconButton
           key={tool}
           className="tool-button"
-          icon={tool}
+          icon={tool === 'pen' ? 'pen' : tool === 'highlighter' ? 'highlighter' : 'eraser'}
           label={label}
+          aria-pressed={s.tool === tool}
+          onClick={() => choose(tool)}
+        />
+      ))}
+      <span className="ink-toolbar__sep" aria-hidden="true" />
+      {SELECT_TOOLS.map(({ tool, label, hint }) => (
+        <IconButton
+          key={tool}
+          className="tool-button"
+          icon={tool === 'text' ? 'text' : 'snip'}
+          label={label}
+          hint={hint}
           aria-pressed={s.tool === tool}
           onClick={() => choose(tool)}
         />

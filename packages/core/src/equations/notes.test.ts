@@ -18,7 +18,12 @@ describe('sortNotes', () => {
   });
   it('a handwritten note with no text is still a note (T2.3.2)', () => {
     const inked = { ...n('5.1', 50, ''), handwritten: true };
-    expect(sortNotes([...notes, inked], 'label').map((x) => x.label)).toEqual(['1.2', '1.10', '2.1', '5.1']);
+    expect(sortNotes([...notes, inked], 'label').map((x) => x.label)).toEqual([
+      '1.2',
+      '1.10',
+      '2.1',
+      '5.1',
+    ]);
   });
   it('by date, most recent first', () => {
     expect(sortNotes(notes, 'date').map((x) => x.label)).toEqual(['2.1', '1.2', '1.10']);

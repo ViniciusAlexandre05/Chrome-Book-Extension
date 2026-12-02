@@ -242,6 +242,13 @@ export interface Platform {
 
   saveFile(request: SaveFileRequest): Promise<SaveResult>;
   shareFile(request: SaveFileRequest): Promise<ShareResult>;
+  /** Puts text on the system clipboard (copy text, T2.8.5). Absent: the host can't. */
+  copyText?(text: string): Promise<void>;
+  /**
+   * Puts a PNG on the clipboard (snip, T2.8.6). Hosts that can't copy images leave it out; it
+   * may still reject where the clipboard refuses images (some WebViews).
+   */
+  copyImage?(png: Uint8Array<ArrayBuffer>): Promise<void>;
 
   /** Keep the screen on until released. The host re-acquires it when the page becomes visible. */
   keepAwake(): Promise<WakeLockHandle>;

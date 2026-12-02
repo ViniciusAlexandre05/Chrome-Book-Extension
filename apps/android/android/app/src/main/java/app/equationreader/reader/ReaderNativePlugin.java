@@ -291,6 +291,56 @@ public class ReaderNativePlugin extends Plugin {
     }
 
     /**
+     * Sends bytes made in the app (a snip, an export) out (T2.8.6): {mode: "share"} opens the
+     * system share sheet (send a snip to an AI app), {mode: "copy"} puts it on the clipboard as
+     * a content URI. The WebView has neither Web Share nor image clipboard writes. The file is
+     * written to cache/shared/ (only the latest is kept) and read through the FileProvider.
+     */
+    @PluginMethod
+    public void send(PluginCall call) {
+        String name = safeName(call.getString("name", ""), "file");
+        String mime = call.getString("mime", "application/octet-stream");
+        String data = call.getString("data", "");
+        boolean copy = "copy".equals(call.getString("mode", "share"));
+        io.execute(() -> {
+            try {
+                byte[] bytes = android.util.Base64.decode(data, android.util.Base64.DEFAULT);
+                File dir = new File(getContext().getCacheDir(), "shared");
+                File[] old = dir.listFiles();
+                if (old != null) for (File f : old) if (!f.delete()) Log.i(TAG, "Couldn't delete " + f);
+                if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("No folder " + dir);
+                File out = new File(dir, name);
+                try (FileOutputStream os = new FileOutputStream(out)) {
+                    os.write(bytes);
+                }
+                Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", out);
+                if (copy) {
+                    android.content.ClipboardManager clipboard = (android.content.ClipboardManager)
+                        getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+                    clipboard.setPrimaryClip(ClipData.newUri(getContext().getContentResolver(), name, uri));
+                    call.resolve();
+                    return;
+                }
+                Intent intent = new Intent(Intent.ACTION_SEND);
+                intent.setType(mime);
+                intent.putExtra(Intent.EXTRA_STREAM, uri);
+                intent.setClipData(ClipData.newRawUri(name, uri));
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                getActivity().runOnUiThread(() -> {
+                    try {
+                        getActivity().startActivity(Intent.createChooser(intent, null));
+                        call.resolve();
+                    } catch (ActivityNotFoundException e) {
+                        call.reject("Nothing can receive it", e);
+                    }
+                });
+            } catch (IOException | IllegalArgumentException e) {
+                call.reject("Couldn't send " + name, e);
+            }
+        });
+    }
+
+    /**
      * Hands a file the app keeps (files/<sha256>/<name>, T2.4.3c) to another app: the system
      * "Open with" chooser, with a read grant through the FileProvider. Resolves {opened: false}
      * when no installed app handles the type.

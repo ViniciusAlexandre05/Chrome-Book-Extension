@@ -17,6 +17,12 @@ interface ReaderNativePlugin {
     into?: 'books' | 'files';
   }): Promise<{ doc: NativeDoc; originalDeleted: boolean; location?: string; hash?: string }>;
   view(options: { uri: string; mime: string }): Promise<{ opened: boolean }>;
+  send(options: {
+    name: string;
+    mime: string;
+    data: string;
+    mode: 'share' | 'copy';
+  }): Promise<void>;
   stat(options: { uri: string }): Promise<{ doc?: NativeDoc }>;
   persist(options: { uri: string }): Promise<{ ok: boolean }>;
   release(options: { uri: string }): Promise<void>;
@@ -30,6 +36,15 @@ interface ReaderNativePlugin {
 }
 
 const ReaderNative = registerPlugin<ReaderNativePlugin>('ReaderNative');
+
+/** Bytes as base64 for the plugin bridge, in chunks (`String.fromCharCode` argument limits). */
+export function toBase64(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
 
 /** Path served by `DocRangeHandler.java`: byte ranges of a document the app has access to. */
 export const DOC_PATH = '/_reader_doc_';
@@ -47,6 +62,8 @@ export function nativeBridge(): NativeBridge {
       return { doc: kept.doc, hash: kept.hash };
     },
     view: async (uri, mime) => (await ReaderNative.view({ uri, mime })).opened,
+    send: (name, mime, bytes, mode) =>
+      ReaderNative.send({ name, mime, data: toBase64(bytes), mode }),
     stat: async (uri) => (await ReaderNative.stat({ uri })).doc ?? null,
     persist: async (uri) => (await ReaderNative.persist({ uri })).ok,
     release: (uri) => ReaderNative.release({ uri }),

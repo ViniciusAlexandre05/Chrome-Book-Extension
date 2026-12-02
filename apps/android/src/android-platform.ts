@@ -40,6 +40,8 @@ export interface NativeBridge {
   storeCopy(uri: string): Promise<{ doc: NativeDoc; hash: string }>;
   /** The system "Open with" chooser for a kept file. False when no app handles the type. */
   view(uri: string, mime: string): Promise<boolean>;
+  /** Out of the app (T2.8.6): the share sheet, or the clipboard as a content URI. */
+  send(name: string, mime: string, bytes: Uint8Array, mode: 'share' | 'copy'): Promise<void>;
   /** Current name and size, or `null` if the document is gone or access was lost. */
   stat(uri: string): Promise<NativeDoc | null>;
   /** Keeps read access across restarts. False when the sender didn't allow it. */
@@ -237,6 +239,14 @@ export function createAndroidPlatform(env: AndroidEnv): Platform {
     onIncomingFile(listener) {
       return native.onIncoming((doc) => listener(register(doc)));
     },
+
+    // The WebView has no Web Share and won't put images on the clipboard: Android does both.
+    async shareFile(req) {
+      await native.send(req.suggestedName, req.mimeType, req.data, 'share');
+      return 'shared';
+    },
+
+    copyImage: (png) => native.send('snip.png', 'image/png', png, 'copy'),
 
     onIncomingShare(listener) {
       return native.onShared(({ docs, failed }) =>

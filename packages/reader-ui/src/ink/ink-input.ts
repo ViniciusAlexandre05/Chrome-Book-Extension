@@ -1,6 +1,7 @@
-import { POINT_STRIDE, type EraseGesture, type PointerFacts } from '@reader/core';
+import { isSelectTool, POINT_STRIDE, type EraseGesture, type PointerFacts } from '@reader/core';
 import { ERASER_RADIUS, type InkController, type InkStyle } from './ink-controller';
 import { strokeColor } from './ink-paint';
+import type { PageSelect } from './page-select';
 
 /** Client (viewport) coordinates to page space (points, whole uncropped page, top-left origin). */
 export interface InkMapper {
@@ -37,7 +38,8 @@ type Active =
       page: number;
       gesture: EraseGesture;
       last: { x: number; y: number };
-    };
+    }
+  | { kind: 'select'; pointerId: number; page: number };
 
 /**
  * The ink input layer (§5.3, T1.5.3) for one pane. Pointer Events with every coalesced sample;
@@ -64,6 +66,8 @@ export class InkInput {
     private readonly mapper: InkMapper,
     private readonly ink: InkController,
     private readonly wet: WetInk | null = null,
+    /** Copy text and snip (T2.8.5–T2.8.6); without it those tools do nothing. */
+    private readonly select: PageSelect | null = null,
   ) {
     container.addEventListener('pointerdown', this.onDown, { capture: true });
     container.addEventListener('pointermove', this.onMove);
@@ -95,7 +99,13 @@ export class InkInput {
   /** The mouse cursor shows draw mode (CSS: `[data-ink]`). */
   private showMode(): void {
     const s = this.ink.inputState();
-    const mode = s.drawMode ? (s.tool === 'eraser' ? 'erase' : 'draw') : '';
+    const mode = s.drawMode
+      ? s.tool === 'eraser'
+        ? 'erase'
+        : isSelectTool(s.tool)
+          ? s.tool
+          : 'draw'
+      : '';
     if (mode) this.container.dataset.ink = mode;
     else delete this.container.dataset.ink;
   }
@@ -127,6 +137,7 @@ export class InkInput {
     this.hideHover(); // while writing, the wet stroke is the feedback
     const action = this.ink.action(this.facts(e));
     if (action === 'navigate') return;
+    if (action === 'select' && !this.select) return;
     const hit = this.mapper.pageAt(e.clientX, e.clientY);
     if (!hit) return;
     e.preventDefault(); // no text selection or image drag under a drawing mouse
@@ -138,6 +149,12 @@ export class InkInput {
       return;
     }
     this.penTouchPending = e.pointerType === 'pen';
+    const tool = this.ink.inputState().tool;
+    if (action === 'select' && this.select && isSelectTool(tool)) {
+      this.select.begin(tool, hit.page, hit.x, hit.y);
+      this.active = { kind: 'select', pointerId: e.pointerId, page: hit.page };
+      return;
+    }
     if (action === 'erase') {
       const gesture = this.ink.beginErase(hit.page);
       gesture.move(hit.x, hit.y, hit.x, hit.y, ERASER_RADIUS);
@@ -173,6 +190,11 @@ export class InkInput {
       return;
     }
     if (e.pointerId !== a.pointerId) return;
+    if (a.kind === 'select') {
+      const p = this.mapper.toPage(a.page, e.clientX, e.clientY);
+      this.select?.move(p.x, p.y);
+      return;
+    }
     // Every sample since the last frame, not just the last one (smooth curves at 240 Hz pens).
     const samples = e.getCoalescedEvents?.() ?? [];
     const events = samples.length > 0 ? samples : [e];
@@ -203,6 +225,12 @@ export class InkInput {
       a.gesture.end();
       return;
     }
+    if (a.kind === 'select') {
+      const p = this.mapper.toPage(a.page, e.clientX, e.clientY);
+      this.select?.move(p.x, p.y);
+      this.select?.end();
+      return;
+    }
     this.wet?.endWet();
     this.ink.commit(a.page, a.points.slice(0, a.length), a.style);
   };
@@ -218,6 +246,7 @@ export class InkInput {
     this.penTouchPending = false;
     if (!a) return;
     if (a.kind === 'erase') a.gesture.end();
+    else if (a.kind === 'select') this.select?.cancel();
     else this.wet?.endWet();
   }
 
@@ -243,7 +272,10 @@ export class InkInput {
   private hoverAt(e: PointerEvent): void {
     const target = e.target instanceof Element ? e.target : null;
     const hit =
-      e.pointerType === 'pen' && this.ink.inputState().enabled && !target?.closest(CONTROLS)
+      e.pointerType === 'pen' &&
+      this.ink.inputState().enabled &&
+      !isSelectTool(this.ink.inputState().tool) &&
+      !target?.closest(CONTROLS)
         ? this.mapper.pageAt(e.clientX, e.clientY)
         : null;
     if (!hit) {
