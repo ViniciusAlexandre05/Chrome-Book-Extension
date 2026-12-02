@@ -4,8 +4,11 @@ import {
   AUTO_RENDER_CACHE_MB,
   PDF_FILE_OPTIONS,
   resolveTheme,
+  shareResultMessage,
   warmFilterIntensity,
   type Book,
+  type Folder,
+  type IncomingShare,
   type OpenedFile,
   type PageImageAdjust,
   type PageSettings,
@@ -23,6 +26,8 @@ import { AccessCard } from './start/AccessCard';
 import { AppearanceMenu } from './book/AppearanceMenu';
 import { FeedbackProvider, useFeedback } from './feedback/FeedbackProvider';
 import { Home } from './start/Home';
+import { ShareSheet } from './start/ShareSheet';
+import { addShared } from './start/add-shared';
 import { UpdatesButton } from './updates/UpdatesButton';
 import { useAppUpdates } from './updates/use-app-updates';
 import { applyComfortOverlays, applyTheme, applyUiSettings } from './theme/apply-theme';
@@ -214,6 +219,10 @@ function ReaderShell({
   }, [state]);
   /** The folder open on the start screen (T2.4.2): kept while a book is open, so Library returns to it. */
   const [homeFolder, setHomeFolder] = useState<string | null>(null);
+  /** Bumped after files arrive from outside, so the folder screens read them again. */
+  const [homeRevision, setHomeRevision] = useState(0);
+  /** Files another app shared, waiting for "which folder?" (T2.4.4). */
+  const [shared, setShared] = useState<IncomingShare | null>(null);
   const sessionRef = useRef<BookSession | null>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -391,6 +400,81 @@ function ReaderShell({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [platform]);
 
+  // "Share → Add to folder…" (T2.4.4). A newer share replaces one still waiting.
+  useEffect(() => {
+    if (!platform.onIncomingShare) return;
+    return platform.onIncomingShare((share) => {
+      if (share.files.length === 0) {
+        const { text, tone } = shareResultMessage({ added: 0, failed: share.failed }, '');
+        feedback.show(share.failed > 0 ? 'The shared files couldn’t be read.' : text, { tone });
+        return;
+      }
+      setShared((old) => {
+        for (const f of old?.files ?? []) platform.closeFile(f);
+        return share;
+      });
+    });
+  }, [platform, feedback]);
+
+  function cancelShare() {
+    for (const f of shared?.files ?? []) platform.closeFile(f);
+    setShared(null);
+  }
+
+  async function addShareTo(folder: Folder) {
+    const share = shared;
+    if (!share) return;
+    setShared(null);
+    const key = 'adding-shared';
+    const busy = feedback.busy();
+    const result = await addShared(share.files, folder, { platform, repos }, (done, total) => {
+      if (done < total && total > 1)
+        feedback.show(`Adding ${done + 1} of ${total}…`, { key, sticky: true });
+      else feedback.clear(key);
+    }).finally(() => {
+      busy();
+      feedback.clear(key);
+    });
+    const { text, tone } = shareResultMessage(
+      { added: result.added, failed: result.failed + share.failed },
+      folder.name,
+    );
+    setHomeRevision((r) => r + 1);
+    if (sessionRef.current && result.added > 0) {
+      // Reading: the book stays; the folder is one tap away.
+      feedback.show(text, {
+        tone,
+        action: {
+          label: 'Open folder',
+          run: () => {
+            setHomeFolder(folder.id);
+            void closeBook();
+          },
+        },
+      });
+    } else {
+      if (result.added > 0) setHomeFolder(folder.id);
+      feedback.show(text, { tone });
+    }
+  }
+
+  const shareSheet = shared && (
+    <ShareSheet
+      share={shared}
+      onCancel={cancelShare}
+      onChoose={(folder) => {
+        addShareTo(folder).catch((err: unknown) => {
+          if (import.meta.env.DEV) console.error(err);
+          feedback.show('The shared files couldn’t be added. Try again.', { tone: 'error' });
+        });
+      }}
+      onRead={(file) => {
+        setShared(null);
+        void open(async () => file);
+      }}
+    />
+  );
+
   if (state.kind === 'open') {
     return (
       <>
@@ -409,6 +493,7 @@ function ReaderShell({
           pageImage={pageImage}
           firstPrintedPage={firstPrintedPage}
         />
+        {shareSheet}
       </>
     );
   }
@@ -436,8 +521,14 @@ function ReaderShell({
           }}
         />
       )}
-      <Home folderId={homeFolder} onFolder={setHomeFolder} onOpenBook={(b) => void reopen(b)} />
+      <Home
+        key={homeRevision}
+        folderId={homeFolder}
+        onFolder={setHomeFolder}
+        onOpenBook={(b) => void reopen(b)}
+      />
       {dropOverlay}
+      {shareSheet}
     </main>
   );
 }

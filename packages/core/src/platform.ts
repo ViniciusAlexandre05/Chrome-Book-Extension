@@ -253,10 +253,22 @@ export interface Platform {
   setOrientation?(lock: OrientationLock): Promise<void>;
 
   /**
-   * Files the host hands to the app from outside (Android "Open with" or share, v2): the listener
-   * gets each one, already open. Hosts without such a path leave this out.
+   * A file the host hands to the app to read (Android "Open with", v2): the listener gets it,
+   * already open. Hosts without such a path leave this out.
    */
   onIncomingFile?(listener: (file: OpenedFile) => void): () => void;
+  /**
+   * Files another app shares (Android "Share → Add to folder…", T2.4.4), already open; `failed`
+   * counts the ones that couldn't be read. Access may last only while the app runs, so they are
+   * copied when kept. Hosts without sharing leave this out.
+   */
+  onIncomingShare?(listener: (share: IncomingShare) => void): () => void;
+}
+
+/** Files shared from another app (T2.4.4). */
+export interface IncomingShare {
+  readonly files: readonly OpenedFile[];
+  readonly failed: number;
 }
 
 export type PlatformErrorCode = 'range' | 'closed' | 'io' | 'permission-denied' | 'unsupported';

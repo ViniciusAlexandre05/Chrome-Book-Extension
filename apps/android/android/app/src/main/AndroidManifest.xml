@@ -30,11 +30,15 @@
                 <data android:mimeType="application/pdf" />
             </intent-filter>
 
-            <!-- Share a PDF to the reader. -->
-            <intent-filter>
+            <!-- Share → "Add to folder…" (T2.4.4): any files, one or several. A shared PDF can
+                 also be read right away from the sheet that follows. -->
+            <intent-filter android:label="@string/share_to_folder">
                 <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/*" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="text/*" />
             </intent-filter>
 
         </activity>

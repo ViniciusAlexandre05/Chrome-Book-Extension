@@ -404,30 +404,66 @@ public class ReaderNativePlugin extends Plugin {
 
     private void handleIntent(Intent intent) {
         if (intent == null) return;
-        Uri uri = incomingUri(intent);
-        if (uri == null) return;
-        // Handled once: an activity re-created with the same intent must not reopen the book.
+        String action = intent.getAction();
+        if (Intent.ACTION_VIEW.equals(action)) {
+            Uri uri = intent.getData();
+            if (uri == null) return;
+            markHandled(intent);
+            io.execute(() -> {
+                try {
+                    // Retained until the page subscribes: a launch intent arrives before the page loads.
+                    notifyListeners("incoming", describe(uri), true);
+                } catch (IOException | SecurityException e) {
+                    Log.e(TAG, "Couldn't receive " + uri, e);
+                }
+            });
+        } else if (Intent.ACTION_SEND.equals(action) || Intent.ACTION_SEND_MULTIPLE.equals(action)) {
+            // "Share → Add to folder…" (§9.2, T2.4.4): any files, one or many.
+            List<Uri> uris = sharedUris(intent);
+            markHandled(intent);
+            io.execute(() -> {
+                JSArray docs = new JSArray();
+                int failed = 0;
+                for (Uri uri : uris) {
+                    try {
+                        docs.put(describe(uri));
+                    } catch (IOException | SecurityException e) {
+                        Log.e(TAG, "Couldn't receive " + uri, e);
+                        failed++;
+                    }
+                }
+                JSObject out = new JSObject();
+                out.put("docs", docs);
+                out.put("failed", failed);
+                notifyListeners("shared", out, true);
+            });
+        }
+    }
+
+    /** Handled once: an activity re-created with the same intent must not receive it again. */
+    private static void markHandled(Intent intent) {
         intent.setAction(Intent.ACTION_MAIN);
         intent.setData(null);
         intent.removeExtra(Intent.EXTRA_STREAM);
-        io.execute(() -> {
-            try {
-                // Retained until the page subscribes: a launch intent arrives before the page loads.
-                notifyListeners("incoming", describe(uri), true);
-            } catch (IOException | SecurityException e) {
-                Log.e(TAG, "Couldn't receive " + uri, e);
-            }
-        });
+        intent.setClipData(null);
     }
 
-    private static Uri incomingUri(Intent intent) {
-        String action = intent.getAction();
-        if (Intent.ACTION_VIEW.equals(action)) return intent.getData();
-        if (Intent.ACTION_SEND.equals(action)) {
-            if (Build.VERSION.SDK_INT >= 33) return intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class);
-            return intent.getParcelableExtra(Intent.EXTRA_STREAM);
+    /** The shared files; empty for a share without files (a link or text). */
+    @SuppressWarnings("deprecation")
+    private static List<Uri> sharedUris(Intent intent) {
+        List<Uri> out = new ArrayList<>();
+        if (Intent.ACTION_SEND.equals(intent.getAction())) {
+            Uri uri = Build.VERSION.SDK_INT >= 33
+                ? intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class)
+                : intent.getParcelableExtra(Intent.EXTRA_STREAM);
+            if (uri != null) out.add(uri);
+        } else {
+            List<Uri> many = Build.VERSION.SDK_INT >= 33
+                ? intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri.class)
+                : intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+            if (many != null) for (Uri u : many) if (u != null) out.add(u);
         }
-        return null;
+        return out;
     }
 
     private JSObject describe(Uri uri) throws IOException {

@@ -52,17 +52,19 @@ export async function runAutoTrim(deps: AutoTrimDeps): Promise<void> {
   const { backend, measurer, pageCount, signal } = deps;
   const boxes: ContentBoxes = { ...deps.initial };
   let applied: Crops = { even: NO_CROP, odd: NO_CROP };
-  const apply = () => {
+  /** True when the crop on screen changed. */
+  const apply = (): boolean => {
     const list = Array.from({ length: pageCount }, (_, i) => boxes[i]);
     const next = bookCrops(list);
-    if (differs(next, applied)) {
-      applied = next;
-      deps.onCrops(next);
-    }
+    if (!differs(next, applied)) return false;
+    applied = next;
+    deps.onCrops(next);
+    return true;
   };
   apply(); // cached boxes from earlier sessions apply at once
 
   let fresh = 0;
+  let unsaved = 0;
   for (const page of outwardOrder(deps.startPage, pageCount)) {
     if (signal.aborted) return;
     if (page in boxes) continue;
@@ -75,10 +77,16 @@ export async function runAutoTrim(deps: AutoTrimDeps): Promise<void> {
       continue;
     }
     fresh++;
-    if (fresh % APPLY_EVERY === 0) apply();
-    if (fresh % SAVE_EVERY === 0) await deps.save({ ...boxes });
+    unsaved++;
+    // A crop the user sees is saved with it, so reopening the book shows it at once (found in
+    // T2.4.4: closing before the 50th page lost the boxes behind a crop already on screen).
+    const changed = fresh % APPLY_EVERY === 0 && apply();
+    if (changed || unsaved >= SAVE_EVERY) {
+      unsaved = 0;
+      await deps.save({ ...boxes });
+    }
     await new Promise((r) => setTimeout(r, PAUSE_MS));
   }
   apply();
-  if (fresh > 0) await deps.save({ ...boxes });
+  if (unsaved > 0) await deps.save({ ...boxes });
 }

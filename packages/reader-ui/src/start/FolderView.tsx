@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Book, Folder, FolderItem, StoredFile } from '@reader/core';
 import {
   PDF_FILE_OPTIONS,
@@ -21,6 +21,7 @@ import { IconButton } from '../controls/IconButton';
 import { ToolbarIcon } from '../book/ToolbarIcon';
 import { addStoredFiles } from './add-files';
 import { ImageViewer } from './ImageViewer';
+import { FolderTabs, type FolderTab } from './FolderTabs';
 
 const ADDING = { key: 'adding-pdfs', sticky: true } as const;
 
@@ -58,9 +59,12 @@ export function FolderView({
   const [pending, setPending] = useState<{ files: OpenedFile[]; modes: KeepMode[] } | null>(null);
   /** The image open in the viewer. */
   const [viewing, setViewing] = useState<StoredFile | null>(null);
+  const [tab, setTab] = useState<FolderTab>('files');
   const back = useRef(onBack);
   back.current = onBack;
-  const bookList = data ? [...data.books.values()] : null;
+  // Same list until the folder reloads: a new array each render re-ran the thumbnail effect,
+  // whose state update rendered again, without end (found in T2.4.4).
+  const bookList = useMemo(() => (data ? [...data.books.values()] : null), [data]);
   const thumbs = useBookThumbs(bookList);
   const filter = useThumbFilter();
 
@@ -269,150 +273,175 @@ export function FolderView({
         </div>
       )}
 
-      <div className="folder-view__section">
-        <h3>Books</h3>
-        <button
-          type="button"
-          disabled={adding}
-          onClick={() => {
-            (async () => {
-              const files = platform.openFiles
-                ? await platform.openFiles(PDF_FILE_OPTIONS)
-                : [await platform.openFile(PDF_FILE_OPTIONS)].filter((f) => f !== null);
-              if (files.length === 0) return;
-              const modes = (await platform.keepModes?.()) ?? [];
-              // Only one way to keep them (the web): no question to ask.
-              if (modes.length === 0) await addPicked(files, 'place');
-              else setPending({ files, modes });
-            })().catch(fail('The files couldn’t be added.'));
-          }}
+      <FolderTabs tab={tab} onTab={setTab} />
+      {tab === 'notebooks' && (
+        <p
+          className="folder-view__empty folder-view__soon"
+          role="tabpanel"
+          id="folder-panel"
+          aria-labelledby={`folder-tab-${tab}`}
         >
-          Add PDFs…
-        </button>
-        <button type="button" aria-expanded={mode === 'add'} onClick={() => setMode('add')}>
-          Add books from library
-        </button>
-      </div>
-      {pending && (
-        <KeepChoice
-          count={pending.files.length}
-          folderName={folder.name}
-          modes={pending.modes}
-          onCancel={() => {
-            for (const f of pending.files) platform.closeFile(f);
-            setPending(null);
-          }}
-          onChoose={(how) => {
-            setPending(null);
-            addPicked(pending.files, how).catch(fail('The files couldn’t be added.'));
-          }}
-        />
+          Notebooks are on the way: pages to write on with the S Pen or type on, next to your books.
+        </p>
       )}
-      {mode === 'add' && (
-        <AddBooks
-          exclude={new Set(books.keys())}
-          onCancel={() => setMode('view')}
-          onAdd={(ids) => {
-            (async () => {
-              for (const id of ids) await repos.folderItems.add(folder.id, 'book', id);
-              setMode('view');
-              await load();
-            })().catch(fail('The books couldn’t be added.'));
-          }}
-        />
+      {tab === 'annotations' && (
+        <p
+          className="folder-view__empty folder-view__soon"
+          role="tabpanel"
+          id="folder-panel"
+          aria-labelledby={`folder-tab-${tab}`}
+        >
+          Soon this lists every equation note, marker and inked page in this folder’s books.
+        </p>
       )}
-      {bookItems.length === 0 ? (
-        <p className="folder-view__empty">No books in this folder yet.</p>
-      ) : (
-        <ul className="library__list" aria-label={`Books in ${folder.name}`}>
-          {bookItems.map((item) => {
-            const b = books.get(item.refId);
-            if (!b) return null;
-            const thumb = thumbs.get(b.id);
-            return (
-              <li key={item.id} className="folder-view__item">
-                <button type="button" className="library__book" onClick={() => onOpenBook(b)}>
-                  <span className="library__thumb" aria-hidden="true">
-                    {thumb && <img src={thumb} alt="" style={{ filter }} />}
-                  </span>
-                  <span className="library__title">{b.title}</span>
-                  <span className="library__meta">
-                    p. {(b.lastPosition?.page ?? 0) + 1} of {b.pageCount} ·{' '}
-                    {lastOpened(b.lastOpenedAt)}
-                  </span>
-                </button>
-                <IconButton
-                  className="folder-view__remove"
-                  icon="close"
-                  label={`Remove ${b.title} from ${folder.name}`}
-                  hint="Remove from folder (the book stays in your library)"
-                  onClick={() => {
-                    repos.folderItems
-                      .delete(item.id)
-                      .then(load)
-                      .catch(fail('The book couldn’t be removed.'));
-                  }}
-                />
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <div className="folder-view__section">
-        <h3>Images and files</h3>
-        {platform.storeFile && (
-          <button
-            type="button"
-            disabled={adding}
-            onClick={() => {
-              (async () => {
-                const files = platform.openFiles
-                  ? await platform.openFiles({})
-                  : [await platform.openFile({})].filter((f) => f !== null);
-                if (files.length > 0) await addAny(files);
-              })().catch(fail('The files couldn’t be added.'));
-            }}
-          >
-            Add images or files…
-          </button>
-        )}
-      </div>
-      {fileItems.length === 0 ? (
-        <p className="folder-view__empty">No images or files in this folder yet.</p>
-      ) : (
-        <ul className="folder-files" aria-label={`Images and files in ${folder.name}`}>
-          {fileItems.map((item) => {
-            const f = stored.get(item.refId);
-            if (!f) return null;
-            return (
-              <li key={item.id} className="folder-files__item">
-                <button
-                  type="button"
-                  className="folder-files__open"
-                  onClick={() => {
-                    openStored(f, item.kind).catch(fail(`“${f.name}” couldn’t be opened.`));
-                  }}
-                >
-                  <ToolbarIcon name={item.kind === 'image' ? 'image' : 'file'} />
-                  <span className="folder-files__name">{f.name}</span>
-                  <span className="folder-files__meta">{formatBytes(f.size)}</span>
-                </button>
-                <IconButton
-                  className="folder-view__remove"
-                  icon="close"
-                  label={`Remove ${f.name} from ${folder.name}`}
-                  hint="Remove from folder"
-                  onClick={() => {
-                    repos.folderItems
-                      .delete(item.id)
-                      .then(load)
-                      .catch(fail('The file couldn’t be removed.'));
-                  }}
-                />
-              </li>
-            );
-          })}
-        </ul>
+      {tab === 'files' && (
+        <div role="tabpanel" id="folder-panel" aria-labelledby="folder-tab-files">
+          <div className="folder-view__section">
+            <h3>Books</h3>
+            <button
+              type="button"
+              disabled={adding}
+              onClick={() => {
+                (async () => {
+                  const files = platform.openFiles
+                    ? await platform.openFiles(PDF_FILE_OPTIONS)
+                    : [await platform.openFile(PDF_FILE_OPTIONS)].filter((f) => f !== null);
+                  if (files.length === 0) return;
+                  const modes = (await platform.keepModes?.()) ?? [];
+                  // Only one way to keep them (the web): no question to ask.
+                  if (modes.length === 0) await addPicked(files, 'place');
+                  else setPending({ files, modes });
+                })().catch(fail('The files couldn’t be added.'));
+              }}
+            >
+              Add PDFs…
+            </button>
+            <button type="button" aria-expanded={mode === 'add'} onClick={() => setMode('add')}>
+              Add books from library
+            </button>
+          </div>
+          {pending && (
+            <KeepChoice
+              count={pending.files.length}
+              folderName={folder.name}
+              modes={pending.modes}
+              onCancel={() => {
+                for (const f of pending.files) platform.closeFile(f);
+                setPending(null);
+              }}
+              onChoose={(how) => {
+                setPending(null);
+                addPicked(pending.files, how).catch(fail('The files couldn’t be added.'));
+              }}
+            />
+          )}
+          {mode === 'add' && (
+            <AddBooks
+              exclude={new Set(books.keys())}
+              onCancel={() => setMode('view')}
+              onAdd={(ids) => {
+                (async () => {
+                  for (const id of ids) await repos.folderItems.add(folder.id, 'book', id);
+                  setMode('view');
+                  await load();
+                })().catch(fail('The books couldn’t be added.'));
+              }}
+            />
+          )}
+          {bookItems.length === 0 ? (
+            <p className="folder-view__empty">No books in this folder yet.</p>
+          ) : (
+            <ul className="library__list" aria-label={`Books in ${folder.name}`}>
+              {bookItems.map((item) => {
+                const b = books.get(item.refId);
+                if (!b) return null;
+                const thumb = thumbs.get(b.id);
+                return (
+                  <li key={item.id} className="folder-view__item">
+                    <button type="button" className="library__book" onClick={() => onOpenBook(b)}>
+                      <span className="library__thumb" aria-hidden="true">
+                        {thumb && <img src={thumb} alt="" style={{ filter }} />}
+                      </span>
+                      <span className="library__title">{b.title}</span>
+                      <span className="library__meta">
+                        p. {(b.lastPosition?.page ?? 0) + 1} of {b.pageCount} ·{' '}
+                        {lastOpened(b.lastOpenedAt)}
+                      </span>
+                    </button>
+                    <IconButton
+                      className="folder-view__remove"
+                      icon="close"
+                      label={`Remove ${b.title} from ${folder.name}`}
+                      hint="Remove from folder (the book stays in your library)"
+                      onClick={() => {
+                        repos.folderItems
+                          .delete(item.id)
+                          .then(load)
+                          .catch(fail('The book couldn’t be removed.'));
+                      }}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <div className="folder-view__section">
+            <h3>Images and files</h3>
+            {platform.storeFile && (
+              <button
+                type="button"
+                disabled={adding}
+                onClick={() => {
+                  (async () => {
+                    const files = platform.openFiles
+                      ? await platform.openFiles({})
+                      : [await platform.openFile({})].filter((f) => f !== null);
+                    if (files.length > 0) await addAny(files);
+                  })().catch(fail('The files couldn’t be added.'));
+                }}
+              >
+                Add images or files…
+              </button>
+            )}
+          </div>
+          {fileItems.length === 0 ? (
+            <p className="folder-view__empty">No images or files in this folder yet.</p>
+          ) : (
+            <ul className="folder-files" aria-label={`Images and files in ${folder.name}`}>
+              {fileItems.map((item) => {
+                const f = stored.get(item.refId);
+                if (!f) return null;
+                return (
+                  <li key={item.id} className="folder-files__item">
+                    <button
+                      type="button"
+                      className="folder-files__open"
+                      onClick={() => {
+                        openStored(f, item.kind).catch(fail(`“${f.name}” couldn’t be opened.`));
+                      }}
+                    >
+                      <ToolbarIcon name={item.kind === 'image' ? 'image' : 'file'} />
+                      <span className="folder-files__name">{f.name}</span>
+                      <span className="folder-files__meta">{formatBytes(f.size)}</span>
+                    </button>
+                    <IconButton
+                      className="folder-view__remove"
+                      icon="close"
+                      label={`Remove ${f.name} from ${folder.name}`}
+                      hint="Remove from folder"
+                      onClick={() => {
+                        repos.folderItems
+                          .delete(item.id)
+                          .then(load)
+                          .catch(fail('The file couldn’t be removed.'));
+                      }}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
       )}
       {viewing && (
         <ImageViewer

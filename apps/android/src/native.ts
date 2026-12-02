@@ -23,6 +23,10 @@ interface ReaderNativePlugin {
   setKeepAwake(options: { on: boolean }): Promise<void>;
   setOrientation(options: { lock: OrientationLock }): Promise<void>;
   addListener(event: 'incoming', listener: (doc: NativeDoc) => void): Promise<PluginListenerHandle>;
+  addListener(
+    event: 'shared',
+    listener: (share: { docs: NativeDoc[]; failed: number }) => void,
+  ): Promise<PluginListenerHandle>;
 }
 
 const ReaderNative = registerPlugin<ReaderNativePlugin>('ReaderNative');
@@ -50,6 +54,10 @@ export function nativeBridge(): NativeBridge {
     setOrientation: (lock) => ReaderNative.setOrientation({ lock }),
     onIncoming(listener) {
       const handle = ReaderNative.addListener('incoming', listener);
+      return () => void handle.then((h) => h.remove());
+    },
+    onShared(listener) {
+      const handle = ReaderNative.addListener('shared', listener);
       return () => void handle.then((h) => h.remove());
     },
   };

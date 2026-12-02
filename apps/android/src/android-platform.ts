@@ -54,6 +54,8 @@ export interface NativeBridge {
    * that arrive before anyone listens (the launch intent). Returns an unsubscribe function.
    */
   onIncoming(listener: (doc: NativeDoc) => void): () => void;
+  /** Files shared from another app ("Share → Add to folder…"), held back like `onIncoming`. */
+  onShared(listener: (share: { docs: NativeDoc[]; failed: number }) => void): () => void;
 }
 
 export interface AndroidEnv {
@@ -234,6 +236,12 @@ export function createAndroidPlatform(env: AndroidEnv): Platform {
 
     onIncomingFile(listener) {
       return native.onIncoming((doc) => listener(register(doc)));
+    },
+
+    onIncomingShare(listener) {
+      return native.onShared(({ docs, failed }) =>
+        listener({ files: docs.map((d) => register(d)), failed }),
+      );
     },
   };
 }

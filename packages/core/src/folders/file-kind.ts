@@ -6,7 +6,13 @@
 export type FolderFileKind = 'book' | 'image' | 'file';
 
 /** Images every Chromium WebView decodes (HEIC and TIFF aren't among them). */
-const VIEWABLE_IMAGES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/bmp']);
+const VIEWABLE_IMAGES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'image/bmp',
+]);
 
 const BY_EXTENSION: Readonly<Record<string, string>> = {
   pdf: 'application/pdf',

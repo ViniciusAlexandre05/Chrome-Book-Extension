@@ -588,3 +588,14 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **Folder screen:** a second section, *Images and files*, as a light list (type icon, name, size). **No thumbnails yet:** decoding a 12 MP photo for a list costs ~48 MB, which needs the render-cache budget (§9.4, later).
 - **Image viewer** (`ImageViewer.tsx`): full screen, photo in its own colors (themes recolor pages, not photos). Pinch / wheel / buttons / `+ - 0` keys zoom; drag pans; double tap toggles fit ↔ 2.5×; Esc closes. Never enlarged past 100 % to fit. Math in `core/layout/image-view.ts` (tested). Gestures set `transform` directly, with no React render per frame. **Writing on images** (§9.1) is not part of this task: it comes with notebooks' ink (2.5).
 - Removing a file takes it out of the folder; the stored bytes stay (a later purge can collect unreferenced files).
+
+## T2.4.4 Share → Add to folder…, folder tabs (2026-12-01)
+- **Android:** one intent filter labeled *Add to folder…* for `SEND` and `SEND_MULTIPLE` of `application/*`, `image/*` and `text/*`. It replaces the old "share a PDF to open it" filter; "Open with" (`VIEW`, PDFs) still opens the book directly. The plugin describes every shared URI and sends one retained `shared` event `{docs, failed}`. A share without files (a link) arrives empty and only shows a message.
+- **Platform:** `onIncomingShare?(listener)` with `IncomingShare { files, failed }` (files already open). The web harness simulates it with `?share=1` and `window.__readerShare(files)`, for e2e only.
+- **Sheet** (`ShareSheet.tsx`, over the start screen or an open book): what was shared, a button per folder, *+ New folder* (straight to the name form when there's no folder yet), *Just read it* for a single PDF, Cancel / Esc / tap outside.
+- **Shared PDFs are copied into the app** (where the host can copy; on the web read in place). This differs from picked PDFs, whose default is *keep in place*: a share grants access only while the app runs, so a book kept in place couldn't be reopened later. No Keep / Copy / Move question: Move can't delete through a share grant.
+- After adding, the start screen opens the folder. While reading, the book stays open and the message offers *Open folder*.
+- **Tabs** inside a folder: *Files · Notebooks · Annotations* (ARIA tabs, arrow keys, Home / End). Notebooks and Annotations show a short "coming" note until 2.5 and T2.4.5.
+- **Found and fixed:**
+  - The folder screen re-rendered without end: a new book array each render re-ran the thumbnail effect. It's memoized now, and the share e2e checks for React's update-depth error.
+  - Auto trim saved measured page boxes only every 50 pages, while the crop shows after 8. Closing the book early lost a crop already on screen, and `trim.spec` raced that. Boxes are now also saved whenever the crop on screen changes.

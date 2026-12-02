@@ -21,4 +21,5 @@ export * from './ink/index.ts';
 export * from './device/keep-awake.ts';
 export * from './folders/summary.ts';
 export * from './folders/file-kind.ts';
+export * from './folders/share-message.ts';
 export * from './updates/changelog.ts';

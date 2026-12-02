@@ -4,4 +4,5 @@
     <string name="title_activity_main">Reader</string>
     <string name="package_name">app.equationreader.reader</string>
     <string name="custom_url_scheme">app.equationreader.reader</string>
+    <string name="share_to_folder">Add to folder…</string>
 </resources>

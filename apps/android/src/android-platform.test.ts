@@ -35,6 +35,7 @@ const BOOK: NativeDoc = { uri: 'content://docs/book1', name: 'Craig.pdf', size: 
 
 function fakeNative() {
   const listeners = new Set<(d: NativeDoc) => void>();
+  const shareListeners = new Set<(s: { docs: NativeDoc[]; failed: number }) => void>();
   const state = {
     picked: BOOK as NativeDoc | null,
     present: new Set([BOOK.uri]),
@@ -100,16 +101,23 @@ function fakeNative() {
       if (p) l(p);
       return () => listeners.delete(l);
     },
+    onShared(l) {
+      shareListeners.add(l);
+      return () => shareListeners.delete(l);
+    },
+  };
+  const share = (s: { docs: NativeDoc[]; failed: number }) => {
+    for (const l of shareListeners) l(s);
   };
   const emit = (d: NativeDoc) => {
     for (const l of listeners) l(d);
   };
-  return { native, state, emit };
+  return { native, state, emit, share };
 }
 
 function setup() {
   const web = fakeWeb();
-  const { native, state, emit } = fakeNative();
+  const { native, state, emit, share } = fakeNative();
   const reads: [string, number, number][] = [];
   const readDoc = vi.fn(async (uri: string, start: number, end: number) => {
     reads.push([uri, start, end]);
@@ -124,7 +132,7 @@ function setup() {
     randomId: () => `id${n++}`,
     report,
   });
-  return { platform, web, state, emit, reads, readDoc, report };
+  return { platform, web, state, emit, share, reads, readDoc, report };
 }
 
 describe('createAndroidPlatform', () => {
@@ -226,6 +234,26 @@ describe('createAndroidPlatform', () => {
     stop?.();
     emit({ uri: 'content://b', name: 'b.pdf', size: 1 });
     expect(got).toEqual(['a.pdf']);
+  });
+
+  it('hands shared files over open, with the count that couldn’t be read (T2.4.4)', async () => {
+    const { platform, share } = setup();
+    const got: { names: string[]; types: string[]; failed: number }[] = [];
+    const stop = platform.onIncomingShare?.(({ files, failed }) =>
+      got.push({ names: files.map((f) => f.name), types: files.map((f) => f.mimeType), failed }),
+    );
+    share({
+      docs: [
+        { uri: 'content://g/1', name: 'board.jpg', size: 5, mime: 'image/jpeg' },
+        { uri: 'content://g/2', name: 'lab.py', size: 3 },
+      ],
+      failed: 1,
+    });
+    stop?.();
+    share({ docs: [{ uri: 'content://g/3', name: 'late.pdf', size: 1 }], failed: 0 });
+    expect(got).toEqual([
+      { names: ['board.jpg', 'lab.py'], types: ['image/jpeg', 'text/plain'], failed: 1 },
+    ]);
   });
 
   it('leaves files and keys it doesn’t own to the web platform', async () => {

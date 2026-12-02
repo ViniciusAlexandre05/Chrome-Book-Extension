@@ -73,6 +73,27 @@ describe('runAutoTrim', () => {
     expect(rendered.sort()).toEqual([8, 9]);
   });
 
+  it('saves the boxes as soon as they change the crop, not only every 50 pages', async () => {
+    const { backend, measurer } = fakes(() => body);
+    const saves: number[] = [];
+    const crops: Crops[] = [];
+    await runAutoTrim({
+      backend,
+      measurer,
+      pageCount: 120,
+      startPage: 0,
+      initial: {},
+      save: async (b) => void saves.push(Object.keys(b).length),
+      onCrops: (c) => {
+        crops.push(c);
+      },
+      signal: new AbortController().signal,
+    });
+    // First crop after 8 pages: saved then; later, every 50 unsaved pages and the rest at the end.
+    expect(crops).toHaveLength(1);
+    expect(saves).toEqual([8, 58, 108, 120]);
+  });
+
   it('stops when aborted and skips pages that fail', async () => {
     const ac = new AbortController();
     const { measurer } = fakes(() => body);
