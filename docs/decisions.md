@@ -607,3 +607,8 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **Page numbers are the PDF's** (1-based) in this list. Printed numbers (T2.2.7) need the open document's page labels, so the book's own lists still show those.
 - Loading reads ink records only for their page and date. Strokes are dropped right after reading.
 - **Start screen Updates button** got an icon (an arrow into a tray) beside its text, like "Aa" on Appearance (user request 2026-12-01).
+
+## T2.8.4 Return arrow only; press feel (2026-12-01, user request)
+- The marker bar's ↩ Return is an icon button now. "Return" stays its accessible name and its hold hint (T2.8.3), so the e2e and screen readers are unchanged.
+- **Pressing:** `-webkit-tap-highlight-color: transparent` on `:root` removes Android's blue flash. Buttons, tabs and radio/checkbox labels don't select their text or show the long-press callout when held. A pressed control darkens with `filter: brightness(0.86)` while `:active`: one rule for every theme, not animated.
+- The repo stops tracking `.vscode/settings.json` (an editor setting VS Code wrote, committed by accident in T2.4.5); it's ignored now.

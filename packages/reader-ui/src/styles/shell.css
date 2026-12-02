@@ -3,6 +3,28 @@
   padding: var(--space-6);
 }
 
+/*
+ * Pressing (user request 2026-12-01): no system blue flash or text selection when a control is
+ * tapped or held on touch screens; a pressed control darkens instead. Not animated (§10.1).
+ */
+:root {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+[role='tab'],
+label:has(> input[type='radio']),
+label:has(> input[type='checkbox']) {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+button:active:not(:disabled),
+label:has(> input[type='radio']):active {
+  filter: brightness(0.86);
+}
+
 .reader-shell h1 {
   margin: 0 0 var(--space-4);
   font-size: var(--font-size-xl);

@@ -86,9 +86,7 @@ export function MarkerBar({
         label="Return"
         hint="Return to where you were (Alt+Backspace)"
         onClick={onReturn}
-      >
-        <span>Return</span>
-      </IconButton>
+      />
       <ul className="marker-bar__chips">
         {markers.map((m, i) => (
           <li key={m.id}>

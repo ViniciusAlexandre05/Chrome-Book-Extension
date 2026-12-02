@@ -12,3 +12,6 @@ Thumbs.db
 # Screenshots of copyrighted textbook pages (reference only, never committed)
 /Screenshot*.png
 /build/
+
+# Editor settings (per machine)
+.vscode/settings.json
