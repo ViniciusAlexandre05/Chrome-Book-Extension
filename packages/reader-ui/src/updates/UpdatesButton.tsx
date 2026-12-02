@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AppUpdates, AppUpdateState } from '@reader/core';
 import { UpdatesWindow } from './UpdatesWindow';
+import { ToolbarIcon } from '../book/ToolbarIcon';
 
 /**
  * The start screen's top-right Updates button (T2.7.2, user request 2026-12-01). A dot marks an
@@ -28,6 +29,7 @@ export function UpdatesButton({ updates, state }: { updates: AppUpdates; state: 
         aria-expanded={open}
         onClick={() => setOpen(true)}
       >
+        <ToolbarIcon name="update" />
         Updates
         {badge && <span className="updates-button__dot" aria-label="(update available)" />}
       </button>

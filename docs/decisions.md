@@ -599,3 +599,11 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **Found and fixed:**
   - The folder screen re-rendered without end: a new book array each render re-ran the thumbnail effect. It's memoized now, and the share e2e checks for React's update-depth error.
   - Auto trim saved measured page boxes only every 50 pages, while the crop shows after 8. Closing the book early lost a crop already on screen, and `trim.spec` raced that. Boxes are now also saved whenever the crop on screen changes.
+
+## T2.4.5 Annotations view (2026-12-01)
+- **Rows** (`core/folders/annotations.ts`, tested): every non-blank equation note (handwriting alone counts), marker and inked page of the folder's books. Book by book in folder order, then by page; on one page markers, then notes, then ink. A note sits on the page where its label is first defined (index + the reader's crop fixes). A note whose label the index doesn't know goes last, with no page.
+- **Filters:** book (a select, shown with 2+ books) and type (All / Notes / Markers / Inked pages, with counts). The list is virtualized.
+- **Tap to jump:** `BookView` takes `startAt: BookTarget`, applied once after the saved workspace is restored, as a jump, so ↩ Return goes back to where the book was left. A marker restores its place and zoom; ink goes to its page. A note waits for the index, then goes to the equation and opens its window (the sheet on touch). If the loaded index lacks the label, it goes to the note's page.
+- **Page numbers are the PDF's** (1-based) in this list. Printed numbers (T2.2.7) need the open document's page labels, so the book's own lists still show those.
+- Loading reads ink records only for their page and date. Strokes are dropped right after reading.
+- **Start screen Updates button** got an icon (an arrow into a tray) beside its text, like "Aa" on Appearance (user request 2026-12-01).

@@ -21,7 +21,8 @@ export type ToolbarIconName =
   | 'zoom-out'
   | 'fit'
   | 'image'
-  | 'file';
+  | 'file'
+  | 'update';
 
 const PATHS: Record<ToolbarIconName, string> = {
   // Two books standing and one leaning.
@@ -63,6 +64,8 @@ const PATHS: Record<ToolbarIconName, string> = {
   image: 'M3.5 4.5h13v11h-13zM3.5 13l4-4 3.5 3.5 2-2 3.5 3.5M12.8 7.7a.8.8 0 1 0 0 .1',
   // A page with a folded corner.
   file: 'M5.5 3h6l3.5 3.5V17h-9.5zM11.5 3v3.5H15',
+  // An arrow coming down into a tray: get a new version (the start screen's Updates button).
+  update: 'M10 3.5v9M6.5 9l3.5 3.5L13.5 9M4 13.5v3h12v-3',
 };
 
 export function ToolbarIcon({ name }: { name: ToolbarIconName }) {

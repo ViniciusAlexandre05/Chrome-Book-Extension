@@ -7,6 +7,7 @@ import {
   shareResultMessage,
   warmFilterIntensity,
   type Book,
+  type BookTarget,
   type Folder,
   type IncomingShare,
   type OpenedFile,
@@ -177,7 +178,10 @@ type BlockedUrl = {
   access: Extract<UrlAccess, 'needs-file-access' | 'needs-site-permission'>;
 };
 
-type ShellState = { kind: 'start'; blocked?: BlockedUrl } | { kind: 'open'; session: BookSession };
+type ShellState =
+  | { kind: 'start'; blocked?: BlockedUrl }
+  /** `startAt`: open at this place (a row of a folder's Annotations view, T2.4.5). */
+  | { kind: 'open'; session: BookSession; startAt?: BookTarget };
 
 /** Messages about opening a book share this key, so a new attempt clears the last one. */
 const OPEN_MESSAGE = 'open';
@@ -242,7 +246,11 @@ function ReaderShell({
     [],
   );
 
-  async function open(getFile: () => Promise<OpenedFile | null>, url?: string) {
+  async function open(
+    getFile: () => Promise<OpenedFile | null>,
+    url?: string,
+    startAt?: { bookId: string; target: BookTarget },
+  ) {
     let file: OpenedFile | null = null;
     // No "Opening…" text (T2.8.1): the book just opens; the quiet indicator shows only if slow.
     // A URL's fetch counts as work; a file picker's wait is the user choosing, so it doesn't.
@@ -266,7 +274,9 @@ function ReaderShell({
       // after its view has unmounted (and saved its place), in the effect below.
       retiring.current = sessionRef.current;
       sessionRef.current = session;
-      setState({ kind: 'open', session });
+      // A target is for the book it was made for (the file picked again may be another one).
+      const target = startAt?.bookId === session.book.id ? startAt.target : undefined;
+      setState({ kind: 'open', session, ...(target ? { startAt: target } : {}) });
       // Background work (page sizes, hash) done: the bench's warm-open scenario waits for this.
       void session.settled.then(() => performance.mark('book-settled'));
     } catch (e) {
@@ -304,13 +314,14 @@ function ReaderShell({
   }
 
   /** Reopens a Library book through its saved handle, or asks for the file again. */
-  async function reopen(book: Book) {
+  async function reopen(book: Book, target?: BookTarget) {
+    const startAt = target ? { bookId: book.id, target } : undefined;
     const choose = (message: string) =>
       feedback.show(message, {
         key: OPEN_MESSAGE,
         action: {
           label: `Choose “${book.fileName}”…`,
-          run: () => void open(() => platform.openFile(PDF_FILE_OPTIONS)),
+          run: () => void open(() => platform.openFile(PDF_FILE_OPTIONS), undefined, startAt),
         },
       });
     if (!book.handleKey) {
@@ -321,7 +332,7 @@ function ReaderShell({
       // This click is the user gesture Chrome needs to re-grant file permission.
       const restored = await platform.restoreHandle(book.handleKey, { requestPermission: true });
       if (restored.status === 'ok') {
-        await open(async () => restored.file);
+        await open(async () => restored.file, undefined, startAt);
       } else if (restored.status === 'needs-permission') {
         choose(
           `The reader needs permission to read “${book.fileName}”. Choose it again to reopen it.`,
@@ -492,6 +503,7 @@ function ReaderShell({
           manualCrop={manualCrop}
           pageImage={pageImage}
           firstPrintedPage={firstPrintedPage}
+          {...(state.startAt ? { startAt: state.startAt } : {})}
         />
         {shareSheet}
       </>
@@ -525,7 +537,7 @@ function ReaderShell({
         key={homeRevision}
         folderId={homeFolder}
         onFolder={setHomeFolder}
-        onOpenBook={(b) => void reopen(b)}
+        onOpenBook={(b, target) => void reopen(b, target)}
       />
       {dropOverlay}
       {shareSheet}

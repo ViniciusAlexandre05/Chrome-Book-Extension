@@ -2707,3 +2707,106 @@ button {
   margin: 0;
   max-width: none;
 }
+
+/* A folder's Annotations tab (T2.4.5): filters, then a virtualized list. */
+.annotations {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  height: max(calc(320px * var(--ui-scale)), calc(100vh - 260px));
+}
+
+.annotations__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+}
+
+.annotations__book select {
+  height: var(--control-height);
+  max-width: calc(260px * var(--ui-scale));
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-ui-bg);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.annotations__kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.annotations__kind {
+  position: relative;
+  cursor: pointer;
+}
+
+.annotations__kind input {
+  position: absolute;
+  opacity: 0;
+}
+
+.annotations__kind span {
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+}
+
+.annotations__kind input:checked + span {
+  border-color: var(--folder-color, var(--color-accent));
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.annotations__kind input:focus-visible + span,
+.annotations__book select:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.reader-shell .annotations__row {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  text-align: left;
+}
+
+.reader-shell .annotations__row:hover {
+  background: var(--color-surface);
+  opacity: 1;
+}
+
+.reader-shell .annotations__row:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.annotations__title,
+.annotations__meta {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.annotations__meta {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}

@@ -5,6 +5,7 @@ import {
   fileExtension,
   folderFileKind,
   formatBytes,
+  type BookTarget,
   type KeepMode,
   type OpenedFile,
 } from '@reader/core';
@@ -22,8 +23,11 @@ import { ToolbarIcon } from '../book/ToolbarIcon';
 import { addStoredFiles } from './add-files';
 import { ImageViewer } from './ImageViewer';
 import { FolderTabs, type FolderTab } from './FolderTabs';
+import { AnnotationsView } from './AnnotationsView';
 
 const ADDING = { key: 'adding-pdfs', sticky: true } as const;
+/** Stable: a fresh [] each render would reload the annotations every render. */
+const NO_BOOKS: readonly Book[] = [];
 
 interface Loaded {
   folder: Folder;
@@ -45,7 +49,7 @@ export function FolderView({
 }: {
   folderId: string;
   onBack: () => void;
-  onOpenBook: (book: Book) => void;
+  onOpenBook: (book: Book, target?: BookTarget) => void;
 }) {
   const repos = useRepos();
   const theme = useTheme();
@@ -285,14 +289,9 @@ export function FolderView({
         </p>
       )}
       {tab === 'annotations' && (
-        <p
-          className="folder-view__empty folder-view__soon"
-          role="tabpanel"
-          id="folder-panel"
-          aria-labelledby={`folder-tab-${tab}`}
-        >
-          Soon this lists every equation note, marker and inked page in this folder’s books.
-        </p>
+        <div role="tabpanel" id="folder-panel" aria-labelledby="folder-tab-annotations">
+          <AnnotationsView books={bookList ?? NO_BOOKS} onOpen={onOpenBook} />
+        </div>
       )}
       {tab === 'files' && (
         <div role="tabpanel" id="folder-panel" aria-labelledby="folder-tab-files">

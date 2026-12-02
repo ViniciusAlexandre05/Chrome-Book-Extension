@@ -1,4 +1,4 @@
-import type { Book } from '@reader/core';
+import type { Book, BookTarget } from '@reader/core';
 import { FolderGrid } from './FolderGrid';
 import { FolderView } from './FolderView';
 import { Library } from './Library';
@@ -14,7 +14,8 @@ export function Home({
 }: {
   folderId: string | null;
   onFolder: (id: string | null) => void;
-  onOpenBook: (book: Book) => void;
+  /** `target`: a place in the book (folder Annotations). */
+  onOpenBook: (book: Book, target?: BookTarget) => void;
 }) {
   if (folderId) {
     return <FolderView folderId={folderId} onBack={() => onFolder(null)} onOpenBook={onOpenBook} />;
@@ -22,7 +23,7 @@ export function Home({
   return (
     <>
       <FolderGrid onOpen={(f) => onFolder(f.id)} />
-      <Library onOpen={onOpenBook} />
+      <Library onOpen={(b) => onOpenBook(b)} />
     </>
   );
 }

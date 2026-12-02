@@ -69,7 +69,7 @@ test('share files into a new folder, then the folder tabs', async ({ page }) => 
   await expect(files).toBeHidden();
   await page.keyboard.press('ArrowRight');
   await expect(tabs.getByRole('tab', { name: 'Annotations' })).toBeFocused();
-  await expect(page.getByRole('tabpanel')).toContainText('every equation note');
+  await expect(page.getByRole('tabpanel')).toContainText('Add books to this folder');
   await page.keyboard.press('Home');
   await expect(tabs.getByRole('tab', { name: 'Files' })).toHaveAttribute('aria-selected', 'true');
   await expect(files).toBeVisible();

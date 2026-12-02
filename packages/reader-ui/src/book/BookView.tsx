@@ -42,6 +42,7 @@ import {
   sortMarkers,
   type Marker,
   type Rect,
+  type BookTarget,
   type EquationEntry,
   type EquationWindowState,
   type IndexSnapshot,
@@ -133,6 +134,7 @@ export function BookView({
   manualCrop,
   pageImage,
   firstPrintedPage,
+  startAt,
   onClose,
 }: {
   session: BookSession;
@@ -146,9 +148,15 @@ export function BookView({
   pageImage: PageImageAdjust;
   /** Manual "printed page 1 is PDF page N" (1-based), 0 = automatic (T2.2.7). */
   firstPrintedPage: number;
+  /** Open at this place instead of where the book was left (folder Annotations, T2.4.5). */
+  startAt?: BookTarget;
   /** Back to the Library. */
   onClose: () => void;
 }) {
+  /** `startAt`, until it's applied over the restored workspace (once). */
+  const startRef = useRef(startAt);
+  /** A note's equation to open once the index knows it (from `startAt`). */
+  const pendingLabel = useRef<{ label: string; page: number | undefined } | null>(null);
   const settingsStore = useSettingsStore();
   const feedback = useFeedback();
   /** Failures go to the centered status layer (T2.8.1); errors stay until tapped. */
@@ -371,6 +379,8 @@ export function BookView({
   const pendingRestore = useRef<PanesState | null>(null);
   const restoreDone = useRef(false);
   const [restoreTick, setRestoreTick] = useState(0);
+  /** Bumped when `startAt` leaves a note's equation waiting in `pendingLabel`. */
+  const [startTick, setStartTick] = useState(0);
   // Tablet (§13.3, T2.2.1): opening an equation shows it in a bottom sheet; its Pin button makes
   // the floating window that a click makes on PC.
   const touchUi = usePlatform().getDeviceClass() === 'tablet';
@@ -411,6 +421,23 @@ export function BookView({
     () => applyOverrides(index?.snapshot.entries ?? [], overrides),
     [index, overrides],
   );
+  // `startAt` a note (T2.4.5): its equation opens once the index knows the label; if the loaded
+  // index doesn't, the note's page at least.
+  useEffect(() => {
+    const want = pendingLabel.current;
+    if (!want) return;
+    const entry = resolveLabel(entries, want.label, want.page ?? 0);
+    if (entry) {
+      pendingLabel.current = null;
+      goToEquation(entry);
+      pinRef.current(entry);
+    } else if (index !== null) {
+      pendingLabel.current = null;
+      if (want.page !== undefined) jumpTo({ page: want.page, pageOffset: 0 });
+    }
+    // goToEquation / jumpTo read refs only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entries, index, startTick]);
   const indexerRef = useRef<Indexer | null>(null);
   /** Starts the indexer; set by the indexing effect, called once the first page is on screen. */
   const startIndexing = useRef<(() => void) | null>(null);
@@ -587,6 +614,7 @@ export function BookView({
       setFocusedPane(panes.focusedIndex());
       setReturnable(canReturn(histories.current.get(panes.focusedIndex()) ?? EMPTY_HISTORY));
       workspaceApplied.current();
+      applyStart();
     }
     // The focused pane may have closed: show the page and zoom of the one that has focus now.
     const view = panes.focused();
@@ -594,6 +622,8 @@ export function BookView({
       pageBox.current?.setPage(view.position().page);
       zoomBox.current?.setZoom(view.zoomMode(), view.zoom());
     }
+    // applyStart reads refs only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layout, session, restoreTick]);
 
   // Apply the saved workspace once it's loaded (once per book).
@@ -990,6 +1020,22 @@ export function BookView({
   }
 
   prefetchRef.current = prefetchCrops;
+
+  /**
+   * Goes to `startAt` as a jump (↩ Return goes back to where the book was left). A note's
+   * equation waits for the index: see the effect on `entries`.
+   */
+  function applyStart() {
+    const start = startRef.current;
+    startRef.current = undefined;
+    if (!start) return;
+    if (start.label) {
+      pendingLabel.current = { label: start.label, page: start.page };
+      setStartTick((t) => t + 1);
+    } else if (start.page !== undefined) {
+      jumpTo({ page: start.page, pageOffset: start.pageOffset ?? 0 }, start.zoom);
+    }
+  }
 
   /** Jumps to an equation (a little above it). */
   function goToEquation(entry: EquationEntry) {
