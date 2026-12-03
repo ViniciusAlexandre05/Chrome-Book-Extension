@@ -11,23 +11,31 @@ import {
   type NotebookTemplate,
   type PageLayout,
   type PageSize,
+  type SelectTool,
   type ViewPosition,
 } from '@reader/core';
 import { ALL_PAGES, type InkController, type InkStyle } from '../ink/ink-controller';
 import { InkInput, type InkMapper, type WetInk } from '../ink/ink-input';
 import { outlinePath, paintInk, strokeColor } from '../ink/ink-paint';
+import type { SelectSink } from '../ink/page-select';
+import type { NotebookTextStore } from './notebook-text-store';
+import { PageTextLayer } from './page-text-layer';
 
 /** Space between pages and around them, CSS px (as the book view). */
 const GAP = 16;
 const PADDING = 16;
 /** Pages kept mounted beyond the visible ones (§4 "visible ±1"). */
 const OVERSCAN = 1;
+/** A text-tool press that moves less than this (page points) is a tap: it places a box. */
+const TAP_SLOP = 8;
 
 export interface NotebookScrollerOptions {
   ink: InkController;
   pageSize: PageSize;
   template: NotebookTemplate;
   pageCount: number;
+  /** Typed text (T2.5.2); without it the pages have ink only. */
+  text?: NotebookTextStore;
   initialPosition?: Pick<ViewPosition, 'page' | 'pageOffset'>;
   /** The page counted as current changed (a quarter down the viewport). */
   onPageChange?: (page: number) => void;
@@ -40,6 +48,7 @@ interface Slot {
   el: HTMLDivElement;
   /** Created when the page first has ink: an empty page costs no pixels (§4 memory budget). */
   canvas: HTMLCanvasElement | null;
+  text: PageTextLayer | null;
 }
 
 interface Wet {
@@ -57,7 +66,7 @@ interface Wet {
  * the same `InkInput` as book pages; this class maps client points to notebook pages and draws
  * the wet stroke. Imperative, React-free (CLAUDE.md "No React state updates per frame").
  */
-export class NotebookScroller implements InkMapper, WetInk {
+export class NotebookScroller implements InkMapper, WetInk, SelectSink {
   private readonly content: HTMLDivElement;
   private readonly slots = new Map<number, Slot>();
   private layout: PageLayout;
@@ -68,6 +77,8 @@ export class NotebookScroller implements InkMapper, WetInk {
   private currentPage = -1;
   private lastWidth = -1;
   private wet: Wet | null = null;
+  private tap: { page: number; x: number; y: number; moved: boolean } | null = null;
+  private readonly unsubscribeText: () => void;
   private readonly input: InkInput;
   private readonly resize: ResizeObserver;
   private readonly unsubscribeInk: () => void;
@@ -87,7 +98,10 @@ export class NotebookScroller implements InkMapper, WetInk {
     container.addEventListener('scroll', this.onScroll, { passive: true });
     this.resize = new ResizeObserver(() => this.relayout());
     this.resize.observe(container);
-    this.input = new InkInput(container, this, opts.ink, this, null);
+    this.input = new InkInput(container, this, opts.ink, this, opts.text ? this : null);
+    this.unsubscribeText =
+      opts.text?.subscribe((page) => this.slots.get(page)?.text?.render()) ?? (() => {});
+    container.addEventListener('click', this.onClick);
     this.unsubscribeInk = opts.ink.subscribe((page, change) => {
       if (page === ALL_PAGES) {
         for (const slot of this.slots.values()) this.paint(slot, null);
@@ -140,6 +154,8 @@ export class NotebookScroller implements InkMapper, WetInk {
     this.container.removeEventListener('scroll', this.onScroll);
     this.resize.disconnect();
     this.unsubscribeInk();
+    this.unsubscribeText();
+    this.container.removeEventListener('click', this.onClick);
     this.input.destroy();
     for (const slot of [...this.slots.values()]) this.dropSlot(slot);
     if (this.wet) this.wet.canvas.width = this.wet.canvas.height = 0;
@@ -223,20 +239,31 @@ export class NotebookScroller implements InkMapper, WetInk {
     const el = document.createElement('div');
     el.className = 'nb-page';
     el.dataset.page = String(page);
-    el.setAttribute('role', 'img');
+    el.setAttribute('role', 'group');
     el.setAttribute('aria-label', `Notebook page ${page + 1}`);
-    const slot: Slot = { page, el, canvas: null };
+    const store = this.opts.text;
+    const text = store
+      ? new PageTextLayer(el, page, {
+          store,
+          pageSize: this.opts.pageSize,
+          zoom: () => this.layout.zoom,
+        })
+      : null;
+    const slot: Slot = { page, el, canvas: null, text };
     this.slots.set(page, slot);
     this.place(slot);
     this.content.append(el);
     this.opts.ink.show(page); // loads the page's ink; a "loaded" change paints it
     this.paint(slot, null);
+    store?.show(page); // its text, likewise (render runs now if it's already loaded)
+    text?.render();
   }
 
   private dropSlot(slot: Slot): void {
     this.slots.delete(slot.page);
     this.opts.ink.hide(slot.page);
     if (slot.canvas) slot.canvas.width = slot.canvas.height = 0; // free the pixels now
+    slot.text?.destroy();
     slot.el.remove();
   }
 
@@ -246,6 +273,7 @@ export class NotebookScroller implements InkMapper, WetInk {
     s.width = `${l.widths[slot.page] ?? 0}px`;
     s.height = `${l.heights[slot.page] ?? 0}px`;
     s.transform = `translate(${this.slotX(slot.page)}px, ${l.tops[slot.page] ?? 0}px)`;
+    slot.text?.layout();
   }
 
   /** Ink on a page: strokes added on top are drawn on top; anything else repaints the page. */
@@ -307,6 +335,36 @@ export class NotebookScroller implements InkMapper, WetInk {
     const z = this.layout.zoom || 1;
     return { x: (cx - this.slotX(page)) / z, y: (cy - (this.layout.tops[page] ?? 0)) / z };
   }
+
+  // ---- typed text (SelectSink: the text tool with a pen or the mouse) ----
+
+  begin(tool: SelectTool, page: number, x: number, y: number): void {
+    this.tap = tool === 'text' ? { page, x, y, moved: false } : null;
+  }
+
+  move(x: number, y: number): void {
+    const t = this.tap;
+    if (t && Math.hypot(x - t.x, y - t.y) > TAP_SLOP) t.moved = true;
+  }
+
+  end(): void {
+    const t = this.tap;
+    this.tap = null;
+    if (t && !t.moved) this.slots.get(t.page)?.text?.place(t.x, t.y);
+  }
+
+  cancel(): void {
+    this.tap = null;
+  }
+
+  /** A finger tap with the text tool places a box too (fingers otherwise scroll, so no InkInput). */
+  private readonly onClick = (e: MouseEvent): void => {
+    if (!this.opts.text || this.opts.ink.inputState().tool !== 'text') return;
+    if ((e as PointerEvent).pointerType !== 'touch') return; // pens and the mouse: begin/end
+    if (e.target instanceof Element && e.target.closest('.nb-text')) return;
+    const hit = this.pageAt(e.clientX, e.clientY);
+    if (hit) this.slots.get(hit.page)?.text?.place(hit.x, hit.y);
+  };
 
   // ---- wet layer (WetInk) ----
 

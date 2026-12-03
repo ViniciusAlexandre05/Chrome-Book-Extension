@@ -11,6 +11,7 @@ import { loadInkToolMemory, saveInkToolMemory } from '../ink/ink-tool-memory';
 import { browserJournalStore } from '../book/position-journal';
 import { isTypingTarget, matchesShortcut, SHORTCUTS } from '../shortcuts';
 import { NotebookScroller } from './notebook-scroller';
+import { NotebookTextStore } from './notebook-text-store';
 
 const shortcut = (id: string) => SHORTCUTS.find((s) => s.id === id);
 
@@ -81,7 +82,7 @@ export function NotebookView({ notebook, onClose }: { notebook: Notebook; onClos
     busy.current = true;
     setConfirmDelete(false);
     try {
-      // Ink is keyed by page index: save it all before indexes move.
+      // Ink and text are keyed by page index: save them all before indexes move.
       await flushInk.current?.();
       const left = await repos.notebookPages.remove(notebook.id, index);
       if (left === 0) await repos.notebookPages.insert(notebook.id); // never an empty notebook
@@ -217,7 +218,29 @@ function NotebookPages({
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  flushRef.current = () => ink.close();
+  const text = useMemo(
+    () =>
+      new NotebookTextStore(
+        {
+          load: async (page) => (await repos.notebookPages.at(notebook.id, page))?.textBoxes ?? [],
+          save: (page, boxes) => repos.notebookPages.saveTextBoxes(notebook.id, page, boxes),
+        },
+        browserJournalStore(),
+        notebook.id,
+        (err) => {
+          if (import.meta.env.DEV) console.error(err);
+          feedback.show('Some text couldn’t be saved yet; it is kept and saved again later.', {
+            tone: 'error',
+          });
+        },
+      ),
+    // One store per mount, like the ink controller.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  flushRef.current = async () => {
+    await Promise.all([ink.close(), text.flush()]);
+  };
 
   useEffect(() => ink.setLook(inkPalette(theme), pressureCurve), [ink, theme, pressureCurve]);
   useEffect(
@@ -234,6 +257,8 @@ function NotebookPages({
     ink.setDrawMode(true);
     let last = JSON.stringify(ink.memory());
     return ink.onStateChange(() => {
+      // The notebook's text tool isn't remembered: in a book, 'text' is copy text.
+      if (isSelectTool(ink.inputState().tool)) return;
       const json = JSON.stringify(ink.memory());
       if (json === last) return;
       last = json;
@@ -246,6 +271,7 @@ function NotebookPages({
     const away = () => {
       ink.journalNow();
       void ink.flush();
+      text.flush().catch(() => {}); // journaled already; a failure is reported by the next save
     };
     const onVisibility = () => document.visibilityState === 'hidden' && away();
     window.addEventListener('pagehide', away);
@@ -254,8 +280,9 @@ function NotebookPages({
       window.removeEventListener('pagehide', away);
       document.removeEventListener('visibilitychange', onVisibility);
       void ink.close();
+      text.flush().catch(() => {}); // stays journaled; saved when the notebook opens again
     };
-  }, [ink]);
+  }, [ink, text]);
 
   useEffect(() => {
     const el = host.current;
@@ -266,6 +293,7 @@ function NotebookPages({
       pageSize: notebook.pageSize,
       template: notebook.template,
       pageCount,
+      text,
       initialPosition: {
         page: Math.min(start, pageCount - 1),
         pageOffset: pendingScroll.current === null ? (notebook.lastPosition?.pageOffset ?? 0) : 0,
@@ -328,6 +356,7 @@ function NotebookPages({
         palette={inkPalette(theme)}
         drawKey={drawToggleKey}
         selectTools={false}
+        typeTool
       />
     </div>
   );

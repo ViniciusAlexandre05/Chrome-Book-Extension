@@ -29,12 +29,15 @@ export function InkToolbar({
   palette,
   drawKey,
   selectTools = true,
+  typeTool = false,
 }: {
   ink: InkController;
   palette: InkPalette;
   drawKey: string;
   /** Copy text and snip (T2.8.5–T2.8.6): only where there is a page to take them from. */
   selectTools?: boolean;
+  /** Typed text boxes (a notebook, T2.5.2): the 'text' tool places them instead of copying. */
+  typeTool?: boolean;
 }) {
   const s = useSyncExternalStore(
     (cb) => {
@@ -82,6 +85,19 @@ export function InkToolbar({
           onClick={() => choose(tool)}
         />
       ))}
+      {typeTool && (
+        <>
+          <span className="ink-toolbar__sep" aria-hidden="true" />
+          <IconButton
+            className="tool-button"
+            icon="type"
+            label="Type text"
+            hint="Type text: tap the page where it goes"
+            aria-pressed={s.tool === 'text'}
+            onClick={() => choose('text')}
+          />
+        </>
+      )}
       <span className="ink-toolbar__sep" aria-hidden="true" />
       {colors.slice(0, 4).map((color, slot) => (
         <IconButton

@@ -1,7 +1,7 @@
 import { isSelectTool, POINT_STRIDE, type EraseGesture, type PointerFacts } from '@reader/core';
 import { ERASER_RADIUS, type InkController, type InkStyle } from './ink-controller';
 import { strokeColor } from './ink-paint';
-import type { PageSelect } from './page-select';
+import type { SelectSink } from './page-select';
 
 /** Client (viewport) coordinates to page space (points, whole uncropped page, top-left origin). */
 export interface InkMapper {
@@ -66,8 +66,9 @@ export class InkInput {
     private readonly mapper: InkMapper,
     private readonly ink: InkController,
     private readonly wet: WetInk | null = null,
-    /** Copy text and snip (T2.8.5–T2.8.6); without it those tools do nothing. */
-    private readonly select: PageSelect | null = null,
+    /** Copy text and snip (T2.8.5–T2.8.6), or a notebook's typed text (T2.5.2); without it
+     *  those tools do nothing. */
+    private readonly select: SelectSink | null = null,
   ) {
     container.addEventListener('pointerdown', this.onDown, { capture: true });
     container.addEventListener('pointermove', this.onMove);

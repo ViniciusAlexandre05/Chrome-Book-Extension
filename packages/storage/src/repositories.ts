@@ -16,6 +16,7 @@ import type {
   PageInk,
   ReturnPoint,
   SettingsRecord,
+  TextBox,
   Workspace,
 } from '@reader/core';
 import { normalizePageOrder, shiftAfterRemove, shiftForInsert } from '@reader/core';
@@ -492,6 +493,18 @@ export class NotebookPagesRepository extends Repository<NotebookPage> {
         current
           ? touch(current, { strokes }, this.env)
           : newRecord<NotebookPage>({ ...emptyPage(notebookId, index), strokes }, this.env),
+      );
+    });
+  }
+
+  /** A page's typed text (T2.5.2); like `saveStrokes`, re-creates a page a lost write dropped. */
+  async saveTextBoxes(notebookId: string, index: number, textBoxes: TextBox[]): Promise<void> {
+    await this.table.db.transaction('rw', this.table, async () => {
+      const current = await this.at(notebookId, index);
+      await this.table.put(
+        current
+          ? touch(current, { textBoxes }, this.env)
+          : newRecord<NotebookPage>({ ...emptyPage(notebookId, index), textBoxes }, this.env),
       );
     });
   }

@@ -2,7 +2,7 @@
 
 **Read this right after `CLAUDE.md`.** It holds what a new agent session needs to continue the work: where the project stands, what the user has decided, how they like to work, and what past sessions learned the hard way. Keep it current: update it at the end of every task, in the same commit as the completion note.
 
-_Last updated: 2026-12-02. **Phase 2.5 started:** T2.5.1 notebooks ✓ (Notebooks tab, pages, pen, add/delete pages); next T2.5.2 typed text, then T2.5.3 split screen. Before that, 2026-12-01: Phase 2.8 done and released as **v0.2.3** for the user to test on the tablet (transitions + Fast mode, hold an icon for its name). Since then, not released: T2.4.3c (images and other files in folders) and T2.4.4 (Share → Add to folder…, folder tabs), T2.4.5 (Annotations tab). **On the tablet next time:** share a photo and a PDF from Files or Gallery into a folder; add a photo and a .py file and open both. User requests of 2026-12-01 done: T2.8.4 (Return arrow only, darker press), T2.8.5–T2.8.6 (copy text, snip with copy/share/save). **On the tablet next time also:** hold a marker chip (no blue); copy text with the S Pen and paste it; snip a formula and share it to an AI app. Next: phase 2.5 (notebooks + split screen). **On the tablet next time also:** make a notebook in a folder and write in it with the S Pen._
+_Last updated: 2026-12-03. **Phase 2.5:** T2.5.1 notebooks ✓, T2.5.2 typed text ✓ (Type text tool in a notebook: tap, type, move, delete); next T2.5.3 split screen. **On the tablet next time also:** type in a notebook with the on-screen keyboard (finger tap and S Pen tap with Type text), move a box by its handle. Before that, 2026-12-01: Phase 2.8 done and released as **v0.2.3** for the user to test on the tablet (transitions + Fast mode, hold an icon for its name). Since then, not released: T2.4.3c (images and other files in folders) and T2.4.4 (Share → Add to folder…, folder tabs), T2.4.5 (Annotations tab). **On the tablet next time:** share a photo and a PDF from Files or Gallery into a folder; add a photo and a .py file and open both. User requests of 2026-12-01 done: T2.8.4 (Return arrow only, darker press), T2.8.5–T2.8.6 (copy text, snip with copy/share/save). **On the tablet next time also:** hold a marker chip (no blue); copy text with the S Pen and paste it; snip a formula and share it to an AI app. Next: phase 2.5 (notebooks + split screen). **On the tablet next time also:** make a notebook in a folder and write in it with the S Pen._
 
 ## Where we are
 - **In-app updates (T2.7.1, user request 2026-12-01) ✓.** The tablet runs **v0.2.1-test1**, updated from inside the app (verified end to end, data intact). Google Play Protect flags each in-app update as a harmful app; the user taps *More details › Install anyway* (see decisions.md T2.7.1). The fix for the UI staying "installing" after a Play Protect block is in main and ships with the next release (bump to 0.2.1 / code 4 or later). **Releasing:** bump versionName/versionCode in `app/build.gradle`, add a CHANGELOG section, commit, `READER_JDK=... node scripts/release-android.ts <v>` (`--dry-run` first). The signing key is `C:/Users/vinic/Documents/Reader-signing-key/reader-signing.keystore` via `apps/android/android/local.properties` (never commit or publish it). Kotlin updater tests: `node scripts/gradle.ts :updater:test`.
@@ -20,12 +20,12 @@ _Last updated: 2026-12-02. **Phase 2.5 started:** T2.5.1 notebooks ✓ (Notebook
 - **Next for Android, in order:**
   0. T2.2.4 ✓ (keep screen on with an idle limit, rotation lock). **On the tablet next time:** check Appearance → Screen → Rotation locks the app, and that the screen stays on.
   1. **T2.2.3b (needs the tablet): portrait fling ≤ 22 ms p95** (now 33–50; landscape 16.8 ✓, pinch ✓ in T2.2.3a). See IMPLEMENTATION.md for the profile and ideas. Device scripts in `scripts/device/` (`fling.cjs`, `profile-fling.cjs` swipe along the current orientation; `trace-fling.cjs`, `pinch.cjs`). Rebuild + reinstall + reopen the test book: build:android, adb install -r, launch, forward :9333, click the "reader-test-long-book" library entry.
-  2. Ink: T1.5.3 ✓, T1.5.4 ✓ (rendering, ⚡ ink-latency p95 16.7 ms), T1.5.5 ✓ (ink saved per page + journal; ⚡ scroll-1000-inked 16.8 ms), T1.5.6 ✓ (ink toolbar), T2.3.1 ✓ (pens write in the WebView: the touchType bug; hover cursor), T2.3.2 ✓ (handwritten equation notes), T2.3.3 👤 (latency vs Samsung Notes: needs the user writing). 2.4 study folders: T2.4.1 ✓ (schema v2, repositories), T2.4.2 ✓ (folder home), T2.4.3a ✓ (add several PDFs), T2.4.3b ✓ (copy / move, verified before deleting; tested with throwaway synthetic files), T2.4.3c ✓ (images and other files; on the tablet: add a photo and a .py file, open both), T2.4.4 ✓ (share to folder, tabs; on the tablet: share from Gallery / Files), T2.4.5 ✓ (Annotations tab), **then 2.5**: T2.5.1 ✓ (notebooks), T2.5.2–T2.5.6 next (see IMPLEMENTATION.md). Gotcha: when a range read fails while registering a book, PDF.js loading hung instead of rejecting (seen once on the device, before the file: fix); worth a timeout if it shows up again, then T2.4.4–T2.4.5 (see IMPLEMENTATION.md). **Ask the user to try with the S Pen:** side-button erase and the hover cursor (adb can't inject those). When the tablet is away (user said 2026-11-30: "continue implementing without the tablet"), go on with these and leave device measurements for later.
+  2. Ink: T1.5.3 ✓, T1.5.4 ✓ (rendering, ⚡ ink-latency p95 16.7 ms), T1.5.5 ✓ (ink saved per page + journal; ⚡ scroll-1000-inked 16.8 ms), T1.5.6 ✓ (ink toolbar), T2.3.1 ✓ (pens write in the WebView: the touchType bug; hover cursor), T2.3.2 ✓ (handwritten equation notes), T2.3.3 👤 (latency vs Samsung Notes: needs the user writing). 2.4 study folders: T2.4.1 ✓ (schema v2, repositories), T2.4.2 ✓ (folder home), T2.4.3a ✓ (add several PDFs), T2.4.3b ✓ (copy / move, verified before deleting; tested with throwaway synthetic files), T2.4.3c ✓ (images and other files; on the tablet: add a photo and a .py file, open both), T2.4.4 ✓ (share to folder, tabs; on the tablet: share from Gallery / Files), T2.4.5 ✓ (Annotations tab), **then 2.5**: T2.5.1 ✓ (notebooks), T2.5.2 ✓ (typed text), T2.5.3–T2.5.6 next (see IMPLEMENTATION.md). Gotcha: when a range read fails while registering a book, PDF.js loading hung instead of rejecting (seen once on the device, before the file: fix); worth a timeout if it shows up again, then T2.4.4–T2.4.5 (see IMPLEMENTATION.md). **Ask the user to try with the S Pen:** side-button erase and the hover cursor (adb can't inject those). When the tablet is away (user said 2026-11-30: "continue implementing without the tablet"), go on with these and leave device measurements for later.
   - Two/three-finger tap gestures (`input.gestures`) are settings only, not wired yet (part of "tablet gestures" in 2.2).
   3. Then 2.4 onward.
 - **v1 still open:** T1.5.3–T1.5.4 (shared with Android) and Phase 1.7. Phases 1.0–1.4, T1.5.1 and T1.5.2 are done.
 - **Needs the user (👤):** OCR on their real scanned book (on-device), store submissions.
-- **Last full check (2026-11-30):** 689 unit tests, 73 e2e, all bench scenarios, lint and typecheck green.
+- **Last full check (2026-12-03):** 871 unit tests, 124 e2e, lint and typecheck green (bench last run 2026-11-30, all scenarios).
 
 ## How the user wants to work
 - **Keep implementing `IMPLEMENTATION.md` tasks in order until the user says stop.** "continue" means: go on to the next task.
@@ -50,7 +50,7 @@ _Last updated: 2026-12-02. **Phase 2.5 started:** T2.5.1 notebooks ✓ (Notebook
   - `equations/`: label detection, references, resolve, overrides, notes.
   - `ink/`: `codec` (binary format), `simplify` (RDP), `grid`, `page-ink` (`PageInkModel`, eraser, undo).
   - `markers/`
-  - `notebooks/notebook.ts`: notebook paper, titles, zoom, page order.
+  - `notebooks/notebook.ts`: notebook paper, titles, zoom, page order. `notebooks/text-boxes.ts`: typed text boxes.
   - `navigation/history.ts`: jump history and ↩ Return.
   - `panes/`: split layouts, `workspace.ts` restore.
   - `windows/window-stack.ts`: pinned equation windows.
@@ -63,7 +63,7 @@ _Last updated: 2026-12-02. **Phase 2.5 started:** T2.5.1 notebooks ✓ (Notebook
 - **`packages/reader-ui/src`:**
   - `book/BookView.tsx` is the central wiring of a book: panes, histories, markers, overrides, workspace.
   - `book/use-workspace.ts` saves the workspace.
-  - `notebook/`: `NotebookView` (full screen), `notebook-scroller.ts` (imperative notebook pages, reusing `InkInput`), `NotebooksTab`.
+  - `notebook/`: `NotebookView` (full screen), `notebook-scroller.ts` (imperative notebook pages, reusing `InkInput`), `page-text-layer.ts` + `notebook-text-store.ts` (typed text), `NotebooksTab`.
   - `viewer/page-scroller.ts` is the imperative, virtualized page view. `viewer/pane-set.ts` manages 1–4 panes.
   - `render/` holds the render scheduler.
   - `shortcuts.ts` registers keyboard shortcuts.
@@ -103,6 +103,7 @@ _Last updated: 2026-12-02. **Phase 2.5 started:** T2.5.1 notebooks ✓ (Notebook
 - **Lint:** react-hooks exhaustive-deps applies to the memoized `scrollerRef` getters in `BookView`. Core forbids non-null assertions; use `?? fallback`.
 
 - **`theme-switch` bench flake (seen 2026-12-01):** in a full `pnpm bench` run it can record one long task of exactly 50 ms (on main too); alone it passes every time. Rerun it alone before chasing it.
+- **React StrictMode (dev) mounts twice:** effect cleanups run once before the real mount. A store made in `useMemo` and "closed" in a cleanup must stay usable after close (make close a flush), or the dev app silently ignores edits.
 - **e2e "Maximum update depth":** a hook fed a fresh array or object every render (e.g. `[...map.values()]`) into an effect that sets state loops forever. Memoize the input. `share-to-folder.spec` checks the folder screen for it.
 
 ## Updating this file

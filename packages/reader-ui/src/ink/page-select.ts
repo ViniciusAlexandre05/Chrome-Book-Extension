@@ -25,6 +25,14 @@ export interface SelectHandler {
   snip(page: number, rect: Rect): void;
 }
 
+/** What a select-tool drag on a page goes to (InkInput): PageSelect, or a notebook's text. */
+export interface SelectSink {
+  begin(tool: SelectTool, page: number, x: number, y: number): void;
+  move(x: number, y: number): void;
+  end(): void;
+  cancel(): void;
+}
+
 interface Drag {
   tool: SelectTool;
   page: number;
@@ -38,7 +46,7 @@ interface Drag {
  * text's line boxes, or the snip rectangle. Imperative DOM in client coordinates (a few
  * absolutely placed boxes), updated per pointer move without React (§4: no state per frame).
  */
-export class PageSelect {
+export class PageSelect implements SelectSink {
   private drag: Drag | null = null;
   private layer: HTMLElement | null = null;
   private boxes: HTMLElement[] = [];

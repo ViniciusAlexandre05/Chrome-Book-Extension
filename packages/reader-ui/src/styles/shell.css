@@ -3041,6 +3041,115 @@ button {
   pointer-events: none;
 }
 
+/* Typed text (T2.5.2): textareas in page points × zoom; editable with the Type text tool only,
+   so the pen writes over text and fingers scroll through it otherwise. */
+.nb-scroller[data-ink='text'] {
+  cursor: text;
+}
+
+.nb-text-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.nb-text {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.nb-text:focus-within {
+  z-index: 1; /* its handle and button above the ink */
+}
+
+.nb-scroller[data-ink='text'] .nb-text,
+.nb-text:focus-within {
+  pointer-events: auto;
+}
+
+.nb-text__input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  resize: none;
+  border: 0;
+  outline: 1px dashed transparent;
+  outline-offset: 2px;
+  background: transparent;
+  color: var(--color-page-fg);
+  caret-color: var(--color-accent);
+  font-family: var(--font-ui);
+  line-height: 1.4;
+}
+
+.nb-scroller[data-ink='text'] .nb-text__input {
+  outline-color: color-mix(in srgb, var(--color-page-fg) 22%, transparent);
+}
+
+.nb-text__input:focus {
+  outline: 1px dashed var(--color-accent);
+}
+
+.nb-text__move,
+.nb-text__delete {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-window);
+}
+
+.nb-text__move svg,
+.nb-text__delete svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.nb-text__move {
+  left: 0;
+  cursor: move;
+  touch-action: none; /* a finger drag moves the box, not the page */
+}
+
+.nb-text__delete {
+  right: 0;
+}
+
+.nb-text:focus-within .nb-text__move,
+.nb-text:focus-within .nb-text__delete {
+  display: flex;
+}
+
+.nb-text__move:focus-visible,
+.nb-text__delete:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+/* Near the top of the page the buttons go below the box (the page clips what's outside it). */
+.nb-text[data-below] .nb-text__move,
+.nb-text[data-below] .nb-text__delete {
+  top: calc(100% + 4px);
+  bottom: auto;
+}
+
+.nb-text[data-moving] .nb-text__input {
+  outline: 1px dashed var(--color-accent);
+}
+
 .nb-scroller__wet {
   position: absolute;
   top: 0;

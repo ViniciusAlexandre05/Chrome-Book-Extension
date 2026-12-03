@@ -24,6 +24,7 @@ export type ToolbarIconName =
   | 'file'
   | 'update'
   | 'text'
+  | 'type'
   | 'snip'
   | 'copy'
   | 'share'
@@ -77,6 +78,8 @@ const PATHS: Record<ToolbarIconName, string> = {
   // An I-beam over a line of text: select text to copy (T2.8.5).
   text: 'M7.5 3.5h5M10 3.5v11M7.5 14.5h5M3.5 17h13',
   // Selection corners around a crosshair: snip a part of the page (T2.8.6).
+  // A capital T: type text on a notebook page (T2.5.2).
+  type: 'M4.5 6V3.5h11V6M10 3.5v13M7.5 16.5h5',
   snip: 'M3.5 7V3.5H7M13 3.5h3.5V7M16.5 13v3.5H13M7 16.5H3.5V13M10 7.5v5M7.5 10h5',
   // Two overlapping sheets.
   copy: 'M7 7h9.5v9.5H7zM13 7V3.5H3.5V13H7',

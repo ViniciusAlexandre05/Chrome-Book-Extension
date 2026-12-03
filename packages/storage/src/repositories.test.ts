@@ -382,6 +382,24 @@ describe('notebooks (T2.5.1)', () => {
     expect(await repos.notebookPages.forNotebook(nb.id)).toHaveLength(1); // no second record
   });
 
+  it('saves text boxes per page, keeping the ink', async () => {
+    const f = await repos.folders.createNamed('R', 0);
+    const nb = await repos.notebooks.createIn(f.id, {
+      title: 'N',
+      template: 'blank',
+      pageSize: size,
+    });
+    await repos.notebookPages.saveStrokes(nb.id, 0, new Uint8Array([7]));
+    const box = { id: 'b', x: 10, y: 20, w: 200, h: 20, text: 'F = ma' };
+    await repos.notebookPages.saveTextBoxes(nb.id, 0, [box]);
+    const page = await repos.notebookPages.at(nb.id, 0);
+    expect(page?.textBoxes).toEqual([box]);
+    expect([...(page?.strokes ?? [])]).toEqual([7]);
+    // A page a lost write dropped is re-created with its text.
+    await repos.notebookPages.saveTextBoxes(nb.id, 3, [box]);
+    expect((await repos.notebookPages.at(nb.id, 3))?.textBoxes).toEqual([box]);
+  });
+
   it('inserts and removes pages, shifting the others', async () => {
     const f = await repos.folders.createNamed('R', 0);
     const nb = await repos.notebooks.createIn(f.id, {
