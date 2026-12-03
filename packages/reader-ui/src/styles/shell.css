@@ -3626,3 +3626,41 @@ button {
   justify-content: flex-end;
   gap: var(--space-2);
 }
+
+/* Focus mode (T1.7.3): the bars overlay the page top and slide away when idle (transform and
+   opacity only, §4; Fast mode and reduce-motion make it instant through the duration token). */
+/* Outside focus mode the wrapper is invisible to layout: the bars stay the book view's own flex
+   children (touch screens put the marker bar at the bottom). */
+.book-view__chrome {
+  display: contents;
+}
+
+.book-view[data-focus-mode] {
+  position: relative;
+}
+
+.book-view[data-focus-mode] .book-view__chrome {
+  display: block;
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: var(--z-toolbar);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-window);
+  transition:
+    transform var(--duration-enter) var(--easing),
+    opacity var(--duration-enter) var(--easing);
+}
+
+.book-view[data-chrome-hidden] .book-view__chrome {
+  transform: translateY(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.book-view[data-chrome-hidden] .ink-toolbar {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-enter) var(--easing);
+}

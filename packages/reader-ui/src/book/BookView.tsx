@@ -7,6 +7,7 @@ import {
   MAX_PAGE_PIXELS,
   NO_NUMBERING,
   pageNumberText,
+  BreakTimer,
   type PageNumbering,
   pageFilterSpec,
   type PageImageAdjust,
@@ -97,6 +98,7 @@ import { PositionJournal, browserJournalStore } from './position-journal';
 import { MarkerJournal, mergeMarkerJournal } from './marker-journal';
 import { PageNumberingContext } from './page-number-context';
 import { useSplitBridge } from '../split/split-bridge';
+import { FocusMode } from './focus-mode';
 import { loadPageNumbering } from '../pdf/page-numbering';
 import { PositionSaver } from './position-saver';
 import { ZoomControls, type ZoomControlsHandle } from './ZoomControls';
@@ -1097,6 +1099,37 @@ export function BookView({
     }
   }
 
+  // Focus mode (T1.7.3): the bars slide away when idle; imperative (no render per mouse move).
+  const viewRef = useRef<HTMLElement>(null);
+  const chromeRef = useRef<HTMLDivElement>(null);
+  const { focusMode, focusModeDelayMs, breakReminder } = settings.ui;
+  useEffect(() => {
+    const root = viewRef.current;
+    const chrome = chromeRef.current;
+    if (!focusMode || !root || !chrome) return;
+    const fm = new FocusMode(root, chrome, focusModeDelayMs);
+    return () => fm.destroy();
+  }, [focusMode, focusModeDelayMs]);
+
+  // The 20-20-20 nudge (§10.1, T1.7.3), off by default: counts only time with the book visible.
+  useEffect(() => {
+    if (!breakReminder) return;
+    const timer = new BreakTimer();
+    const tick = () => {
+      if (timer.tick(Date.now(), document.visibilityState === 'visible')) {
+        feedback.show(
+          'Time for a short break: look at something about 6 m (20 ft) away for 20 seconds.',
+          {
+            key: 'break-reminder',
+          },
+        );
+      }
+    };
+    tick();
+    const id = setInterval(tick, 15_000);
+    return () => clearInterval(id);
+  }, [breakReminder, feedback]);
+
   // A folder split (T2.5.4): the notebook pane draws equation embeds from this book's render
   // cache (one budget, §9.4) and jumps here when one is tapped. Declared after the scheduler's
   // effect, so it runs once the scheduler exists.
@@ -1399,78 +1432,85 @@ export function BookView({
 
   return (
     <PageNumberingContext.Provider value={numbering}>
-      <main className="book-view" aria-label={session.book.title}>
-        <header className="book-view__bar">
-          <div className="toolbar-group">
-            <IconButton className="tool-button" icon="library" label="Library" onClick={onClose}>
-              <span className="tool-button__label">Library</span>
-            </IconButton>
-            <IconButton
-              className="tool-button"
-              icon="contents"
-              label="Contents"
-              aria-pressed={sidebarOpen}
-              aria-controls="book-sidebar"
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-            >
-              <span className="tool-button__label">Contents</span>
-            </IconButton>
-          </div>
-          <h1 title={session.book.title}>{session.book.title}</h1>
-          <PageNumberBox
-            ref={pageBox}
-            pageCount={session.pageCount}
-            onGoTo={(page) => jumpTo({ page, pageOffset: 0 })}
-            onDone={() => pagesRef.current?.focus({ preventScroll: true })}
-          />
-          <span className="toolbar-sep" aria-hidden="true" />
-          <div className="toolbar-group">
-            <IconButton
-              className="tool-button"
-              icon="pen"
-              label="Ink"
-              hint="Ink tools"
-              aria-pressed={inkBar}
-              onClick={() => setInkBar(!inkBar)}
-            >
-              <span className="tool-button__label">Ink</span>
-            </IconButton>
-            <AppearanceMenu onAdjustTrim={openTrimEditor} />
-            <LayoutPicker layout={layout} onLayout={setLayout} />
-            <ZoomControls
-              ref={zoomBox}
-              onMode={(mode) => scrollerRef.current?.setZoomMode(mode)}
-              onStep={zoomStep}
+      <main
+        ref={viewRef}
+        className="book-view"
+        aria-label={session.book.title}
+        data-focus-mode={settings.ui.focusMode ? '' : undefined}
+      >
+        <div ref={chromeRef} className="book-view__chrome">
+          <header className="book-view__bar">
+            <div className="toolbar-group">
+              <IconButton className="tool-button" icon="library" label="Library" onClick={onClose}>
+                <span className="tool-button__label">Library</span>
+              </IconButton>
+              <IconButton
+                className="tool-button"
+                icon="contents"
+                label="Contents"
+                aria-pressed={sidebarOpen}
+                aria-controls="book-sidebar"
+                onClick={() => setSidebarOpen(!sidebarOpen)}
+              >
+                <span className="tool-button__label">Contents</span>
+              </IconButton>
+            </div>
+            <h1 title={session.book.title}>{session.book.title}</h1>
+            <PageNumberBox
+              ref={pageBox}
+              pageCount={session.pageCount}
+              onGoTo={(page) => jumpTo({ page, pageOffset: 0 })}
+              onDone={() => pagesRef.current?.focus({ preventScroll: true })}
             />
-          </div>
-          {index && (
-            <span
-              className="book-view__index"
-              data-indexing={index.complete ? undefined : ''}
-              aria-live="polite"
-              title={index.complete ? 'Equations found in this book' : 'Finding equations…'}
-            >
-              {entries.length} equations{index.complete ? '' : '…'}
-            </span>
-          )}
-        </header>
-        <MarkerBar
-          markers={markers}
-          returnable={returnable}
-          onJump={goToMarker}
-          onAdd={addMarker}
-          onChange={changeMarker}
-          onDelete={deleteMarker}
-          undo={
-            deletedMarker
-              ? { name: deletedMarker.name, restore: () => restoreMarker(deletedMarker) }
-              : null
-          }
-          onReturn={() => {
-            navigate(returnToggle);
-            pagesRef.current?.focus({ preventScroll: true });
-          }}
-        />
+            <span className="toolbar-sep" aria-hidden="true" />
+            <div className="toolbar-group">
+              <IconButton
+                className="tool-button"
+                icon="pen"
+                label="Ink"
+                hint="Ink tools"
+                aria-pressed={inkBar}
+                onClick={() => setInkBar(!inkBar)}
+              >
+                <span className="tool-button__label">Ink</span>
+              </IconButton>
+              <AppearanceMenu onAdjustTrim={openTrimEditor} />
+              <LayoutPicker layout={layout} onLayout={setLayout} />
+              <ZoomControls
+                ref={zoomBox}
+                onMode={(mode) => scrollerRef.current?.setZoomMode(mode)}
+                onStep={zoomStep}
+              />
+            </div>
+            {index && (
+              <span
+                className="book-view__index"
+                data-indexing={index.complete ? undefined : ''}
+                aria-live="polite"
+                title={index.complete ? 'Equations found in this book' : 'Finding equations…'}
+              >
+                {entries.length} equations{index.complete ? '' : '…'}
+              </span>
+            )}
+          </header>
+          <MarkerBar
+            markers={markers}
+            returnable={returnable}
+            onJump={goToMarker}
+            onAdd={addMarker}
+            onChange={changeMarker}
+            onDelete={deleteMarker}
+            undo={
+              deletedMarker
+                ? { name: deletedMarker.name, restore: () => restoreMarker(deletedMarker) }
+                : null
+            }
+            onReturn={() => {
+              navigate(returnToggle);
+              pagesRef.current?.focus({ preventScroll: true });
+            }}
+          />
+        </div>
         <div className="book-view__body" data-ink-side={settings.ink.toolbarSide}>
           {sidebarOpen && (
             <div id="book-sidebar" className="book-view__sidebar">

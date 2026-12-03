@@ -342,6 +342,93 @@ export function AppearanceMenu({
             ))}
           </fieldset>
 
+          {/* Comfort (§10.1, §10.3, T1.7.3). */}
+          <fieldset className="appearance__group">
+            <legend>Comfort</legend>
+            <label className="appearance__range">
+              <span>Interface size</span>
+              <input
+                type="range"
+                min={90}
+                max={150}
+                step={10}
+                value={Math.round(settings.ui.scale * 100)}
+                onChange={(e) =>
+                  store.update('global', { ui: { scale: Number(e.currentTarget.value) / 100 } })
+                }
+              />
+              <output>{Math.round(settings.ui.scale * 100)}%</output>
+            </label>
+            <label className="appearance__check">
+              <input
+                type="checkbox"
+                checked={settings.ui.density === 'compact'}
+                onChange={(e) =>
+                  store.update('global', {
+                    ui: { density: e.currentTarget.checked ? 'compact' : 'comfortable' },
+                  })
+                }
+              />
+              Compact controls
+            </label>
+            <label className="appearance__number">
+              <span>Reduce motion</span>
+              <select
+                value={settings.ui.reduceMotion}
+                onChange={(e) =>
+                  store.update('global', {
+                    ui: { reduceMotion: e.currentTarget.value as UiSettings['reduceMotion'] },
+                  })
+                }
+              >
+                <option value="system">As the system</option>
+                <option value="on">On</option>
+                <option value="off">Off</option>
+              </select>
+            </label>
+            <label className="appearance__check">
+              <input
+                type="checkbox"
+                checked={settings.ui.focusMode}
+                onChange={(e) =>
+                  store.update('global', { ui: { focusMode: e.currentTarget.checked } })
+                }
+              />
+              Focus mode: hide the toolbars while reading
+            </label>
+            {settings.ui.focusMode && (
+              <label className="appearance__number appearance__check--indent">
+                <span>Hide after</span>
+                <select
+                  value={settings.ui.focusModeDelayMs}
+                  onChange={(e) =>
+                    store.update('global', {
+                      ui: { focusModeDelayMs: Number(e.currentTarget.value) },
+                    })
+                  }
+                >
+                  {[...new Set([1000, 2000, 3000, 5000, 10000, settings.ui.focusModeDelayMs])]
+                    .sort((x, y) => x - y)
+                    .map((ms) => (
+                      <option key={ms} value={ms}>
+                        {ms / 1000} s
+                      </option>
+                    ))}
+                </select>
+              </label>
+            )}
+            <label className="appearance__check">
+              <input
+                type="checkbox"
+                checked={settings.ui.breakReminder}
+                onChange={(e) =>
+                  store.update('global', { ui: { breakReminder: e.currentTarget.checked } })
+                }
+              />
+              20-20-20 reminder: a break for your eyes every 20 minutes
+            </label>
+          </fieldset>
+
           <fieldset className="appearance__group">
             <legend>Screen</legend>
             <label className="appearance__number">
