@@ -385,7 +385,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
 - [ ] **T1.7.2 Page layout modes** 🧪 — Horizontal page-turn, single page, two-page spread with a cover offset. Layout math lives in `core/layout`.
 - [ ] **T1.7.3 Comfort features** — Focus mode (auto-hide toolbars), reduce motion, UI scale 90–150%, density, optional 20-20-20 reminder.
 - [x] **T1.7.4 Shortcut registry** 🧪 — One registry for all shortcuts, with remapping UI, conflict detection, and a `?` help overlay.
-  - _Done 2026-12-03 · HASH · Registry in core (`input/shortcuts.ts`); handlers read a live remapped list, so a change applies at once. Multi-key and browser shortcuts are fixed (shown, not remappable); the mouse draw key stays the `ink.drawToggleKey` setting._
+  - _Done 2026-12-03 · 9b4f99f · Registry in core (`input/shortcuts.ts`); handlers read a live remapped list, so a change applies at once. Multi-key and browser shortcuts are fixed (shown, not remappable); the mouse draw key stays the `ink.drawToggleKey` setting._
 - [x] **T1.7.5 Bundle export/import** 🧪 (done 2026-12-03 as T2.6.1a–c: the extension shares the start screen's Export/Import)
   - Spec: §8.
   - `.bookdata` format: gzip-compressed JSON with `formatVersion`; PDFs optional. Merge is last-write-wins per record, with tombstones.
