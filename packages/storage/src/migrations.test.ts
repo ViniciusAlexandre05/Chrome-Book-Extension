@@ -74,6 +74,7 @@ describe('schema list', () => {
       'equationOverrides',
       'folderItems',
       'folders',
+      'foreignRecords',
       'markers',
       'notebookPages',
       'notebooks',
@@ -146,7 +147,7 @@ describe('upgrading from version 1 to 2 (study folders, T2.4.1)', () => {
 
     const current = track(new ReaderDB(name));
     await current.open();
-    expect(current.verno).toBe(2);
+    expect(current.verno).toBeGreaterThanOrEqual(2); // opened at the current version
     const r = createRepositories(current, env);
     expect(await r.books.get(book.id)).toEqual(book);
     expect(await r.equationNotes.forLabel(book.id, '3.6')).toEqual(note);
@@ -156,5 +157,44 @@ describe('upgrading from version 1 to 2 (study folders, T2.4.1)', () => {
     const f = await r.folders.createNamed('Robotics', 2);
     await r.folderItems.add(f.id, 'book', book.id);
     expect((await r.folderItems.forFolder(f.id)).map((i) => i.refId)).toEqual([book.id]);
+  });
+});
+
+describe('upgrading from version 2 to 3 (bundle foreign records, T2.6.1b)', () => {
+  it('keeps every v2 row and starts foreignRecords empty and usable', async () => {
+    const name = uniqueDbName();
+    const old = track(new ReaderDB(name, { upToVersion: 2 }));
+    const env = testEnv();
+    const v2 = createRepositories(old, env);
+    const book = await v2.books.create(bookData());
+    const folder = await v2.folders.createNamed('Robotics', 1);
+    await v2.folderItems.add(folder.id, 'book', book.id);
+    const nb = await v2.notebooks.createIn(folder.id, {
+      title: 'N',
+      template: 'grid',
+      pageSize: [595, 842],
+    });
+    old.close();
+
+    const current = track(new ReaderDB(name));
+    await current.open();
+    expect(current.verno).toBe(3);
+    const r = createRepositories(current, env);
+    expect(await r.books.get(book.id)).toEqual(book);
+    expect(await r.notebooks.get(nb.id)).toEqual(nb);
+    expect((await r.folderItems.forFolder(folder.id)).map((i) => i.kind)).toEqual([
+      'book',
+      'notebook',
+    ]);
+    expect(await current.foreignRecords.count()).toBe(0);
+    await current.foreignRecords.put({
+      id: 'flashcards/c1',
+      table: 'flashcards',
+      row: { id: 'c1' },
+      createdAt: 1,
+      updatedAt: 1,
+      deleted: false,
+    });
+    expect(await current.foreignRecords.where('table').equals('flashcards').count()).toBe(1);
   });
 });

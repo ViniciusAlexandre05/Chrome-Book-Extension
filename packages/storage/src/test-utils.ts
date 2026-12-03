@@ -8,12 +8,14 @@ export const uniqueDbName = () => `test-${++dbCounter}-${Math.random().toString(
 /** Deterministic clock and ids; `advance` moves time forward. */
 export function testEnv(
   start = 1_000,
+  /** Ids differ per device in tests with two databases. */
+  idPrefix = '00000000-0000-4000-8000-',
 ): RecordEnv & { advance(ms: number): void; set(t: number): void } {
   let t = start;
   let n = 0;
   return {
     now: () => t,
-    uuid: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`,
+    uuid: () => `${idPrefix}${String(++n).padStart(12, '0')}`,
     advance: (ms) => (t += ms),
     set: (v) => (t = v),
   };

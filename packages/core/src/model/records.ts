@@ -253,6 +253,17 @@ export interface NotebookPage extends BaseRecord {
   embeds: Embed[];
 }
 
+/**
+ * A record of a table this version doesn't know, from a newer app's bundle (§7 "keep unknown
+ * record types", T2.6.1b): kept as it came, and exported again.
+ */
+export interface ForeignRecord extends BaseRecord {
+  /** The bundle table it came in. */
+  table: string;
+  /** The row as it came. */
+  row: unknown;
+}
+
 /** An image or other file kept by the app (books use `Book`), deduplicated by content hash. */
 export interface StoredFile extends BaseRecord {
   /** SHA-256 of the bytes, hex. */

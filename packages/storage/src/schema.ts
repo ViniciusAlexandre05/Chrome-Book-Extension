@@ -13,6 +13,7 @@ import type {
   ReturnPoint,
   SettingsRecord,
   StoredFile,
+  ForeignRecord,
   Workspace,
 } from '@reader/core';
 
@@ -59,6 +60,14 @@ export const SCHEMA: readonly SchemaVersion[] = [
       storedFiles: 'id, &hash',
     },
   },
+  {
+    // Transfer bundles (T2.6.1b): rows of tables a newer app has, kept as they came. New table
+    // only, so older rows need no upgrade.
+    version: 3,
+    stores: {
+      foreignRecords: 'id, table',
+    },
+  },
 ];
 
 export const CURRENT_VERSION = SCHEMA[SCHEMA.length - 1]?.version ?? 0;
@@ -78,6 +87,7 @@ export class ReaderDB extends Dexie {
   notebooks!: Table<Notebook, string>;
   notebookPages!: Table<NotebookPage, string>;
   storedFiles!: Table<StoredFile, string>;
+  foreignRecords!: Table<ForeignRecord, string>;
 
   /**
    * @param upToVersion only for migration tests: declare the schema as an older release did,
