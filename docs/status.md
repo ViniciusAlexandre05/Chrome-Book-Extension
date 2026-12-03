@@ -64,7 +64,7 @@ _Last updated: 2026-12-03. **Phase 2.5:** T2.5.1 notebooks ✓, T2.5.2 typed tex
   - `book/BookView.tsx` is the central wiring of a book: panes, histories, markers, overrides, workspace.
   - `book/use-workspace.ts` saves the workspace.
   - `split/FolderSplitView.tsx`: a folder's book + notebook split (the shell's `state.split`). `split/split-bridge.ts`: the panes' link (book renders/jumps, notebook drops); `DragToNotebook` is the equation handle.
-  - `notebook/`: `NotebookView` (full screen), `notebook-scroller.ts` (imperative notebook pages, reusing `InkInput`), `page-text-layer.ts` + `notebook-text-store.ts` (typed text), `NotebooksTab`.
+  - `notebook/`: `NotebookView` (full screen), `notebook-scroller.ts` (imperative notebook pages, reusing `InkInput`), `page-text-layer.ts`, `page-embed-layer.ts`, `notebook-page-store.ts` (typed text and embeds, journaled per page), `NotebooksTab`.
   - `viewer/page-scroller.ts` is the imperative, virtualized page view. `viewer/pane-set.ts` manages 1–4 panes.
   - `render/` holds the render scheduler.
   - `shortcuts.ts` registers keyboard shortcuts.
