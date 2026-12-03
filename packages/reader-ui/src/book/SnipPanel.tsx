@@ -5,6 +5,7 @@ import { usePlatform } from '../platform-context';
 import { useFeedback } from '../feedback/FeedbackProvider';
 import { IconButton } from '../controls/IconButton';
 import { renderSnip } from './snip-image';
+import { useSplitBridge } from '../split/split-bridge';
 
 export interface Snip {
   page: number;
@@ -15,7 +16,8 @@ export interface Snip {
 /**
  * A snipped part of a page (T2.8.6, user request 2026-12-01: "easier to export to an agent"):
  * a preview, then Copy (as an image), Share (Android share sheet: send it to an AI app) or Save
- * as PNG. Esc or a tap outside closes it.
+ * as PNG. Esc or a tap outside closes it. In a folder split, *Add to notebook* (T2.5.5) puts it
+ * on the notebook's page as a linked embed: `bookId + page + bbox`, rendered when shown.
  */
 export function SnipPanel({
   doc,
@@ -30,6 +32,7 @@ export function SnipPanel({
 }) {
   const platform = usePlatform();
   const feedback = useFeedback();
+  const bridge = useSplitBridge();
   const id = useId();
   const [png, setPng] = useState<Uint8Array<ArrayBuffer> | null>(null);
   const [url, setUrl] = useState<string | null>(null);
@@ -94,6 +97,33 @@ export function SnipPanel({
           {url ? <img src={url} alt={`Snip of page ${snip.page + 1}`} /> : <span>Making…</span>}
         </div>
         <div className="updates-window__actions snip-panel__actions">
+          {bridge && (
+            <IconButton
+              className="snip-panel__action"
+              icon="to-notebook"
+              label="Add to notebook"
+              hint="Add to the notebook beside the book"
+              onClick={() => {
+                const book = bridge.book;
+                const added =
+                  !!book &&
+                  bridge.dropInView({
+                    kind: 'snip',
+                    bookId: book.bookId,
+                    page: snip.page,
+                    bbox: snip.rect,
+                  });
+                if (added) {
+                  feedback.show('Snip added to the notebook.');
+                  onClose();
+                } else {
+                  feedback.show('The snip couldn’t be added. Try again.', { tone: 'error' });
+                }
+              }}
+            >
+              <span>Add to notebook</span>
+            </IconButton>
+          )}
           {platform.copyImage && (
             <IconButton
               className="snip-panel__action"

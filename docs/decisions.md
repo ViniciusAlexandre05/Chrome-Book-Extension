@@ -656,3 +656,8 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **Tag:** `(label) · p. N` under the embed, with the book's printed page numbers (T2.2.7) when it's open.
 - **Tap an embed:** the book pane jumps to the equation (a remembered jump: ↩ Return comes back). A focused embed shows a remove button; Delete/Backspace removes it too. Embeds aren't movable yet (remove and drop again).
 - **Saving:** `NotebookTextStore` became a generic `NotebookPageStore<T>` (journal + debounced IndexedDB write per page index); `NotebookEmbedStore` uses it with the key `reader.nbembed.<notebookId>` and `notebookPages.saveEmbeds`. Deleting a page flushes embeds with ink and text.
+
+## T2.5.5 Snip into a notebook (2026-12-03)
+- In a folder split, the snip panel shows **Add to notebook** first. It adds an embed `{ kind: 'snip', bookId, page, bbox }` (the snip's rectangle in page points) in the middle of the notebook's view, then closes the panel with a message. Outside a split the button isn't there.
+- It's the T2.5.4 embed: drawn from the book's render cache at its size on screen (not the 4 px/pt PNG the panel exports), tagged `p. 74`, tap to jump the book there, remove from its focused button. `placeEmbed` takes an `EmbedDrop` (an equation or a snip); `placeEquationEmbed` stays as its alias.
+- Away from its book a snip shows its tag only, like an equation embed: no image bytes are stored (§9.4).

@@ -100,7 +100,12 @@ export class PageEmbedLayer {
     const del = document.createElement('button');
     del.type = 'button';
     del.className = 'nb-embed__delete';
-    del.setAttribute('aria-label', `Remove equation (${embed.label ?? ''}) from the page`);
+    del.setAttribute(
+      'aria-label',
+      embed.kind === 'snip'
+        ? 'Remove the snip from the page'
+        : `Remove equation (${embed.label ?? ''}) from the page`,
+    );
     del.innerHTML = DELETE_ICON;
     el.append(canvas, tag, del);
     this.el.append(el);
@@ -162,9 +167,10 @@ export class PageEmbedLayer {
     const pageText = here && book ? book.pageText(v.embed.page) : `PDF p. ${v.embed.page + 1}`;
     const text = embedTag(v.embed, pageText);
     v.tag.textContent = text;
+    const what = v.embed.kind === 'snip' ? 'Snip from' : 'Equation';
     v.el.setAttribute(
       'aria-label',
-      here ? `Equation ${text}. Go to it in the book` : `Equation ${text}, from another book`,
+      here ? `${what} ${text}. Go to it in the book` : `${what} ${text}, from another book`,
     );
     v.el.dataset.state = here ? 'here' : 'away';
   }

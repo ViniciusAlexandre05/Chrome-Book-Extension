@@ -1,6 +1,6 @@
 import {
   computeLayout,
-  placeEquationEmbed,
+  placeEmbed,
   expandRange,
   notebookZoom,
   positionAt,
@@ -12,7 +12,7 @@ import {
   type NotebookTemplate,
   type PageLayout,
   type Embed,
-  type EquationDrop,
+  type EmbedDrop,
   type PageSize,
   type SelectTool,
   type ViewPosition,
@@ -407,14 +407,14 @@ export class NotebookScroller implements InkMapper, WetInk, SelectSink {
    * An equation dropped at a client point: an embed centered there, on the page under it (or,
    * between pages, the current one). False if no page could take it (still loading).
    */
-  dropEquation(drop: EquationDrop, clientX: number, clientY: number): boolean {
+  dropEquation(drop: EmbedDrop, clientX: number, clientY: number): boolean {
     const store = this.opts.embeds;
     if (!store || this.count === 0) return false;
     const hit = this.pageAt(clientX, clientY) ?? this.middleOf(Math.max(0, this.currentPage));
     const items = store.items(hit.page);
     const slot = this.slots.get(hit.page);
     if (!items || !slot) return false;
-    store.set(hit.page, [...items, placeEquationEmbed(drop, this.opts.pageSize, hit.x, hit.y)]);
+    store.set(hit.page, [...items, placeEmbed(drop, this.opts.pageSize, hit.x, hit.y)]);
     slot.embeds?.render();
     return true;
   }

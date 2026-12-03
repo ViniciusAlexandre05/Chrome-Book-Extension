@@ -126,3 +126,55 @@ test('equation drag-in: drag from a window onto the notebook, tap to go there, r
   await expect(alone).toHaveAttribute('data-state', 'away');
   await expect(alone.locator('.nb-embed__tag')).toHaveText('(4.43) · PDF p. 1');
 });
+
+test('snip into a notebook: the snip panel adds a linked image embed', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await folderWithBookAndNotebooks(page);
+  await page.getByRole('button', { name: 'Split' }).click();
+  await expect.poll(() => pagePainted(page, 0)).toBe(true);
+  const book = page.locator('[data-pane="book"]');
+  await book.getByRole('button', { name: 'Ink', exact: true }).click();
+  await book
+    .getByRole('group', { name: 'Ink tools' })
+    .getByRole('button', { name: 'Snip' })
+    .click();
+  const p = await book.locator('.page-scroller__page[data-page="0"]').boundingBox();
+  if (!p) throw new Error('no page');
+  await page.mouse.move(p.x + p.width * 0.2, p.y + 150);
+  await page.mouse.down();
+  await page.mouse.move(p.x + p.width * 0.8, p.y + 260, { steps: 6 });
+  await page.mouse.up();
+  const panel = page.getByRole('dialog', { name: 'Snip of page 1' });
+  await expect(panel.getByRole('img', { name: 'Snip of page 1' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Add to notebook' }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByText('Snip added to the notebook.')).toBeVisible();
+
+  const embed = embeds(page).first();
+  await expect(embeds(page)).toHaveCount(1);
+  await expect(embed).toHaveAttribute('aria-label', /^Snip from p\. 1\. Go to it in the book$/);
+  await expect(embed.locator('.nb-embed__tag')).toHaveText('p. 1');
+  await expect
+    .poll(() => embed.locator('canvas').evaluate((c) => (c as unknown as { width: number }).width))
+    .toBeGreaterThan(100);
+
+  // Outside a split the panel has no such button.
+  await page
+    .getByRole('region', { name: 'Lecture notes' })
+    .getByRole('button', { name: 'Close notebook' })
+    .click();
+  await page.locator('.page-scroller__page[data-page="0"]').waitFor();
+  const tools = page.getByRole('group', { name: 'Ink tools' });
+  if (!(await tools.isVisible()))
+    await page.getByRole('button', { name: 'Ink', exact: true }).click();
+  await tools.getByRole('button', { name: 'Snip' }).click();
+  const q = await page.locator('.page-scroller__page[data-page="0"]').boundingBox();
+  if (!q) throw new Error('no page');
+  await page.mouse.move(q.x + q.width * 0.2, q.y + 150);
+  await page.mouse.down();
+  await page.mouse.move(q.x + q.width * 0.8, q.y + 260, { steps: 6 });
+  await page.mouse.up();
+  const alone = page.getByRole('dialog', { name: 'Snip of page 1' });
+  await expect(alone.getByRole('button', { name: 'Save image' })).toBeVisible();
+  await expect(alone.getByRole('button', { name: 'Add to notebook' })).toHaveCount(0);
+});

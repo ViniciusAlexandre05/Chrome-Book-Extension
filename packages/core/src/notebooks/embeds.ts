@@ -6,13 +6,18 @@ import type { Embed, PageSize, Rect } from '../model/records.ts';
  * page points like ink and text.
  */
 
-/** An equation dragged out of its window or sheet. */
-export interface EquationDrop {
+/** Something from a book going onto a notebook page: an equation (T2.5.4) or a snip (T2.5.5). */
+export interface EmbedDrop {
+  /** Default 'equation'. */
+  kind?: Embed['kind'];
   bookId: string;
-  label: string;
+  label?: string;
   page: number;
   bbox: Rect;
 }
+
+/** An equation dragged out of its window or sheet. */
+export type EquationDrop = EmbedDrop & { label: string };
 
 /** Room around the equation, book points (as its crop, `equations/crop.ts`). */
 export const EMBED_PAD = 4;
@@ -30,12 +35,7 @@ const EMBED_MIN = 8;
  * A new embed centered on the drop point: the equation at `EMBED_SCALE`, scaled down to fit the
  * page between margins, kept on the page.
  */
-export function placeEquationEmbed(
-  drop: EquationDrop,
-  size: PageSize,
-  x: number,
-  y: number,
-): Embed {
+export function placeEmbed(drop: EmbedDrop, size: PageSize, x: number, y: number): Embed {
   const [pw, ph] = size;
   const [x0, y0, x1, y1] = drop.bbox;
   const natW = Math.max(EMBED_MIN, (x1 - x0 + 2 * EMBED_PAD) * EMBED_SCALE);
@@ -44,11 +44,11 @@ export function placeEquationEmbed(
   const w = natW * fit;
   const h = natH * fit;
   return {
-    kind: 'equation',
+    kind: drop.kind ?? 'equation',
     bookId: drop.bookId,
     page: drop.page,
     bbox: [x0, y0, x1, y1],
-    label: drop.label,
+    ...(drop.label !== undefined ? { label: drop.label } : {}),
     x: clamp(x - w / 2, EMBED_MARGIN, pw - EMBED_MARGIN - w),
     y: clamp(y - h / 2, EMBED_MARGIN, ph - EMBED_MARGIN - h),
     w,
@@ -56,7 +56,9 @@ export function placeEquationEmbed(
   };
 }
 
-/** The tag under an embed: `(3.6) · p. 74`. */
+export const placeEquationEmbed = placeEmbed;
+
+/** The tag under an embed: `(3.6) · p. 74` (a snip: `p. 74`). */
 export function embedTag(embed: Pick<Embed, 'label'>, pageText: string): string {
   return embed.label ? `(${embed.label}) · ${pageText}` : pageText;
 }

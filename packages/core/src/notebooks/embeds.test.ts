@@ -6,6 +6,7 @@ import {
   EMBED_SCALE,
   embedTag,
   parseEmbeds,
+  placeEmbed,
   placeEquationEmbed,
   removeEmbedAt,
   type EquationDrop,
@@ -42,6 +43,20 @@ describe('placeEquationEmbed', () => {
     const e = placeEquationEmbed(d, A4, 100, 100);
     d.bbox[0] = 99;
     expect(e.bbox[0]).toBe(1);
+  });
+});
+
+describe('placeEmbed (snips)', () => {
+  it('places a snip: no label, its own kind', () => {
+    const e = placeEmbed(
+      { kind: 'snip', bookId: 'b', page: 2, bbox: [0, 0, 100, 50] },
+      A4,
+      300,
+      300,
+    );
+    expect(e.kind).toBe('snip');
+    expect('label' in e).toBe(false);
+    expect(e.w).toBe((100 + 2 * EMBED_PAD) * EMBED_SCALE);
   });
 });
 
