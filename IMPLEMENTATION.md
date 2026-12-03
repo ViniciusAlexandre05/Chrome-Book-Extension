@@ -384,7 +384,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
 - [ ] **T1.7.1 Settings screen** — Spec: §10.3. Every option is listed, previews live, and has "this book / global" scope toggles.
 - [ ] **T1.7.2 Page layout modes** 🧪 — Horizontal page-turn, single page, two-page spread with a cover offset. Layout math lives in `core/layout`.
 - [x] **T1.7.3 Comfort features** — Focus mode (auto-hide toolbars), reduce motion, UI scale 90–150%, density, optional 20-20-20 reminder.
-  - _Done 2026-12-03 · HASH · Scale, density and reduce motion were applied already (apply-theme); this adds their controls (Appearance › Comfort), focus mode and the reminder. Bug found: wrapping the bars broke the tablet's bottom marker bar; the wrapper is `display: contents` outside focus mode._
+  - _Done 2026-12-03 · bdf3496 · Scale, density and reduce motion were applied already (apply-theme); this adds their controls (Appearance › Comfort), focus mode and the reminder. Bug found: wrapping the bars broke the tablet's bottom marker bar; the wrapper is `display: contents` outside focus mode._
 - [x] **T1.7.4 Shortcut registry** 🧪 — One registry for all shortcuts, with remapping UI, conflict detection, and a `?` help overlay.
   - _Done 2026-12-03 · 9b4f99f · Registry in core (`input/shortcuts.ts`); handlers read a live remapped list, so a change applies at once. Multi-key and browser shortcuts are fixed (shown, not remappable); the mouse draw key stays the `ink.drawToggleKey` setting._
 - [x] **T1.7.5 Bundle export/import** 🧪 (done 2026-12-03 as T2.6.1a–c: the extension shares the start screen's Export/Import)
