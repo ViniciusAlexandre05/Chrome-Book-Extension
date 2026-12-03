@@ -8,6 +8,7 @@ import {
   expandRange,
   fitPageZoom,
   fitWidthZoom,
+  type SpreadMode,
   pixelExactCss,
   planRenders,
   positionAt,
@@ -20,6 +21,7 @@ import {
   strokeOutline,
   visiblePageRect,
   visibleRange,
+  wholeRows,
   wheelZoomFactor,
   type Crop,
   type InkChange,
@@ -50,6 +52,8 @@ export interface ScrollerOptions {
   filter: string;
   /** CSS px between pages and around the book. */
   gap?: number;
+  /** Two-page spreads (T1.7.2b, `page.spread`). Default: one page per row. */
+  spread?: SpreadMode;
   padding?: number;
   /** Where to start; defaults to the top of the first page. */
   initialPosition?: Pick<ViewPosition, 'page' | 'pageOffset'> | null;
@@ -147,6 +151,7 @@ export class PageScroller implements InkMapper, WetInk, SelectMapper {
   private readonly slots = new Map<number, Slot>();
   private readonly scheduler: RenderScheduler;
   private readonly gap: number;
+  private spread: SpreadMode;
   private readonly padding: number;
   private readonly opts: ScrollerOptions;
   private sizes: readonly PageSize[];
@@ -221,6 +226,7 @@ export class PageScroller implements InkMapper, WetInk, SelectMapper {
     this.opts = options;
     this.scheduler = options.scheduler;
     this.gap = options.gap ?? 12;
+    this.spread = options.spread ?? 'none';
     this.padding = options.padding ?? 16;
     this.sizes = options.sizes;
     this.cropOf = options.crop ?? (() => NO_CROP);
@@ -324,6 +330,13 @@ export class PageScroller implements InkMapper, WetInk, SelectMapper {
     for (const slot of this.slots.values()) this.buildLinks(slot);
   }
 
+  /** One page per row, or two-page spreads (T1.7.2b): relayout, keeping the place. */
+  setSpread(spread: SpreadMode): void {
+    if (spread === this.spread) return;
+    this.spread = spread;
+    this.relayout({ x: 0, y: 0 });
+  }
+
   /** Trim margins changed (measured, toggled): relayout, keeping the place. */
   setCrop(crop: (page: number) => Crop): void {
     this.cropOf = crop;
@@ -365,7 +378,15 @@ export class PageScroller implements InkMapper, WetInk, SelectMapper {
     // The cached origin (layout changes re-measure it): no forced layout per pointer sample.
     const cx = clientX - this.origin.x + this.container.scrollLeft;
     const cy = clientY - this.origin.y + this.container.scrollTop;
-    const page = positionAt(this.layout, cy).page;
+    let page = positionAt(this.layout, cy).page;
+    // A spread: right of the fold is the row's second page.
+    const right = page + 1;
+    if (
+      right < this.layout.count &&
+      this.layout.rowStart[right] === page &&
+      cx >= this.slotX(right)
+    )
+      page = right;
     const top = this.layout.tops[page] ?? 0;
     const x0 = this.slotX(page);
     const w = this.layout.widths[page] ?? 0;
@@ -456,16 +477,24 @@ export class PageScroller implements InkMapper, WetInk, SelectMapper {
   private computeLayout(): PageLayout {
     const width = Math.max(1, this.container.clientWidth - 2 * this.padding);
     const height = Math.max(1, this.container.clientHeight - 2 * this.padding);
+    const across = this.spread === 'none' ? 1 : 2;
+    const byWidth = fitWidthZoom(this.shown, width, { across, gap: this.gap });
+    const firstH = this.shown[0]?.[1] ?? 0;
     const zoom =
       this.mode.kind === 'fit-width'
-        ? fitWidthZoom(this.shown, width)
+        ? byWidth
         : this.mode.kind === 'fit-page'
-          ? fitPageZoom(this.shown, width, height)
+          ? across === 1
+            ? fitPageZoom(this.shown, width, height)
+            : firstH > 0
+              ? Math.min(byWidth, height / firstH)
+              : byWidth
           : this.mode.zoom;
     return computeLayout(this.shown, {
       zoom: clampZoom(zoom),
       gap: this.gap,
       padding: this.padding,
+      spread: this.spread,
     });
   }
 
@@ -711,9 +740,11 @@ export class PageScroller implements InkMapper, WetInk, SelectMapper {
     return Math.round(css * Math.min(MAX_DPR, Math.max(1, this.dpr())));
   }
 
+  /** A page's left edge: its row centered in the content (a spread's fold on the center line). */
   private slotX(page: number): number {
     const w = this.layout.widths[page] ?? 0;
-    return Math.max(this.padding, (this.contentWidth - w) / 2);
+    const x = this.layout.xs[page] ?? -w / 2;
+    return Math.max(this.padding, this.contentWidth / 2 + x);
   }
 
   /**
@@ -772,7 +803,8 @@ export class PageScroller implements InkMapper, WetInk, SelectMapper {
     };
     const visible = visibleRange(this.layout, this.view.top, this.view.height);
     const grid = { x: this.origin.x - this.view.left, y: this.origin.y - this.view.top };
-    const keep = expandRange(visible, 1, this.layout.count);
+    // Visible ±1 (§4), grown to whole rows so a spread never shows half of itself.
+    const keep = wholeRows(this.layout, expandRange(visible, 1, this.layout.count));
     for (const page of [...this.slots.keys()]) {
       if (page < keep.first || page > keep.last) this.removeSlot(page);
     }

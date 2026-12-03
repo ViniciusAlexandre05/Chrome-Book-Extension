@@ -159,6 +159,14 @@ export function expandRange(range: PageRange, extra: number, count: number): Pag
   return { first: Math.max(0, range.first - extra), last: Math.min(count - 1, range.last + extra) };
 }
 
+/** A range grown to whole rows: a spread is mounted with both its pages, never half of it. */
+export function wholeRows(layout: PageLayout, range: PageRange): PageRange {
+  if (range.last < range.first || layout.count === 0) return range;
+  const first = rowOf(layout, range.first);
+  const lastRow = rowOf(layout, range.last);
+  return { first, last: Math.min(layout.count - 1, lastRow + rowSize(layout, lastRow) - 1) };
+}
+
 /**
  * The reader's place, zoom-independent: the page at the top of the viewport and how far down
  * that page the viewport starts (a fraction of its height; negative inside the gap above it).

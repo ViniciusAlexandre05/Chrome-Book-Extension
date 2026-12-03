@@ -8,6 +8,7 @@ import {
   rowOf,
   scrollTopFor,
   visibleRange,
+  wholeRows,
 } from './page-layout.ts';
 
 const A: PageSize = [600, 800];
@@ -70,6 +71,20 @@ describe('navigation with spreads', () => {
     const pos = positionAt(single, scrollTopFor(single, { page: 3, pageOffset: 0 }));
     expect(pos.page).toBe(3);
     expect(positionAt(l, scrollTopFor(l, pos)).page).toBe(2); // page 3 is on row 2–3
+  });
+});
+
+describe('wholeRows', () => {
+  it('grows a range to whole rows', () => {
+    const l = computeLayout(book(6), { ...opts, spread: 'spread-cover' }); // [0] [1 2] [3 4] [5]
+    expect(wholeRows(l, { first: 2, last: 3 })).toEqual({ first: 1, last: 4 });
+    expect(wholeRows(l, { first: 0, last: 1 })).toEqual({ first: 0, last: 2 });
+    expect(wholeRows(l, { first: 5, last: 5 })).toEqual({ first: 5, last: 5 });
+    expect(wholeRows(l, { first: 0, last: -1 })).toEqual({ first: 0, last: -1 });
+  });
+  it('changes nothing without spreads', () => {
+    const l = computeLayout(book(4), opts);
+    expect(wholeRows(l, { first: 1, last: 2 })).toEqual({ first: 1, last: 2 });
   });
 });
 

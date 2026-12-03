@@ -7,6 +7,7 @@ import {
   type OrientationLock,
   type PageImageAdjust,
   type ThemePresetId,
+  type PageSettings,
   type UiSettings,
 } from '@reader/core';
 import { useSettings, useSettingsStore } from '../app-context';
@@ -41,6 +42,12 @@ const LINK_HINTS: { value: EquationSettings['linkHint']; label: string }[] = [
   { value: 'settle', label: 'When the page stops' },
   { value: 'always', label: 'Always (underline)' },
   { value: 'off', label: 'Off' },
+];
+
+const SPREADS: { value: PageSettings['spread']; label: string }[] = [
+  { value: 'none', label: 'One page' },
+  { value: 'spread', label: 'Two pages side by side' },
+  { value: 'spread-cover', label: 'Two pages, cover alone' },
 ];
 
 const MOTIONS: { value: UiSettings['motion']; label: string }[] = [
@@ -221,6 +228,22 @@ export function AppearanceMenu({
                   }}
                 />
               </label>
+
+              {/* Two-page spreads (T1.7.2b), per book: a textbook's left/right pages read as printed. */}
+              <fieldset className="appearance__choices">
+                <legend>Pages (this book)</legend>
+                {SPREADS.map((o) => (
+                  <label key={o.value}>
+                    <input
+                      type="radio"
+                      name={`${id}-spread`}
+                      checked={settings.page.spread === o.value}
+                      onChange={() => store.update('book', { page: { spread: o.value } })}
+                    />
+                    {o.label}
+                  </label>
+                ))}
+              </fieldset>
 
               <fieldset className="appearance__group">
                 <legend>Page image (this book)</legend>

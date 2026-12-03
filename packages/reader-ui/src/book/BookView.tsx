@@ -1099,6 +1099,10 @@ export function BookView({
     }
   }
 
+  // Two-page spreads (T1.7.2b): every pane, now and opened later.
+  const spread = settings.page.spread;
+  useEffect(() => panesRef.current?.setSpread(spread), [spread]);
+
   // Focus mode (T1.7.3): the bars slide away when idle; imperative (no render per mouse move).
   const viewRef = useRef<HTMLElement>(null);
   const chromeRef = useRef<HTMLDivElement>(null);
