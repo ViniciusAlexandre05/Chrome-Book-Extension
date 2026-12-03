@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { TextBox } from '@reader/core';
+import type { Embed, TextBox } from '@reader/core';
 import type { SyncStore } from '../book/position-journal';
-import { NotebookTextStore, type TextBackend } from './notebook-text-store';
+import { NotebookEmbedStore, NotebookTextStore, type TextBackend } from './notebook-page-store';
 
 const box = (id: string, text: string): TextBox => ({ id, x: 10, y: 10, w: 200, h: 20, text });
 
@@ -134,5 +134,44 @@ describe('NotebookTextStore', () => {
     expect(JSON.parse(local.map.get('reader.nbtext.nb') ?? '{}')).toEqual({ 0: [box('a', 'xy')] });
     await store.flush();
     expect(backend.db.get(0)).toEqual([box('a', 'xy')]);
+  });
+});
+
+describe('NotebookEmbedStore', () => {
+  it('keeps every embed, journals under its own key, and validates the journal', async () => {
+    const embed = {
+      kind: 'equation' as const,
+      bookId: 'b',
+      page: 3,
+      bbox: [1, 2, 30, 40] as [number, number, number, number],
+      label: '3.6',
+      x: 10,
+      y: 10,
+      w: 60,
+      h: 20,
+    };
+    const db = new Map<number, Embed[]>();
+    const local = new Map<string, string>([
+      ['reader.nbembed.nb', JSON.stringify({ 1: [embed, { kind: 'nope' }] })],
+    ]);
+    const store = new NotebookEmbedStore(
+      {
+        load: (p) => Promise.resolve(db.get(p) ?? []),
+        save: (p, list) => {
+          db.set(p, list);
+          return Promise.resolve();
+        },
+      },
+      {
+        getItem: (k) => local.get(k) ?? null,
+        setItem: (k, v) => void local.set(k, v),
+        removeItem: (k) => void local.delete(k),
+      },
+      'nb',
+    );
+    expect(store.items(1)).toEqual([embed]); // the malformed one is dropped
+    await store.flush();
+    expect(db.get(1)).toEqual([embed]);
+    expect(local.has('reader.nbembed.nb')).toBe(false);
   });
 });

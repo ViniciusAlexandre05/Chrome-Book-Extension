@@ -33,6 +33,7 @@ import { ShareSheet } from './start/ShareSheet';
 import { addShared } from './start/add-shared';
 import { UpdatesButton } from './updates/UpdatesButton';
 import { FolderSplitView, type SplitPane } from './split/FolderSplitView';
+import { SplitBridge, SplitBridgeContext } from './split/split-bridge';
 import { useAppUpdates } from './updates/use-app-updates';
 import { applyComfortOverlays, applyTheme, applyUiSettings } from './theme/apply-theme';
 import './styles/tokens.css';
@@ -245,6 +246,8 @@ function ReaderShell({
   const [dragging, setDragging] = useState(false);
   /** Split screen: the pane keyboard shortcuts go to. */
   const activePane = useRef<SplitPane>('book');
+  /** The split's two panes' link (T2.5.4): the book's renders and jumps, the notebook's drops. */
+  const bridge = useMemo(() => new SplitBridge(), []);
 
   // The folder remembers its last split (§9.3): items and divider, whenever they change.
   const split = state.kind === 'open' ? state.split : undefined;
@@ -590,21 +593,23 @@ function ReaderShell({
       <>
         {dropOverlay}
         {splitNow ? (
-          <FolderSplitView
-            ratio={splitNow.ratio}
-            bookId={state.session.book.id}
-            books={splitNow.books}
-            notebook={splitNow.notebook}
-            notebooks={splitNow.notebooks}
-            bookPane={bookView}
-            activePane={activePane}
-            onRatio={(ratio) => updateSplit({ ratio })}
-            onPickBook={(b) => {
-              if (b.id !== state.session.book.id) void reopen(b, undefined, splitNow);
-            }}
-            onPickNotebook={(notebook) => updateSplit({ notebook })}
-            onCloseNotebook={unsplit}
-          />
+          <SplitBridgeContext.Provider value={bridge}>
+            <FolderSplitView
+              ratio={splitNow.ratio}
+              bookId={state.session.book.id}
+              books={splitNow.books}
+              notebook={splitNow.notebook}
+              notebooks={splitNow.notebooks}
+              bookPane={bookView}
+              activePane={activePane}
+              onRatio={(ratio) => updateSplit({ ratio })}
+              onPickBook={(b) => {
+                if (b.id !== state.session.book.id) void reopen(b, undefined, splitNow);
+              }}
+              onPickNotebook={(notebook) => updateSplit({ notebook })}
+              onCloseNotebook={unsplit}
+            />
+          </SplitBridgeContext.Provider>
         ) : (
           bookView
         )}

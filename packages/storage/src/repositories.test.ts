@@ -400,6 +400,32 @@ describe('notebooks (T2.5.1)', () => {
     expect((await repos.notebookPages.at(nb.id, 3))?.textBoxes).toEqual([box]);
   });
 
+  it('saves embeds per page, keeping ink and text', async () => {
+    const f = await repos.folders.createNamed('R', 0);
+    const nb = await repos.notebooks.createIn(f.id, {
+      title: 'N',
+      template: 'blank',
+      pageSize: size,
+    });
+    const box = { id: 'b', x: 10, y: 20, w: 200, h: 20, text: 'F = ma' };
+    await repos.notebookPages.saveTextBoxes(nb.id, 0, [box]);
+    const embed = {
+      kind: 'equation' as const,
+      bookId: 'book',
+      page: 73,
+      bbox: [1, 2, 3, 4] as [number, number, number, number],
+      label: '3.6',
+      x: 10,
+      y: 10,
+      w: 100,
+      h: 30,
+    };
+    await repos.notebookPages.saveEmbeds(nb.id, 0, [embed]);
+    const page = await repos.notebookPages.at(nb.id, 0);
+    expect(page?.embeds).toEqual([embed]);
+    expect(page?.textBoxes).toEqual([box]);
+  });
+
   it('inserts and removes pages, shifting the others', async () => {
     const f = await repos.folders.createNamed('R', 0);
     const nb = await repos.notebooks.createIn(f.id, {

@@ -9,7 +9,7 @@ import {
   type PageSize,
   type TextBox,
 } from '@reader/core';
-import type { NotebookTextStore } from './notebook-text-store';
+import type { NotebookTextStore } from './notebook-page-store';
 
 export interface PageTextHost {
   store: NotebookTextStore;

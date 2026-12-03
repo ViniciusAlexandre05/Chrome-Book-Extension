@@ -11,7 +11,8 @@ import { loadInkToolMemory, saveInkToolMemory } from '../ink/ink-tool-memory';
 import { browserJournalStore } from '../book/position-journal';
 import { isTypingTarget, matchesShortcut, SHORTCUTS } from '../shortcuts';
 import { NotebookScroller } from './notebook-scroller';
-import { NotebookTextStore } from './notebook-text-store';
+import { NotebookEmbedStore, NotebookTextStore } from './notebook-page-store';
+import { useSplitBridge } from '../split/split-bridge';
 
 const shortcut = (id: string) => SHORTCUTS.find((s) => s.id === id);
 
@@ -98,7 +99,7 @@ export function NotebookView({
     busy.current = true;
     setConfirmDelete(false);
     try {
-      // Ink and text are keyed by page index: save them all before indexes move.
+      // Ink, text and embeds are keyed by page index: save them all before indexes move.
       await flushInk.current?.();
       const left = await repos.notebookPages.remove(notebook.id, index);
       if (left === 0) await repos.notebookPages.insert(notebook.id); // never an empty notebook
@@ -260,8 +261,29 @@ function NotebookPages({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
+  const embeds = useMemo(
+    () =>
+      new NotebookEmbedStore(
+        {
+          load: async (page) => (await repos.notebookPages.at(notebook.id, page))?.embeds ?? [],
+          save: (page, list) => repos.notebookPages.saveEmbeds(notebook.id, page, list),
+        },
+        browserJournalStore(),
+        notebook.id,
+        (err) => {
+          if (import.meta.env.DEV) console.error(err);
+          feedback.show('An equation couldn’t be saved yet; it is kept and saved again later.', {
+            tone: 'error',
+          });
+        },
+      ),
+    // One store per mount, like the ink controller.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  const bridge = useSplitBridge();
   flushRef.current = async () => {
-    await Promise.all([ink.close(), text.flush()]);
+    await Promise.all([ink.close(), text.flush(), embeds.flush()]);
   };
 
   useEffect(() => ink.setLook(inkPalette(theme), pressureCurve), [ink, theme, pressureCurve]);
@@ -294,6 +316,7 @@ function NotebookPages({
       ink.journalNow();
       void ink.flush();
       text.flush().catch(() => {}); // journaled already; a failure is reported by the next save
+      embeds.flush().catch(() => {});
     };
     const onVisibility = () => document.visibilityState === 'hidden' && away();
     window.addEventListener('pagehide', away);
@@ -303,8 +326,9 @@ function NotebookPages({
       document.removeEventListener('visibilitychange', onVisibility);
       void ink.close();
       text.flush().catch(() => {}); // stays journaled; saved when the notebook opens again
+      embeds.flush().catch(() => {});
     };
-  }, [ink, text]);
+  }, [ink, text, embeds]);
 
   useEffect(() => {
     const el = host.current;
@@ -316,6 +340,10 @@ function NotebookPages({
       template: notebook.template,
       pageCount,
       text,
+      embeds,
+      bridge,
+      onEmbedAway: () =>
+        feedback.show('Open this equation’s book beside the notebook to go to it.'),
       initialPosition: {
         page: Math.min(start, pageCount - 1),
         pageOffset: pendingScroll.current === null ? (notebook.lastPosition?.pageOffset ?? 0) : 0,
@@ -330,7 +358,10 @@ function NotebookPages({
     });
     pendingScroll.current = null;
     scroller.current = s;
+    // In a folder split, equations dragged out of the book land here (T2.5.4).
+    bridge?.setDropTarget(el, (drop, x, y) => s.dropEquation(drop, x, y));
     return () => {
+      bridge?.setDropTarget(null, null);
       s.destroy();
       scroller.current = null;
     };

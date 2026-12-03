@@ -29,3 +29,4 @@ export * from './text/select.ts';
 export * from './updates/changelog.ts';
 export * from './notebooks/notebook.ts';
 export * from './notebooks/text-boxes.ts';
+export * from './notebooks/embeds.ts';

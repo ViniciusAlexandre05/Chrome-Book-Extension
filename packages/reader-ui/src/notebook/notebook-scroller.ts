@@ -1,5 +1,6 @@
 import {
   computeLayout,
+  placeEquationEmbed,
   expandRange,
   notebookZoom,
   positionAt,
@@ -10,6 +11,8 @@ import {
   type InkChange,
   type NotebookTemplate,
   type PageLayout,
+  type Embed,
+  type EquationDrop,
   type PageSize,
   type SelectTool,
   type ViewPosition,
@@ -18,8 +21,10 @@ import { ALL_PAGES, type InkController, type InkStyle } from '../ink/ink-control
 import { InkInput, type InkMapper, type WetInk } from '../ink/ink-input';
 import { outlinePath, paintInk, strokeColor } from '../ink/ink-paint';
 import type { SelectSink } from '../ink/page-select';
-import type { NotebookTextStore } from './notebook-text-store';
+import type { NotebookEmbedStore, NotebookTextStore } from './notebook-page-store';
 import { PageTextLayer } from './page-text-layer';
+import { PageEmbedLayer } from './page-embed-layer';
+import type { SplitBridge } from '../split/split-bridge';
 
 /** Space between pages and around them, CSS px (as the book view). */
 const GAP = 16;
@@ -36,6 +41,11 @@ export interface NotebookScrollerOptions {
   pageCount: number;
   /** Typed text (T2.5.2); without it the pages have ink only. */
   text?: NotebookTextStore;
+  /** Equation embeds (T2.5.4), drawn from the book open beside the notebook (`bridge`). */
+  embeds?: NotebookEmbedStore;
+  bridge?: SplitBridge | null;
+  /** An embed from a book that isn't open beside the notebook was tapped. */
+  onEmbedAway?: (embed: Embed) => void;
   initialPosition?: Pick<ViewPosition, 'page' | 'pageOffset'>;
   /** The page counted as current changed (a quarter down the viewport). */
   onPageChange?: (page: number) => void;
@@ -49,6 +59,7 @@ interface Slot {
   /** Created when the page first has ink: an empty page costs no pixels (§4 memory budget). */
   canvas: HTMLCanvasElement | null;
   text: PageTextLayer | null;
+  embeds: PageEmbedLayer | null;
 }
 
 interface Wet {
@@ -79,6 +90,8 @@ export class NotebookScroller implements InkMapper, WetInk, SelectSink {
   private wet: Wet | null = null;
   private tap: { page: number; x: number; y: number; moved: boolean } | null = null;
   private readonly unsubscribeText: () => void;
+  private readonly unsubscribeEmbeds: () => void;
+  private readonly unsubscribeBook: () => void;
   private readonly input: InkInput;
   private readonly resize: ResizeObserver;
   private readonly unsubscribeInk: () => void;
@@ -101,6 +114,13 @@ export class NotebookScroller implements InkMapper, WetInk, SelectSink {
     this.input = new InkInput(container, this, opts.ink, this, opts.text ? this : null);
     this.unsubscribeText =
       opts.text?.subscribe((page) => this.slots.get(page)?.text?.render()) ?? (() => {});
+    this.unsubscribeEmbeds =
+      opts.embeds?.subscribe((page) => this.slots.get(page)?.embeds?.render()) ?? (() => {});
+    // Another book beside the notebook (or a theme change): embeds draw from it, or show tags.
+    this.unsubscribeBook =
+      opts.bridge?.onBook(() => {
+        for (const slot of this.slots.values()) slot.embeds?.render();
+      }) ?? (() => {});
     container.addEventListener('click', this.onClick);
     this.unsubscribeInk = opts.ink.subscribe((page, change) => {
       if (page === ALL_PAGES) {
@@ -155,6 +175,8 @@ export class NotebookScroller implements InkMapper, WetInk, SelectSink {
     this.resize.disconnect();
     this.unsubscribeInk();
     this.unsubscribeText();
+    this.unsubscribeEmbeds();
+    this.unsubscribeBook();
     this.container.removeEventListener('click', this.onClick);
     this.input.destroy();
     for (const slot of [...this.slots.values()]) this.dropSlot(slot);
@@ -249,7 +271,16 @@ export class NotebookScroller implements InkMapper, WetInk, SelectSink {
           zoom: () => this.layout.zoom,
         })
       : null;
-    const slot: Slot = { page, el, canvas: null, text };
+    const embedStore = this.opts.embeds;
+    const embeds = embedStore
+      ? new PageEmbedLayer(el, page, {
+          store: embedStore,
+          zoom: () => this.layout.zoom,
+          bridge: this.opts.bridge ?? null,
+          onAway: (e) => this.opts.onEmbedAway?.(e),
+        })
+      : null;
+    const slot: Slot = { page, el, canvas: null, text, embeds };
     this.slots.set(page, slot);
     this.place(slot);
     this.content.append(el);
@@ -257,6 +288,8 @@ export class NotebookScroller implements InkMapper, WetInk, SelectSink {
     this.paint(slot, null);
     store?.show(page); // its text, likewise (render runs now if it's already loaded)
     text?.render();
+    embedStore?.show(page);
+    embeds?.render();
   }
 
   private dropSlot(slot: Slot): void {
@@ -264,6 +297,7 @@ export class NotebookScroller implements InkMapper, WetInk, SelectSink {
     this.opts.ink.hide(slot.page);
     if (slot.canvas) slot.canvas.width = slot.canvas.height = 0; // free the pixels now
     slot.text?.destroy();
+    slot.embeds?.destroy();
     slot.el.remove();
   }
 
@@ -274,6 +308,7 @@ export class NotebookScroller implements InkMapper, WetInk, SelectSink {
     s.height = `${l.heights[slot.page] ?? 0}px`;
     s.transform = `translate(${this.slotX(slot.page)}px, ${l.tops[slot.page] ?? 0}px)`;
     slot.text?.layout();
+    slot.embeds?.layout();
   }
 
   /** Ink on a page: strokes added on top are drawn on top; anything else repaints the page. */
@@ -361,10 +396,33 @@ export class NotebookScroller implements InkMapper, WetInk, SelectSink {
   private readonly onClick = (e: MouseEvent): void => {
     if (!this.opts.text || this.opts.ink.inputState().tool !== 'text') return;
     if ((e as PointerEvent).pointerType !== 'touch') return; // pens and the mouse: begin/end
-    if (e.target instanceof Element && e.target.closest('.nb-text')) return;
+    if (e.target instanceof Element && e.target.closest('.nb-text, .nb-embed')) return;
     const hit = this.pageAt(e.clientX, e.clientY);
     if (hit) this.slots.get(hit.page)?.text?.place(hit.x, hit.y);
   };
+
+  // ---- equation drops (T2.5.4) ----
+
+  /**
+   * An equation dropped at a client point: an embed centered there, on the page under it (or,
+   * between pages, the current one). False if no page could take it (still loading).
+   */
+  dropEquation(drop: EquationDrop, clientX: number, clientY: number): boolean {
+    const store = this.opts.embeds;
+    if (!store || this.count === 0) return false;
+    const hit = this.pageAt(clientX, clientY) ?? this.middleOf(Math.max(0, this.currentPage));
+    const items = store.items(hit.page);
+    const slot = this.slots.get(hit.page);
+    if (!items || !slot) return false;
+    store.set(hit.page, [...items, placeEquationEmbed(drop, this.opts.pageSize, hit.x, hit.y)]);
+    slot.embeds?.render();
+    return true;
+  }
+
+  private middleOf(page: number): { page: number; x: number; y: number } {
+    const [pw, ph] = this.opts.pageSize;
+    return { page, x: pw / 2, y: ph / 2 };
+  }
 
   // ---- wet layer (WetInk) ----
 

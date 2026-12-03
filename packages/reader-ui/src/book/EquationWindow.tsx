@@ -8,6 +8,7 @@ import { NoteInk, type NoteInkProps } from '../ink/NoteInk';
 import { NOTE_INK_HEIGHT, NOTE_INK_WIDTH } from '../ink/note-ink-pad';
 import { usePageNumber } from './page-number-context';
 import { IconButton } from '../controls/IconButton';
+import { DragToNotebook } from '../split/DragToNotebook';
 
 /**
  * A pinned equation window (§13.2, T1.3.2): drag by the title bar, resize from the corner,
@@ -145,6 +146,7 @@ export function EquationWindow({
           onClick={onGoTo}
           disabled={!entry}
         />
+        <DragToNotebook entry={entry} />
         <IconButton
           className="tool-button eq-icon-button"
           icon="crop"

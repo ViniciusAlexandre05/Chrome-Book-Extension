@@ -26,6 +26,7 @@ export type ToolbarIconName =
   | 'text'
   | 'type'
   | 'split'
+  | 'to-notebook'
   | 'snip'
   | 'copy'
   | 'share'
@@ -83,6 +84,8 @@ const PATHS: Record<ToolbarIconName, string> = {
   type: 'M4.5 6V3.5h11V6M10 3.5v13M7.5 16.5h5',
   // Two panes side by side: a folder's book + notebook split (T2.5.3).
   split: 'M3.5 4.5h13v11h-13zM10 4.5v11',
+  // A page with an arrow coming in: an equation into the notebook (T2.5.4).
+  'to-notebook': 'M5.5 3h9v14h-9zM10 6v7M7.5 10.5 10 13l2.5-2.5',
   snip: 'M3.5 7V3.5H7M13 3.5h3.5V7M16.5 13v3.5H13M7 16.5H3.5V13M10 7.5v5M7.5 10h5',
   // Two overlapping sheets.
   copy: 'M7 7h9.5v9.5H7zM13 7V3.5H3.5V13H7',

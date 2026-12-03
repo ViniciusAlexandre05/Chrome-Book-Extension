@@ -2,6 +2,7 @@ import type { IndexableType, Table } from 'dexie';
 import type {
   BaseRecord,
   Book,
+  Embed,
   EquationIndex,
   EquationNote,
   EquationOverride,
@@ -505,6 +506,18 @@ export class NotebookPagesRepository extends Repository<NotebookPage> {
         current
           ? touch(current, { textBoxes }, this.env)
           : newRecord<NotebookPage>({ ...emptyPage(notebookId, index), textBoxes }, this.env),
+      );
+    });
+  }
+
+  /** A page's embeds (equations T2.5.4); like `saveStrokes`, re-creates a page a lost write dropped. */
+  async saveEmbeds(notebookId: string, index: number, embeds: Embed[]): Promise<void> {
+    await this.table.db.transaction('rw', this.table, async () => {
+      const current = await this.at(notebookId, index);
+      await this.table.put(
+        current
+          ? touch(current, { embeds }, this.env)
+          : newRecord<NotebookPage>({ ...emptyPage(notebookId, index), embeds }, this.env),
       );
     });
   }

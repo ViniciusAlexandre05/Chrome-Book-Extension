@@ -96,6 +96,7 @@ import { PageNumberBox, type PageNumberBoxHandle } from './PageNumberBox';
 import { PositionJournal, browserJournalStore } from './position-journal';
 import { MarkerJournal, mergeMarkerJournal } from './marker-journal';
 import { PageNumberingContext } from './page-number-context';
+import { useSplitBridge } from '../split/split-bridge';
 import { loadPageNumbering } from '../pdf/page-numbering';
 import { PositionSaver } from './position-saver';
 import { ZoomControls, type ZoomControlsHandle } from './ZoomControls';
@@ -1095,6 +1096,29 @@ export function BookView({
       jumpTo({ page: start.page, pageOffset: start.pageOffset ?? 0 }, start.zoom);
     }
   }
+
+  // A folder split (T2.5.4): the notebook pane draws equation embeds from this book's render
+  // cache (one budget, §9.4) and jumps here when one is tapped. Declared after the scheduler's
+  // effect, so it runs once the scheduler exists.
+  const bridge = useSplitBridge();
+  const goToEquationRef = useRef(goToEquation);
+  goToEquationRef.current = goToEquation;
+  useEffect(() => {
+    const scheduler = schedulerRef.current;
+    if (!bridge || !scheduler) return;
+    bridge.setBook({
+      bookId: session.book.id,
+      scheduler,
+      filter: pageColorsFilter(matrix),
+      filterKey: matrixKey,
+      pageSize: (page) => session.pageSizes()[page],
+      pageText: (page) => pageNumberText(page, numberingRef.current),
+      goToEquation: (entry) => goToEquationRef.current(entry),
+    });
+    return () => bridge.setBook(null);
+    // matrix changes exactly when matrixKey does.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bridge, session, cacheBytes, matrixKey]);
 
   /** Jumps to an equation (a little above it). */
   function goToEquation(entry: EquationEntry) {

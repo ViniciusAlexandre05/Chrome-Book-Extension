@@ -6,6 +6,7 @@ import { NoteField } from './NoteField';
 import { NoteInk, type NoteInkProps } from '../ink/NoteInk';
 import { usePageNumber } from './page-number-context';
 import { IconButton } from '../controls/IconButton';
+import { DragToNotebook } from '../split/DragToNotebook';
 
 /** A drag past this many CSS px closes (down) or expands (up) the sheet. */
 const SWIPE_PX = 64;
@@ -102,6 +103,7 @@ export function EquationSheet({
           hint="Go to the equation"
           onClick={onGoTo}
         />
+        <DragToNotebook entry={entry} />
         <IconButton
           className="tool-button eq-icon-button"
           icon="pin"
