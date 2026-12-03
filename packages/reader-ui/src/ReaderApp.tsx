@@ -9,6 +9,8 @@ import {
   type Book,
   type BookTarget,
   type Folder,
+  type FolderSplit,
+  type Notebook,
   type IncomingShare,
   type OpenedFile,
   type PageImageAdjust,
@@ -30,6 +32,7 @@ import { Home } from './start/Home';
 import { ShareSheet } from './start/ShareSheet';
 import { addShared } from './start/add-shared';
 import { UpdatesButton } from './updates/UpdatesButton';
+import { FolderSplitView, type SplitPane } from './split/FolderSplitView';
 import { useAppUpdates } from './updates/use-app-updates';
 import { applyComfortOverlays, applyTheme, applyUiSettings } from './theme/apply-theme';
 import './styles/tokens.css';
@@ -181,7 +184,18 @@ type BlockedUrl = {
 type ShellState =
   | { kind: 'start'; blocked?: BlockedUrl }
   /** `startAt`: open at this place (a row of a folder's Annotations view, T2.4.5). */
-  | { kind: 'open'; session: BookSession; startAt?: BookTarget };
+  | { kind: 'open'; session: BookSession; startAt?: BookTarget; split?: SplitState };
+
+/** A folder's book + notebook split screen (§9.3, T2.5.3); the book is the open session. */
+interface SplitState {
+  folderId: string;
+  /** The folder's books and notebooks, for the pane pickers. */
+  books: Book[];
+  notebooks: Notebook[];
+  notebook: Notebook;
+  /** The book pane's share of the screen. */
+  ratio: number;
+}
 
 /** Messages about opening a book share this key, so a new attempt clears the last one. */
 const OPEN_MESSAGE = 'open';
@@ -229,6 +243,22 @@ function ReaderShell({
   const [shared, setShared] = useState<IncomingShare | null>(null);
   const sessionRef = useRef<BookSession | null>(null);
   const [dragging, setDragging] = useState(false);
+  /** Split screen: the pane keyboard shortcuts go to. */
+  const activePane = useRef<SplitPane>('book');
+
+  // The folder remembers its last split (§9.3): items and divider, whenever they change.
+  const split = state.kind === 'open' ? state.split : undefined;
+  const splitBookId = state.kind === 'open' ? state.session.book.id : null;
+  useEffect(() => {
+    if (!split || !splitBookId) return;
+    const lastLayout: FolderSplit = {
+      bookId: splitBookId,
+      notebookId: split.notebook.id,
+      ratio: split.ratio,
+    };
+    // A convenience: a failed write isn't worth a message.
+    repos.folders.update(split.folderId, { lastLayout }).catch(() => {});
+  }, [repos, split, splitBookId]);
 
   // Startup budget (§10.2): bench/ reads this mark. Guarded because StrictMode runs effects twice.
   useEffect(() => {
@@ -250,6 +280,7 @@ function ReaderShell({
     getFile: () => Promise<OpenedFile | null>,
     url?: string,
     startAt?: { bookId: string; target: BookTarget },
+    splitWith?: SplitState,
   ) {
     let file: OpenedFile | null = null;
     // No "Opening…" text (T2.8.1): the book just opens; the quiet indicator shows only if slow.
@@ -276,7 +307,12 @@ function ReaderShell({
       sessionRef.current = session;
       // A target is for the book it was made for (the file picked again may be another one).
       const target = startAt?.bookId === session.book.id ? startAt.target : undefined;
-      setState({ kind: 'open', session, ...(target ? { startAt: target } : {}) });
+      setState({
+        kind: 'open',
+        session,
+        ...(target ? { startAt: target } : {}),
+        ...(splitWith ? { split: splitWith } : {}),
+      });
       // Background work (page sizes, hash) done: the bench's warm-open scenario waits for this.
       void session.settled.then(() => performance.mark('book-settled'));
     } catch (e) {
@@ -314,14 +350,15 @@ function ReaderShell({
   }
 
   /** Reopens a Library book through its saved handle, or asks for the file again. */
-  async function reopen(book: Book, target?: BookTarget) {
+  async function reopen(book: Book, target?: BookTarget, splitWith?: SplitState) {
     const startAt = target ? { bookId: book.id, target } : undefined;
     const choose = (message: string) =>
       feedback.show(message, {
         key: OPEN_MESSAGE,
         action: {
           label: `Choose “${book.fileName}”…`,
-          run: () => void open(() => platform.openFile(PDF_FILE_OPTIONS), undefined, startAt),
+          run: () =>
+            void open(() => platform.openFile(PDF_FILE_OPTIONS), undefined, startAt, splitWith),
         },
       });
     if (!book.handleKey) {
@@ -332,7 +369,7 @@ function ReaderShell({
       // This click is the user gesture Chrome needs to re-grant file permission.
       const restored = await platform.restoreHandle(book.handleKey, { requestPermission: true });
       if (restored.status === 'ok') {
-        await open(async () => restored.file, undefined, startAt);
+        await open(async () => restored.file, undefined, startAt, splitWith);
       } else if (restored.status === 'needs-permission') {
         choose(
           `The reader needs permission to read “${book.fileName}”. Choose it again to reopen it.`,
@@ -344,6 +381,49 @@ function ReaderShell({
       if (import.meta.env.DEV) console.error(e);
       choose(`Couldn’t reopen “${book.fileName}”. Choose it again to reopen it.`);
     }
+  }
+
+  /** A folder's Split (T2.5.3): its book in the reader, its notebook beside it. */
+  async function openSplit(folderId: string, layout: FolderSplit) {
+    try {
+      const items = await repos.folderItems.forFolder(folderId);
+      const books: Book[] = [];
+      const notebooks: Notebook[] = [];
+      for (const i of items) {
+        if (i.kind === 'book') {
+          const b = await repos.books.get(i.refId);
+          if (b) books.push(b);
+        } else if (i.kind === 'notebook') {
+          const n = await repos.notebooks.get(i.refId);
+          if (n) notebooks.push(n);
+        }
+      }
+      const book = books.find((b) => b.id === layout.bookId);
+      const notebook = notebooks.find((n) => n.id === layout.notebookId);
+      if (!book || !notebook) throw new Error('split items left the folder');
+      activePane.current = 'book';
+      await reopen(book, undefined, { folderId, books, notebooks, notebook, ratio: layout.ratio });
+    } catch (e) {
+      if (import.meta.env.DEV) console.error(e);
+      feedback.show('The split screen couldn’t be opened. Try again.', { tone: 'error' });
+    }
+  }
+
+  /** Changes the open split (divider, notebook), if the screen is still split. */
+  function updateSplit(change: Partial<SplitState>) {
+    setState((s) =>
+      s.kind === 'open' && s.split ? { ...s, split: { ...s.split, ...change } } : s,
+    );
+  }
+
+  /** The notebook pane closed: the book stays, full screen. */
+  function unsplit() {
+    activePane.current = 'book';
+    setState((s) => {
+      if (s.kind !== 'open') return s;
+      const { split: _gone, ...rest } = s;
+      return rest;
+    });
   }
 
   // Drag and drop a PDF anywhere (§13.1). Chrome also hands over a file handle, which keeps the
@@ -487,24 +567,47 @@ function ReaderShell({
   );
 
   if (state.kind === 'open') {
+    const splitNow = state.split;
+    const bookView = (
+      <BookView
+        // One view per book: opening a book over another (drop, Android "Open with") must
+        // tear the first one down (saving its place) instead of reusing its state.
+        key={state.session.book.id}
+        onClose={() => void closeBook()}
+        session={state.session}
+        originalColors={originalColors}
+        cacheBytes={cacheBytes}
+        zoomSetting={zoomSetting}
+        trim={trimSetting}
+        manualCrop={manualCrop}
+        pageImage={pageImage}
+        firstPrintedPage={firstPrintedPage}
+        {...(state.startAt ? { startAt: state.startAt } : {})}
+        {...(splitNow ? { keysActive: () => activePane.current === 'book' } : {})}
+      />
+    );
     return (
       <>
         {dropOverlay}
-        <BookView
-          // One view per book: opening a book over another (drop, Android "Open with") must
-          // tear the first one down (saving its place) instead of reusing its state.
-          key={state.session.book.id}
-          onClose={() => void closeBook()}
-          session={state.session}
-          originalColors={originalColors}
-          cacheBytes={cacheBytes}
-          zoomSetting={zoomSetting}
-          trim={trimSetting}
-          manualCrop={manualCrop}
-          pageImage={pageImage}
-          firstPrintedPage={firstPrintedPage}
-          {...(state.startAt ? { startAt: state.startAt } : {})}
-        />
+        {splitNow ? (
+          <FolderSplitView
+            ratio={splitNow.ratio}
+            bookId={state.session.book.id}
+            books={splitNow.books}
+            notebook={splitNow.notebook}
+            notebooks={splitNow.notebooks}
+            bookPane={bookView}
+            activePane={activePane}
+            onRatio={(ratio) => updateSplit({ ratio })}
+            onPickBook={(b) => {
+              if (b.id !== state.session.book.id) void reopen(b, undefined, splitNow);
+            }}
+            onPickNotebook={(notebook) => updateSplit({ notebook })}
+            onCloseNotebook={unsplit}
+          />
+        ) : (
+          bookView
+        )}
         {shareSheet}
       </>
     );
@@ -538,6 +641,7 @@ function ReaderShell({
         folderId={homeFolder}
         onFolder={setHomeFolder}
         onOpenBook={(b, target) => void reopen(b, target)}
+        onSplit={(folderId, layout) => void openSplit(folderId, layout)}
       />
       {dropOverlay}
       {shareSheet}

@@ -3240,3 +3240,123 @@ button {
     --tool-size: 44px;
   }
 }
+
+/* A folder's book + notebook split (T2.5.3): book left (top in portrait), notebook right. The
+   divider moves a guide while dragged; the panes resize once, when it's let go. */
+.folder-split {
+  --split: 0.5;
+  --divider: 10px;
+  position: fixed;
+  inset: 0;
+  display: flex;
+  background: var(--color-ui-bg);
+  color: var(--color-text);
+}
+
+.folder-split[data-orientation='portrait'] {
+  flex-direction: column;
+}
+
+.folder-split__pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.folder-split__pane[data-pane='book'] {
+  flex: 0 0 calc(var(--split) * 100% - var(--divider) / 2);
+}
+
+.folder-split__pane[data-pane='notebook'] {
+  flex: 1 1 0;
+}
+
+.folder-split__pane .book-view {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.folder-split__pane .notebook-view {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  flex: 1;
+  min-height: 0;
+  animation: none;
+}
+
+.folder-split__picker {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: var(--border-width) solid var(--color-border);
+  background: var(--color-surface);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.folder-split__picker select {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 60ch;
+  font: inherit;
+  color: var(--color-text);
+}
+
+.folder-split__divider {
+  position: relative;
+  flex: 0 0 var(--divider);
+  background: var(--color-border);
+  cursor: col-resize;
+  touch-action: none; /* a drag moves the divider, never the page */
+}
+
+.folder-split[data-orientation='portrait'] .folder-split__divider {
+  cursor: row-resize;
+}
+
+/* A grip in the middle so the divider reads as draggable. */
+.folder-split__divider::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 40px;
+  border-radius: 2px;
+  background: var(--color-text-muted);
+  translate: -50% -50%;
+}
+
+.folder-split[data-orientation='portrait'] .folder-split__divider::after {
+  width: 40px;
+  height: 4px;
+}
+
+.folder-split__divider:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.folder-split__guide {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  display: none;
+  width: 3px;
+  height: 100%;
+  background: var(--color-accent);
+  pointer-events: none;
+}
+
+.folder-split[data-orientation='portrait'] .folder-split__guide {
+  width: 100%;
+  height: 3px;
+}

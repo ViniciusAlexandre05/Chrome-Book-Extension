@@ -101,6 +101,20 @@
         }
       }
     },
+    "scroll-folder-split": {
+      "spec": "§9.3–9.4 Book + notebook split in a folder, both panes scrolling, T2.5.3",
+      "metrics": {
+        "frameP95Ms": {
+          "max": 17.5
+        },
+        "longTaskCount": {
+          "max": 0
+        },
+        "heapUsedMB": {
+          "max": 300
+        }
+      }
+    },
     "marker-jump": {
       "spec": "§10.2 Jump to marker / Return: ≤ 100 ms usable, ≤ 300 ms sharp, T1.4.3",
       "metrics": {

@@ -24,6 +24,7 @@ export * from './folders/summary.ts';
 export * from './folders/file-kind.ts';
 export * from './folders/share-message.ts';
 export * from './folders/annotations.ts';
+export * from './folders/split.ts';
 export * from './text/select.ts';
 export * from './updates/changelog.ts';
 export * from './notebooks/notebook.ts';

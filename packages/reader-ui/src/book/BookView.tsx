@@ -140,6 +140,7 @@ export function BookView({
   firstPrintedPage,
   startAt,
   onClose,
+  keysActive,
 }: {
   session: BookSession;
   originalColors: boolean;
@@ -156,7 +157,11 @@ export function BookView({
   startAt?: BookTarget;
   /** Back to the Library. */
   onClose: () => void;
+  /** Split screen (T2.5.3): whether keyboard shortcuts are this pane's (the last one touched). */
+  keysActive?: () => boolean;
 }) {
+  const keysActiveRef = useRef(keysActive);
+  keysActiveRef.current = keysActive;
   /** `startAt`, until it's applied over the restored workspace (once). */
   const startRef = useRef(startAt);
   /** A note's equation to open once the index knows it (from `startAt`). */
@@ -976,6 +981,8 @@ export function BookView({
       ['ink-redo', () => ink.redo()],
     ];
     const onKey = (e: KeyboardEvent) => {
+      // Split screen (T2.5.3): keys go to the pane last touched.
+      if (keysActiveRef.current && !keysActiveRef.current()) return;
       // Alt+1…9: the first nine markers in the bar.
       const jumpKey = shortcut('marker-jump');
       if (jumpKey && matchesShortcut(e, jumpKey) && !isTypingTarget(e.target)) {

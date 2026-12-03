@@ -23,7 +23,19 @@ export const notebookInkKey = (notebookId: string) => `nb:${notebookId}`;
  * ink tools, add and delete pages. The pages and their ink are the imperative NotebookScroller;
  * React renders only the bars.
  */
-export function NotebookView({ notebook, onClose }: { notebook: Notebook; onClose: () => void }) {
+export function NotebookView({
+  notebook,
+  onClose,
+  embedded = false,
+  keysActive,
+}: {
+  notebook: Notebook;
+  onClose: () => void;
+  /** In a split screen (T2.5.3): a pane, not a full-screen dialog. */
+  embedded?: boolean;
+  /** Split screen: whether keyboard shortcuts are this pane's (the last one touched). */
+  keysActive?: () => boolean;
+}) {
   const repos = useRepos();
   const feedback = useFeedback();
   const [pageCount, setPageCount] = useState<number | null>(null);
@@ -55,7 +67,11 @@ export function NotebookView({ notebook, onClose }: { notebook: Notebook; onClos
   const close = useRef(onClose);
   close.current = onClose;
   const closeButton = useRef<HTMLButtonElement>(null);
-  useEffect(() => closeButton.current?.focus(), []);
+  // Full screen it takes focus; as a split pane it leaves it with the book.
+  useEffect(() => {
+    if (!embedded) closeButton.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function addPage() {
     if (busy.current || pageCount === null) return;
@@ -101,8 +117,9 @@ export function NotebookView({ notebook, onClose }: { notebook: Notebook; onClos
   return (
     <div
       className="notebook-view"
-      role="dialog"
+      role={embedded ? 'region' : 'dialog'}
       aria-label={notebook.title}
+      data-embedded={embedded ? '' : undefined}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && !e.defaultPrevented) {
           e.preventDefault();
@@ -162,6 +179,7 @@ export function NotebookView({ notebook, onClose }: { notebook: Notebook; onClos
           onPage={setCurrent}
           pendingScroll={pendingScroll}
           flushRef={flushInk}
+          keysActive={keysActive}
         />
       )}
     </div>
@@ -175,13 +193,17 @@ function NotebookPages({
   onPage,
   pendingScroll,
   flushRef,
+  keysActive,
 }: {
   notebook: Notebook;
   pageCount: number;
   onPage: (page: number) => void;
   pendingScroll: React.MutableRefObject<number | null>;
   flushRef: React.MutableRefObject<(() => Promise<void>) | null>;
+  keysActive?: (() => boolean) | undefined;
 }) {
+  const keysActiveRef = useRef(keysActive);
+  keysActiveRef.current = keysActive;
   const repos = useRepos();
   const theme = useTheme();
   const feedback = useFeedback();
@@ -331,6 +353,7 @@ function NotebookPages({
     const redo = shortcut('ink-redo');
     const onKey = (e: KeyboardEvent) => {
       if (isTypingTarget(e.target)) return;
+      if (keysActiveRef.current && !keysActiveRef.current()) return; // the book pane's keys
       if (undo && matchesShortcut(e, undo)) {
         e.preventDefault();
         ink.undo();

@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Book, Folder, FolderItem, Notebook, StoredFile } from '@reader/core';
 import {
+  chooseFolderSplit,
   PDF_FILE_OPTIONS,
   fileExtension,
   folderFileKind,
   formatBytes,
   type BookTarget,
+  type FolderSplit,
   type KeepMode,
   type OpenedFile,
 } from '@reader/core';
@@ -50,10 +52,13 @@ export function FolderView({
   folderId,
   onBack,
   onOpenBook,
+  onSplit,
 }: {
   folderId: string;
   onBack: () => void;
   onOpenBook: (book: Book, target?: BookTarget) => void;
+  /** Book + notebook side by side (T2.5.3). */
+  onSplit: (layout: FolderSplit) => void;
 }) {
   const repos = useRepos();
   const theme = useTheme();
@@ -212,6 +217,11 @@ export function FolderView({
   if (!data) return null;
   const { folder, items, books, stored } = data;
   const bookItems = items.filter((i) => i.kind === 'book' && books.has(i.refId));
+  const splitLayout = chooseFolderSplit(
+    bookItems.map((i) => i.refId),
+    data.notebooks.map((n) => n.id),
+    folder.lastLayout,
+  );
   const fileItems = items.filter(
     (i) => (i.kind === 'image' || i.kind === 'file') && stored.has(i.refId),
   );
@@ -227,6 +237,18 @@ export function FolderView({
           ← All folders
         </button>
         <h2 id="folder-title">{folder.name}</h2>
+        <IconButton
+          className="tool-button"
+          icon="split"
+          label="Split"
+          hint={
+            splitLayout
+              ? 'Split: a book and a notebook side by side'
+              : 'Split needs a book and a notebook in this folder'
+          }
+          disabled={!splitLayout}
+          onClick={() => splitLayout && onSplit(splitLayout)}
+        />
         <button type="button" aria-expanded={mode === 'edit'} onClick={() => setMode('edit')}>
           Edit
         </button>
