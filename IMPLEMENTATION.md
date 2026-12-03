@@ -494,7 +494,7 @@ v2 tasks are coarser on purpose. Refine each phase into `T2.x.y` tasks (same for
   - [x] **T2.5.4 Equation drag-in**: drag an equation from its window or sheet onto a notebook page → an equation embed (crop rendered from the book, cached, plus a `(3.6) · p. 74` tag); tap the embed → the book pane jumps there.
     - _Done 2026-12-03 · 4639bf3 · A "page with an arrow" handle in the window/sheet (split only): drag it, or tap it to add at the notebook view's middle. Embeds draw from the book's render cache through a `SplitBridge`; away from their book they show the tag only. The text store became a generic per-page store (text + embeds)._
   - [x] **T2.5.5 Snip into a notebook**: in split screen the snip panel (T2.8.6) offers *Add to notebook*: a linked image embed (`bookId + page + bbox`), rendered when shown.
-    - _Done 2026-12-03 · HASH · Same embed machinery as T2.5.4 (`kind: 'snip'`, no label, tag `p. 74`), placed in the middle of the notebook's view._
+    - _Done 2026-12-03 · 6702db9 · Same embed machinery as T2.5.4 (`kind: 'snip'`, no label, tag `p. 74`), placed in the middle of the notebook's view._
   - [ ] **T2.5.6 Writing on images** (§9.1): pen ink on a folder image in the image viewer, stored per image.
 - [ ] **2.6 Transfer**
   - Spec: §8.
