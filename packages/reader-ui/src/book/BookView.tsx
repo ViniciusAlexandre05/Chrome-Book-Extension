@@ -80,7 +80,7 @@ import { runAutoTrim, type ContentBoxes } from './auto-trim';
 import { useRepos, useTheme } from '../app-context';
 import { createPdfRenderBackend } from '../pdf/pdf-render-backend';
 import { RenderScheduler } from '../render/render-scheduler';
-import { SHORTCUTS, isTypingTarget, matchesShortcut } from '../shortcuts';
+import { shortcutFor, isTypingTarget, matchesShortcut } from '../shortcuts';
 import { pageColorsFilter } from '../theme/page-colors-filter';
 import { PageScroller } from '../viewer/page-scroller';
 import { PaneSet } from '../viewer/pane-set';
@@ -104,7 +104,7 @@ import { IconButton } from '../controls/IconButton';
 import { SnipPanel, type Snip } from './SnipPanel';
 import { pageLines } from './snip-image';
 
-const shortcut = (id: string) => SHORTCUTS.find((s) => s.id === id);
+const shortcut = (id: string) => shortcutFor(id);
 
 /** Opening zoom from settings (§10.3 "fit width / fit page / remembered zoom per book"). */
 function initialZoom(setting: PageSettings['zoom'], remembered: number | undefined): ZoomMode {

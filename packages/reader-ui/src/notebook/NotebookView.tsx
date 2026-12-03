@@ -9,12 +9,12 @@ import { InkToolbar } from '../ink/InkToolbar';
 import { inkPalette } from '../ink/ink-paint';
 import { loadInkToolMemory, saveInkToolMemory } from '../ink/ink-tool-memory';
 import { browserJournalStore } from '../book/position-journal';
-import { isTypingTarget, matchesShortcut, SHORTCUTS } from '../shortcuts';
+import { isTypingTarget, matchesShortcut, shortcutFor } from '../shortcuts';
 import { NotebookScroller } from './notebook-scroller';
 import { NotebookEmbedStore, NotebookTextStore } from './notebook-page-store';
 import { useSplitBridge } from '../split/split-bridge';
 
-const shortcut = (id: string) => SHORTCUTS.find((s) => s.id === id);
+const shortcut = (id: string) => shortcutFor(id);
 
 /** The journal of a notebook's unsaved ink: its own key space, apart from books' ids. */
 export const notebookInkKey = (notebookId: string) => `nb:${notebookId}`;

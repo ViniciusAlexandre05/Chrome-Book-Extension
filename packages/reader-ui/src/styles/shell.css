@@ -3539,3 +3539,90 @@ button {
   justify-content: flex-end;
   gap: var(--space-2);
 }
+
+/* The keyboard shortcuts overlay (T1.7.4). */
+.shortcuts-help__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-palette);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: color-mix(in srgb, var(--color-text) 25%, transparent);
+  animation: motion-fade-in var(--duration-enter) var(--easing);
+}
+
+.shortcuts-help {
+  display: flex;
+  flex-direction: column;
+  width: min(44rem, 100%);
+  max-height: 100%;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-window);
+}
+
+.shortcuts-help:focus-visible {
+  outline: 2px solid var(--color-focus);
+}
+
+.shortcuts-help__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.shortcuts-help__head h2 {
+  margin: 0;
+  font-size: var(--font-size-lg);
+}
+
+.shortcuts-help__list {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  overflow: auto;
+  list-style: none;
+}
+
+.shortcuts-help__row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.shortcuts-help__keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+.shortcuts-help__keys kbd {
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-ui-bg);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+}
+
+.shortcuts-help__conflict {
+  grid-column: 1 / -1;
+  color: var(--color-danger);
+  font-size: var(--font-size-sm);
+}
+
+.shortcuts-help__actions {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

@@ -33,3 +33,4 @@ export * from './notebooks/text-boxes.ts';
 export * from './notebooks/embeds.ts';
 export * from './bundle/format.ts';
 export * from './bundle/merge.ts';
+export * from './input/shortcuts.ts';

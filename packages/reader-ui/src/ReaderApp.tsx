@@ -19,7 +19,9 @@ import {
   type UrlAccess,
 } from '@reader/core';
 import { createRepositories, ReaderDB, type Repositories } from '@reader/storage';
-import { AppProviders, useRepos, useSettingsStore } from './app-context';
+import { AppProviders, useRepos, useSettings, useSettingsStore } from './app-context';
+import { ShortcutsHelp } from './settings/ShortcutsHelp';
+import { isTypingTarget, matchesShortcut, setShortcutOverrides, shortcutFor } from './shortcuts';
 import { browserJournalStore } from './book/position-journal';
 import { SettingsStore } from './settings/settings-store';
 import { BookView } from './book/BookView';
@@ -243,6 +245,25 @@ function ReaderShell({
   const [homeRevision, setHomeRevision] = useState(0);
   /** Files another app shared, waiting for "which folder?" (T2.4.4). */
   const [shared, setShared] = useState<IncomingShare | null>(null);
+  /** The keyboard shortcuts overlay (T1.7.4, `?`). */
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const resolvedSettings = useSettings();
+  // Remapped shortcuts apply to every key handler at once (they read the live registry).
+  useLayoutEffect(
+    () => setShortcutOverrides(resolvedSettings.input.shortcuts),
+    [resolvedSettings.input.shortcuts],
+  );
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const help = shortcutFor('shortcuts-help');
+      if (!help || isTypingTarget(e.target) || !matchesShortcut(e, help)) return;
+      e.preventDefault();
+      setShortcutsOpen(true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  const shortcutsHelp = shortcutsOpen && <ShortcutsHelp onClose={() => setShortcutsOpen(false)} />;
   const sessionRef = useRef<BookSession | null>(null);
   const [dragging, setDragging] = useState(false);
   /** Split screen: the pane keyboard shortcuts go to. */
@@ -615,6 +636,7 @@ function ReaderShell({
           bookView
         )}
         {shareSheet}
+        {shortcutsHelp}
       </>
     );
   }
@@ -654,6 +676,7 @@ function ReaderShell({
       />
       {dropOverlay}
       {shareSheet}
+      {shortcutsHelp}
     </main>
   );
 }

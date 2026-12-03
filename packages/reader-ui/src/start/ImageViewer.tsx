@@ -16,10 +16,10 @@ import { InkToolbar } from '../ink/InkToolbar';
 import { inkPalette } from '../ink/ink-paint';
 import { loadInkToolMemory, saveInkToolMemory } from '../ink/ink-tool-memory';
 import { browserJournalStore } from '../book/position-journal';
-import { isTypingTarget, matchesShortcut, SHORTCUTS } from '../shortcuts';
+import { isTypingTarget, matchesShortcut, shortcutFor } from '../shortcuts';
 import { ImageInkLayer } from './image-ink-layer';
 
-const shortcut = (id: string) => SHORTCUTS.find((s) => s.id === id);
+const shortcut = (id: string) => shortcutFor(id);
 
 /** Image ink is page-ink records keyed by the image's id (page 0); its journal has its own keys. */
 export const imageInkKey = (fileId: string) => `img:${fileId}`;
