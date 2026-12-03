@@ -34,6 +34,7 @@ import { addShared } from './start/add-shared';
 import { UpdatesButton } from './updates/UpdatesButton';
 import { FolderSplitView, type SplitPane } from './split/FolderSplitView';
 import { SplitBridge, SplitBridgeContext } from './split/split-bridge';
+import { DataTransfer } from './transfer/DataTransfer';
 import { useAppUpdates } from './updates/use-app-updates';
 import { applyComfortOverlays, applyTheme, applyUiSettings } from './theme/apply-theme';
 import './styles/tokens.css';
@@ -628,9 +629,12 @@ function ReaderShell({
           )}
         </div>
       </header>
-      <button type="button" onClick={() => void open(() => platform.openFile(PDF_FILE_OPTIONS))}>
-        Open file…
-      </button>
+      <div className="start-actions">
+        <button type="button" onClick={() => void open(() => platform.openFile(PDF_FILE_OPTIONS))}>
+          Open file…
+        </button>
+        <DataTransfer onImported={() => setHomeRevision((r) => r + 1)} />
+      </div>
       {state.kind === 'start' && state.blocked && (
         <AccessCard
           url={state.blocked.url}

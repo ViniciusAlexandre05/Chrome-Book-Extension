@@ -3499,3 +3499,43 @@ button {
   outline: 3px solid var(--color-accent);
   outline-offset: -3px;
 }
+
+/* Open file, Export data, Import data (T2.6.1c): one row on the start screen. */
+.start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.data-transfer {
+  display: contents;
+}
+
+.data-transfer__panel {
+  position: fixed;
+  left: 50%;
+  bottom: var(--space-4);
+  z-index: var(--z-palette);
+  width: min(32rem, calc(100vw - 32px));
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-window);
+  translate: -50% 0;
+  animation: motion-fade-in var(--duration-enter) var(--easing);
+}
+
+.data-transfer__panel p {
+  margin: 0 0 var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.data-transfer__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
