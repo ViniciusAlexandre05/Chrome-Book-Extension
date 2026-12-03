@@ -110,3 +110,72 @@ test('folder images and files: add, view, open, keep after reload, remove', asyn
   await expect(files.getByRole('button', { name: /^kinematics\.py/ })).toHaveCount(0);
   await expect(files.getByRole('listitem')).toHaveCount(1);
 });
+
+test('writing on a folder image: draw, undo, survive an immediate reload; the mouse pans until drawing is on', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    delete (globalThis as { showOpenFilePicker?: unknown }).showOpenFilePicker;
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: '+ New folder' }).click();
+  await page.getByLabel('Name').fill('Lab');
+  await page.getByRole('button', { name: 'Create' }).click();
+  await pickFiles(page, [{ name: 'whiteboard.png', mimeType: 'image/png', buffer: png(800, 500) }]);
+  const files = page.getByRole('list', { name: 'Images and files in Lab' });
+  const open = async () => {
+    await files.getByRole('button', { name: /^whiteboard\.png/ }).click();
+    const viewer = page.getByRole('dialog', { name: 'whiteboard.png' });
+    await expect(viewer.getByRole('img', { name: 'whiteboard.png' })).toBeVisible();
+    return viewer;
+  };
+  const strokes = () => page.locator('.image-viewer__surface').getAttribute('data-ink-strokes');
+  const viewer = await open();
+  const img = viewer.getByRole('img', { name: 'whiteboard.png' });
+  const scribble = async () => {
+    const b = await img.boundingBox();
+    if (!b) throw new Error('no image');
+    await page.mouse.move(b.x + b.width * 0.3, b.y + b.height * 0.4);
+    await page.mouse.down();
+    for (let i = 1; i <= 10; i++)
+      await page.mouse.move(b.x + b.width * 0.3 + i * 12, b.y + b.height * 0.4 + i * 3);
+    await page.mouse.up();
+  };
+
+  // The mouse pans until "Draw with the mouse" is on: no ink.
+  await scribble();
+  expect(await strokes()).toBeNull();
+  await viewer.getByRole('button', { name: 'Pen', exact: true }).click(); // picks the pen, draws
+  await scribble();
+  await expect.poll(strokes).toBe('1');
+  await scribble();
+  await expect.poll(strokes).toBe('2');
+  await page.keyboard.press('Control+z');
+  await expect.poll(strokes).toBe('1');
+  // Painted on the screen-sized ink canvas, in the theme's pen color.
+  const painted = await page.locator('.image-viewer__ink').evaluate((c) => {
+    const canvas = c as unknown as {
+      width: number;
+      height: number;
+      getContext(t: '2d'): { getImageData(...a: number[]): { data: Uint8ClampedArray } };
+    };
+    const d = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    let n = 0;
+    for (let i = 3; i < d.length; i += 4) if ((d[i] ?? 0) > 0) n++;
+    return n;
+  });
+  expect(painted).toBeGreaterThan(50);
+  // Above the photo (React inserts the <img> after the canvases once it loads).
+  await expect(page.locator('.image-viewer__ink')).toHaveCSS('z-index', '1');
+
+  // Reload inside the save delay: the journal keeps the stroke.
+  await page.reload();
+  await page.getByRole('button', { name: /Lab/ }).click();
+  await open();
+  await expect.poll(strokes).toBe('1');
+  // Ink is per image: closing and reopening keeps it, and Esc closes as before.
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'whiteboard.png' })).toHaveCount(0);
+  await open();
+  await expect.poll(strokes).toBe('1');
+});

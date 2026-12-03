@@ -1,7 +1,28 @@
-import { useEffect, useRef, useState } from 'react';
-import { clampView, fitView, zoomViewAt, type ImageView, type StoredFile } from '@reader/core';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  clampView,
+  fitView,
+  isSelectTool,
+  zoomViewAt,
+  type ImageView,
+  type StoredFile,
+} from '@reader/core';
 import { IconButton } from '../controls/IconButton';
 import { usePlatform } from '../platform-context';
+import { useRepos, useSettings, useTheme } from '../app-context';
+import { InkController } from '../ink/ink-controller';
+import { InkJournal } from '../ink/ink-journal';
+import { InkToolbar } from '../ink/InkToolbar';
+import { inkPalette } from '../ink/ink-paint';
+import { loadInkToolMemory, saveInkToolMemory } from '../ink/ink-tool-memory';
+import { browserJournalStore } from '../book/position-journal';
+import { isTypingTarget, matchesShortcut, SHORTCUTS } from '../shortcuts';
+import { ImageInkLayer } from './image-ink-layer';
+
+const shortcut = (id: string) => SHORTCUTS.find((s) => s.id === id);
+
+/** Image ink is page-ink records keyed by the image's id (page 0); its journal has its own keys. */
+export const imageInkKey = (fileId: string) => `img:${fileId}`;
 
 const BUTTON_ZOOM = 1.5;
 /** Double tap / double click toggles between the fit and this much closer. */
@@ -11,6 +32,7 @@ const DOUBLE_TAP_ZOOM = 2.5;
  * A folder image, full screen (§9.1, T2.4.3c): pinch, wheel or buttons to zoom, drag to pan,
  * double tap to toggle. Gestures move the image with a `transform` set directly on it: no React
  * render per frame. The photo keeps its own colors (themes recolor pages, not photos).
+ * Pens write on it (T2.5.6) with the book's ink tools; fingers keep panning and zooming.
  */
 export function ImageViewer({
   file,
@@ -22,8 +44,15 @@ export function ImageViewer({
   onError: (message: string) => void;
 }) {
   const platform = usePlatform();
+  const repos = useRepos();
+  const theme = useTheme();
+  const settings = useSettings();
+  const { penPresets, highlighterPresets, drawToggleKey, pressureCurve, toolbarSide } =
+    settings.ink;
   const [src, setSrc] = useState<string | null>(null);
   const stage = useRef<HTMLDivElement>(null);
+  const surface = useRef<HTMLDivElement>(null);
+  const inkLayer = useRef<ImageInkLayer | null>(null);
   const img = useRef<HTMLImageElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const view = useRef<ImageView>({ scale: 1, x: 0, y: 0 });
@@ -75,7 +104,87 @@ export function ImageViewer({
     view.current = next;
     const i = img.current;
     if (i) i.style.transform = `translate(${next.x}px, ${next.y}px) scale(${next.scale})`;
+    inkLayer.current?.viewChanged();
   };
+
+  // The image's ink (T2.5.6): stored like a book page's, under the image's id (page 0).
+  const ink = useMemo(() => {
+    const id = file.id;
+    return new InkController(
+      { pen: [], highlighter: [] },
+      {
+        backend: {
+          load: async (page) => (await repos.pageInk.forPage(id, page))?.strokes ?? null,
+          save: async (page, bytes) => {
+            if (bytes) {
+              await repos.pageInk.save(id, page, bytes);
+              return;
+            }
+            const rec = await repos.pageInk.forPage(id, page);
+            if (rec) await repos.pageInk.delete(rec.id);
+          },
+        },
+        journal: new InkJournal(browserJournalStore(), imageInkKey(id)),
+        onError: (err) => {
+          if (import.meta.env.DEV) console.error(err);
+          errorRef.current('Some ink couldn’t be saved yet; it is kept and saved again later.');
+        },
+      },
+    );
+    // One controller per image.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [file.id]);
+  useEffect(() => ink.setLook(inkPalette(theme), pressureCurve), [ink, theme, pressureCurve]);
+  useEffect(
+    () => ink.setPresets({ pen: penPresets, highlighter: highlighterPresets }),
+    [ink, penPresets, highlighterPresets],
+  );
+  // The book's tools and colors; the mouse pans until "Draw with the mouse" is on.
+  useEffect(() => {
+    const store = browserJournalStore();
+    const saved = loadInkToolMemory(store);
+    if (saved) ink.restore(saved);
+    if (isSelectTool(ink.inputState().tool)) ink.setTool(ink.toolbar().writing);
+    ink.setDrawMode(false);
+    let last = JSON.stringify(ink.memory());
+    return ink.onStateChange(() => {
+      if (isSelectTool(ink.inputState().tool)) return;
+      const json = JSON.stringify(ink.memory());
+      if (json === last) return;
+      last = json;
+      saveInkToolMemory(store, ink.memory());
+    });
+  }, [ink]);
+  // Never lose ink (CLAUDE.md): journal on hide/unload, save what's pending, save on close.
+  useEffect(() => {
+    const away = () => {
+      ink.journalNow();
+      void ink.flush();
+    };
+    const onVisibility = () => document.visibilityState === 'hidden' && away();
+    window.addEventListener('pagehide', away);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', away);
+      document.removeEventListener('visibilitychange', onVisibility);
+      void ink.close();
+    };
+  }, [ink]);
+  useEffect(() => {
+    const el = surface.current;
+    if (!el) return;
+    const layer = new ImageInkLayer(
+      el,
+      ink,
+      () => view.current,
+      () => sizes()?.nat ?? null,
+    );
+    inkLayer.current = layer;
+    return () => {
+      layer.destroy();
+      inkLayer.current = null;
+    };
+  }, [ink]);
   const fit = () => {
     const z = sizes();
     if (z) apply(fitView(z.nat, z.stage));
@@ -192,7 +301,16 @@ export function ImageViewer({
       aria-modal="true"
       aria-label={file.name}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') {
+        const undo = shortcut('ink-undo');
+        const redo = shortcut('ink-redo');
+        if (isTypingTarget(e.target)) return;
+        if (undo && matchesShortcut(e.nativeEvent, undo)) {
+          e.preventDefault();
+          ink.undo();
+        } else if (redo && matchesShortcut(e.nativeEvent, redo)) {
+          e.preventDefault();
+          ink.redo();
+        } else if (e.key === 'Escape') {
           e.stopPropagation();
           onClose();
         } else if (e.key === '+' || e.key === '=') zoomAt(BUTTON_ZOOM);
@@ -224,18 +342,32 @@ export function ImageViewer({
           onClick={onClose}
         />
       </div>
-      <div ref={stage} className="image-viewer__stage">
-        {src && (
-          <img
-            ref={img}
-            className="image-viewer__img"
-            src={src}
-            alt={file.name}
-            decoding="async"
-            draggable={false}
-            onLoad={fit}
-          />
-        )}
+      <div className="image-viewer__body" data-ink-side={toolbarSide}>
+        <div ref={stage} className="image-viewer__stage">
+          {/* Pens write here; what InkInput leaves (fingers, the mouse) pans and zooms. */}
+          <div ref={surface} className="image-viewer__surface">
+            {src && (
+              <img
+                ref={img}
+                className="image-viewer__img"
+                src={src}
+                alt={file.name}
+                decoding="async"
+                draggable={false}
+                onLoad={() => {
+                  fit();
+                  inkLayer.current?.viewChanged();
+                }}
+              />
+            )}
+          </div>
+        </div>
+        <InkToolbar
+          ink={ink}
+          palette={inkPalette(theme)}
+          drawKey={drawToggleKey}
+          selectTools={false}
+        />
       </div>
     </div>
   );

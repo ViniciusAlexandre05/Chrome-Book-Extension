@@ -495,7 +495,8 @@ v2 tasks are coarser on purpose. Refine each phase into `T2.x.y` tasks (same for
     - _Done 2026-12-03 · 4639bf3 · A "page with an arrow" handle in the window/sheet (split only): drag it, or tap it to add at the notebook view's middle. Embeds draw from the book's render cache through a `SplitBridge`; away from their book they show the tag only. The text store became a generic per-page store (text + embeds)._
   - [x] **T2.5.5 Snip into a notebook**: in split screen the snip panel (T2.8.6) offers *Add to notebook*: a linked image embed (`bookId + page + bbox`), rendered when shown.
     - _Done 2026-12-03 · 6702db9 · Same embed machinery as T2.5.4 (`kind: 'snip'`, no label, tag `p. 74`), placed in the middle of the notebook's view._
-  - [ ] **T2.5.6 Writing on images** (§9.1): pen ink on a folder image in the image viewer, stored per image.
+  - [x] **T2.5.6 Writing on images** (§9.1): pen ink on a folder image in the image viewer, stored per image.
+    - _Done 2026-12-03 · HASH · Page-ink records keyed by the image's id (page 0), ink space = the image scaled to 595 units wide; screen-sized canvases. Bug found: the canvases were under the photo (React inserts the <img> later); z-index fixed it._
 - [ ] **2.6 Transfer**
   - Spec: §8.
   - Bundle via the share sheet.
