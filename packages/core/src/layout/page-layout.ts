@@ -3,16 +3,22 @@
  * and how to keep the reader's place across zoom changes. Pure math, in CSS px; page sizes come
  * in PDF points, `zoom` is CSS px per point.
  *
- * Other layout modes (page-turn, spreads) come with T1.7.2.
+ * Two-page spreads (T1.7.2a) put pages side by side in rows: `spread` pairs 1–2, 3–4…;
+ * `spread-cover` shows the cover alone, then 2–3, 4–5…, as a printed book opens. A page's `xs`
+ * is its left edge from the row's center line, so a row stays centered at any viewport width.
  */
 import type { PageSize, ViewPosition } from '../model/records.ts';
 
 /** Element i of a typed array, 0 when out of range (noUncheckedIndexedAccess). */
 const at = (a: Float64Array, i: number): number => a[i] ?? 0;
 
+export type SpreadMode = 'none' | 'spread' | 'spread-cover';
+
 export interface LayoutOptions {
   /** CSS px per PDF point. */
   zoom: number;
+  /** Pages side by side (default 'none': one page per row). */
+  spread?: SpreadMode;
   /** Space between pages, CSS px. */
   gap: number;
   /** Space above the first and below the last page, CSS px. */
@@ -26,9 +32,21 @@ export interface PageLayout {
   readonly tops: Float64Array;
   readonly heights: Float64Array;
   readonly widths: Float64Array;
+  /** Left edge of page i from its row's center line, CSS px (negative: left of center). */
+  readonly xs: Float64Array;
+  /** First page of page i's row (i itself without spreads). */
+  readonly rowStart: Int32Array;
+  /** Height of page i's row (its tallest page), CSS px. */
+  readonly rowHeights: Float64Array;
   readonly totalHeight: number;
-  /** Widest page, CSS px (the content width before horizontal padding). */
+  /** Widest row, CSS px (the content width before horizontal padding). */
   readonly maxWidth: number;
+}
+
+/** Pages per row from page `i` on: 2 in a spread, but the cover alone with `spread-cover`. */
+export function rowLength(i: number, count: number, spread: SpreadMode = 'none'): number {
+  if (spread === 'none' || (spread === 'spread-cover' && i === 0)) return 1;
+  return Math.min(2, count - i);
 }
 
 export function computeLayout(sizes: readonly PageSize[], opts: LayoutOptions): PageLayout {
@@ -37,15 +55,39 @@ export function computeLayout(sizes: readonly PageSize[], opts: LayoutOptions): 
   const tops = new Float64Array(n);
   const heights = new Float64Array(n);
   const widths = new Float64Array(n);
+  const xs = new Float64Array(n);
+  const rowStart = new Int32Array(n);
+  const rowHeights = new Float64Array(n);
   let y = opts.padding;
   let maxWidth = 0;
-  for (let i = 0; i < n; i++) {
-    const [w, h] = sizes[i] ?? [0, 0];
-    tops[i] = y;
-    heights[i] = h * opts.zoom;
-    widths[i] = w * opts.zoom;
-    if (at(widths, i) > maxWidth) maxWidth = at(widths, i);
-    y += at(heights, i) + (i < n - 1 ? opts.gap : 0);
+  for (let i = 0; i < n;) {
+    const len = rowLength(i, n, opts.spread);
+    let rowH = 0;
+    let rowW = 0;
+    for (let k = i; k < i + len; k++) {
+      const [w, h] = sizes[k] ?? [0, 0];
+      heights[k] = h * opts.zoom;
+      widths[k] = w * opts.zoom;
+      rowH = Math.max(rowH, at(heights, k));
+      rowW += at(widths, k);
+    }
+    if (len === 2) {
+      // The fold is the center line: left page ends a half gap before it, right starts after.
+      xs[i] = -at(widths, i) - opts.gap / 2;
+      xs[i + 1] = opts.gap / 2;
+      rowW += opts.gap;
+    } else xs[i] = -at(widths, i) / 2;
+    for (let k = i; k < i + len; k++) {
+      tops[k] = y;
+      rowStart[k] = i;
+      rowHeights[k] = rowH;
+    }
+    maxWidth = Math.max(
+      maxWidth,
+      len === 2 ? 2 * Math.max(-at(xs, i), at(widths, i + 1) + opts.gap / 2) : rowW,
+    );
+    i += len;
+    y += rowH + (i < n ? opts.gap : 0);
   }
   return {
     zoom: opts.zoom,
@@ -53,6 +95,9 @@ export function computeLayout(sizes: readonly PageSize[], opts: LayoutOptions): 
     tops,
     heights,
     widths,
+    xs,
+    rowStart,
+    rowHeights,
     totalHeight: y + opts.padding,
     maxWidth,
   };
@@ -69,6 +114,15 @@ export function pageAt(layout: PageLayout, y: number): number {
     else hi = mid - 1;
   }
   return lo;
+}
+
+/** The first page of page i's row. */
+export function rowOf(layout: PageLayout, page: number): number {
+  return layout.rowStart[page] ?? page;
+}
+
+function rowSize(layout: PageLayout, first: number): number {
+  return first + 1 < layout.count && layout.rowStart[first + 1] === first ? 2 : 1;
 }
 
 export interface PageRange {
@@ -88,10 +142,12 @@ export function visibleRange(
   if (layout.count === 0) return { first: 0, last: -1 };
   const top = scrollTop;
   const bottom = scrollTop + Math.max(0, viewportHeight);
-  let first = pageAt(layout, top);
-  // `first` may end above `top` (we're in the gap after it): then the next page is first.
-  if (at(layout.tops, first) + at(layout.heights, first) <= top && first < layout.count - 1)
-    first++;
+  let first = rowOf(layout, pageAt(layout, top));
+  // `first`'s row may end above `top` (we're in the gap after it): then the next row is first.
+  if (at(layout.tops, first) + at(layout.rowHeights, first) <= top) {
+    const next = first + rowSize(layout, first);
+    if (next < layout.count) first = next;
+  }
   let last = pageAt(layout, Math.max(top, bottom - 1e-6));
   if (last < first) last = first;
   return { first, last };
@@ -109,11 +165,13 @@ export function expandRange(range: PageRange, extra: number, count: number): Pag
  */
 export function positionAt(layout: PageLayout, scrollTop: number): ViewPosition {
   if (layout.count === 0) return { page: 0, pageOffset: 0, zoom: layout.zoom };
-  let page = pageAt(layout, scrollTop);
-  // In the gap below a page: anchor to the next page instead (a small negative offset).
-  if (scrollTop >= at(layout.tops, page) + at(layout.heights, page) && page < layout.count - 1)
-    page++;
-  const h = at(layout.heights, page) || 1;
+  let page = rowOf(layout, pageAt(layout, scrollTop));
+  // In the gap below a row: anchor to the next row instead (a small negative offset).
+  if (scrollTop >= at(layout.tops, page) + at(layout.rowHeights, page)) {
+    const next = page + rowSize(layout, page);
+    if (next < layout.count) page = next;
+  }
+  const h = at(layout.rowHeights, page) || 1;
   return { page, pageOffset: (scrollTop - at(layout.tops, page)) / h, zoom: layout.zoom };
 }
 
@@ -123,8 +181,8 @@ export function scrollTopFor(
   position: Pick<ViewPosition, 'page' | 'pageOffset'>,
 ): number {
   if (layout.count === 0) return 0;
-  const page = Math.min(layout.count - 1, Math.max(0, Math.round(position.page)));
-  const y = at(layout.tops, page) + position.pageOffset * at(layout.heights, page);
+  const page = rowOf(layout, Math.min(layout.count - 1, Math.max(0, Math.round(position.page))));
+  const y = at(layout.tops, page) + position.pageOffset * at(layout.rowHeights, page);
   return Math.max(0, y);
 }
 
@@ -146,7 +204,12 @@ export function scrollTopForZoom(
  * Zoom (CSS px per point) that fits the most common page width into `availableWidth`. The most
  * common width, not the widest: one fold-out plate shouldn't shrink every page of a book.
  */
-export function fitWidthZoom(sizes: readonly PageSize[], availableWidth: number): number {
+export function fitWidthZoom(
+  sizes: readonly PageSize[],
+  availableWidth: number,
+  /** Two-page spreads: two common pages and the gap between them fit the width. */
+  spread: { across: 1 | 2; gap: number } = { across: 1, gap: 0 },
+): number {
   if (sizes.length === 0 || availableWidth <= 0) return 1;
   const counts = new Map<number, number>();
   for (const [w] of sizes) counts.set(Math.round(w), (counts.get(Math.round(w)) ?? 0) + 1);
@@ -158,7 +221,9 @@ export function fitWidthZoom(sizes: readonly PageSize[], availableWidth: number)
       best = c;
     }
   }
-  return width > 0 ? availableWidth / width : 1;
+  if (width <= 0) return 1;
+  const room = availableWidth - (spread.across === 2 ? spread.gap : 0);
+  return room > 0 ? room / (width * spread.across) : 1;
 }
 
 /** Zoom that fits a whole page (most common size) into the viewport. */

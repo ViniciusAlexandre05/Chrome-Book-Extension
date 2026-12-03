@@ -382,7 +382,11 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
 ## Phase 1.7 — Customization, export & release
 
 - [ ] **T1.7.1 Settings screen** — Spec: §10.3. Every option is listed, previews live, and has "this book / global" scope toggles.
-- [ ] **T1.7.2 Page layout modes** 🧪 — Horizontal page-turn, single page, two-page spread with a cover offset. Layout math lives in `core/layout`.
+- [ ] **T1.7.2 Page layout modes** 🧪 — Horizontal page-turn, single page, two-page spread with a cover offset. Layout math lives in `core/layout`. (Split 2026-12-03.)
+  - [x] **T1.7.2a Spread layout math** 🧪: rows of two pages (`spread`: 1–2, 3–4…; `spread-cover`: the cover alone, then 2–3…), centered on the fold; visible range, place and scroll by row; fit-width for two pages.
+    - _Done 2026-12-03 · HASH · Backward compatible: without a spread every row is one page and the old tests pass unchanged._
+  - [ ] **T1.7.2b Spreads in the page view**: `PageScroller` places pages by `xs` around the center line; Appearance › Pages: one page / two pages / two pages with the cover alone (`page.spread`, per book); fit-width fits a pair; e2e; bench scroll scenarios stay green.
+  - [ ] **T1.7.2c Page-turn and single page** (`page.layout`: horizontal / single): one page (or spread) per screen, turned by swipe, arrow keys or a tap at the edge, the next one pre-rendered.
 - [x] **T1.7.3 Comfort features** — Focus mode (auto-hide toolbars), reduce motion, UI scale 90–150%, density, optional 20-20-20 reminder.
   - _Done 2026-12-03 · bdf3496 · Scale, density and reduce motion were applied already (apply-theme); this adds their controls (Appearance › Comfort), focus mode and the reminder. Bug found: wrapping the bars broke the tablet's bottom marker bar; the wrapper is `display: contents` outside focus mode._
 - [x] **T1.7.4 Shortcut registry** 🧪 — One registry for all shortcuts, with remapping UI, conflict detection, and a `?` help overlay.
