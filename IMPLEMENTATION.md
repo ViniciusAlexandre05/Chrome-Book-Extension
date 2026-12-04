@@ -382,7 +382,7 @@ Legend: 🧪 = must include automated tests · ⚡ = must pass `pnpm bench` budg
 ## Phase 1.7 — Customization, export & release
 
 - [x] **T1.7.1 Settings screen** — Spec: §10.3. Every option is listed, previews live, and has "this book / global" scope toggles.
-  - _Done 2026-12-04 · HASH · Drawn from a catalog in core (`settings/catalog.ts`) that a test checks against the defaults and validation rules: every setting is on the screen or listed with the reason it isn't. Opened from Appearance › All settings…_
+  - _Done 2026-12-04 · fbda30c · Drawn from a catalog in core (`settings/catalog.ts`) that a test checks against the defaults and validation rules: every setting is on the screen or listed with the reason it isn't. Opened from Appearance › All settings…_
 - [x] **T1.7.2 Page layout modes** 🧪 — Horizontal page-turn, single page, two-page spread with a cover offset. Layout math lives in `core/layout`. (Split 2026-12-03.)
   - [x] **T1.7.2a Spread layout math** 🧪: rows of two pages (`spread`: 1–2, 3–4…; `spread-cover`: the cover alone, then 2–3…), centered on the fold; visible range, place and scroll by row; fit-width for two pages.
     - _Done 2026-12-03 · c43b65a · Backward compatible: without a spread every row is one page and the old tests pass unchanged._
