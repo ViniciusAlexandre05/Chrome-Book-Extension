@@ -12,6 +12,7 @@ import {
 } from '@reader/core';
 import { useSettings, useSettingsStore } from '../app-context';
 import { usePlatform } from '../platform-context';
+import { SettingsPanel } from '../settings/SettingsPanel';
 import { IconButton } from '../controls/IconButton';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -86,6 +87,8 @@ export function AppearanceMenu({
   const store = useSettingsStore();
   const settings = useSettings();
   const [open, setOpen] = useState(false);
+  /** The full settings screen (T1.7.1). */
+  const [allSettings, setAllSettings] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -526,7 +529,26 @@ export function AppearanceMenu({
               </fieldset>
             )}
           </fieldset>
+          <button
+            type="button"
+            className="appearance__all"
+            onClick={() => {
+              setOpen(false);
+              setAllSettings(true);
+            }}
+          >
+            All settings…
+          </button>
         </div>
+      )}
+      {allSettings && (
+        <SettingsPanel
+          inBook={inBook}
+          onClose={() => {
+            setAllSettings(false);
+            button.current?.focus();
+          }}
+        />
       )}
     </div>
   );

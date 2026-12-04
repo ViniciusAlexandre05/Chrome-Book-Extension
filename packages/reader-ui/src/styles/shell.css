@@ -3698,3 +3698,124 @@ button {
     opacity: 0.6;
   }
 }
+
+.appearance__all {
+  margin-top: var(--space-3);
+  width: 100%;
+}
+
+/* The settings screen (T1.7.1): docked to the side so the pages stay in view (live preview). */
+.settings-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--z-palette);
+  display: flex;
+  flex-direction: column;
+  width: min(26rem, 100vw);
+  border-left: var(--border-width) solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-window);
+  animation: motion-fade-in var(--duration-enter) var(--easing);
+}
+
+.settings-panel:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.settings-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.settings-panel__head h2 {
+  margin: 0;
+  font-size: var(--font-size-lg);
+}
+
+.settings-panel__scope {
+  display: flex;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.settings-panel__scope legend {
+  float: left;
+  margin-right: var(--space-2);
+  padding: 0;
+  color: var(--color-text-muted);
+}
+
+.settings-panel__body {
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--space-4) var(--space-4);
+  overflow: auto;
+}
+
+.settings-panel__section h3 {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--font-size-md);
+  color: var(--color-text-muted);
+}
+
+.settings-panel__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+/* Label | control | value, aligned down the panel. */
+.settings-panel__row {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 11rem) minmax(5ch, auto);
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.settings-panel__row select,
+.settings-panel__row input {
+  grid-column: 2;
+  min-width: 0;
+}
+
+.settings-panel__row output {
+  min-width: 5ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-panel__key {
+  width: 3ch;
+  text-align: center;
+}
+
+.settings-panel__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.settings-panel__hint {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.settings-panel__own {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-accent);
+  font-size: var(--font-size-sm);
+}

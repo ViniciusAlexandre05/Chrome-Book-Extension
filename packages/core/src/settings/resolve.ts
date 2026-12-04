@@ -8,18 +8,23 @@ import type { InkPreset, Settings } from './types.ts';
  * an older or newer version), so nothing is trusted: a value that fails its rule is ignored and
  * the less specific level shows through. Numbers out of range are clamped rather than dropped.
  */
-type Rule =
+export type SettingRule =
   | { kind: 'enum'; values: readonly string[] }
   | { kind: 'range'; min: number; max: number; int?: boolean }
   | { kind: 'color' }
   | { kind: 'time' }
   | { kind: 'key' };
 
-const oneOf = (...values: string[]): Rule => ({ kind: 'enum', values });
-const range = (min: number, max: number, int = false): Rule => ({ kind: 'range', min, max, int });
+const oneOf = (...values: string[]): SettingRule => ({ kind: 'enum', values });
+const range = (min: number, max: number, int = false): SettingRule => ({
+  kind: 'range',
+  min,
+  max,
+  int,
+});
 const GESTURES = oneOf('none', 'undo', 'redo', 'return', 'toggle-focus-mode');
 
-const RULES: Record<string, Rule> = {
+const RULES: Record<string, SettingRule> = {
   'theme.preset': oneOf(...THEME_PRESET_IDS, 'custom'),
   'theme.custom.pageBackground': { kind: 'color' },
   'theme.custom.pageText': { kind: 'color' },
@@ -64,6 +69,14 @@ const RULES: Record<string, Rule> = {
   'input.gestures.threeFingerTap': GESTURES,
   'memory.renderCacheMB': range(0, 2048, true),
 };
+
+/** The validation rule of a leaf setting (the settings screen checks its controls against it). */
+export function settingRule(path: string): SettingRule | undefined {
+  return RULES[path];
+}
+
+/** Every leaf setting with a validation rule. */
+export const RULED_SETTING_PATHS: readonly string[] = Object.keys(RULES);
 
 /** Maps whose keys are open-ended (merged per key) rather than a fixed shape. */
 const OPEN_MAPS = new Set(['input.shortcuts']);
