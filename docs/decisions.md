@@ -733,3 +733,7 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **Recognizer** (`core/input/tap-gesture.ts`, tested): all fingers land within 150 ms, none moves over 12 px, and the last lifts within 350 ms of the first landing. A pinch or a scroll moves too far, and a long press is too slow. One finger is never a gesture tap (that's a normal tap). A cancelled touch spoils the tap.
 - **Listening:** capture-phase, passive pointer listeners on the book view, touch only, started on the pages. They never block scrolling or pinch (§4). The action runs through a ref, so the listeners are attached once.
 - e2e: synthetic touch pointer events (Playwright's touchscreen does single taps only). **On the tablet:** check with real fingers.
+
+## 2.x Folders in the Chrome extension (2026-12-04)
+- Checked rather than built: the extension's viewer uses the shared `ReaderShell`, so folders, notebooks (typed text, ink), the book + notebook split and folder images (the web platform's stored files) already work there. `e2e/extension/folders.spec.ts` covers it in the unpacked extension (MV3 CSP).
+- Housekeeping: phase headers 2.1, 2.4, 2.5 and 2.8 and the parent task T2.4.3 are ticked, since all their tasks are done.

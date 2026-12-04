@@ -411,7 +411,7 @@ v2 tasks are coarser on purpose. Refine each phase into `T2.x.y` tasks (same for
 
 > **2026-11-26: the user asked to focus on the Android version now**, before the v1 gate (T1.5.3–T1.5.4 and Phase 1.7 are still open). See `docs/decisions.md` "v2 started before the v1 gate".
 
-- [ ] **2.1 Capacitor shell**
+- [x] **2.1 Capacitor shell**
   - [x] **T2.1.1 Shell + Android Platform** 🧪
     - `apps/android`: Capacitor 8 app around `ReaderApp` (same bundle as the web harness, CSP with `'wasm-unsafe-eval'`).
     - `createAndroidPlatform`:
@@ -471,13 +471,13 @@ v2 tasks are coarser on purpose. Refine each phase into `T2.x.y` tasks (same for
   - [x] **T2.3.2 Handwritten equation notes**: S Pen ink in the equation window/sheet note (`EquationNote.ink`, already in the schema), reusing the ink engine.
     - _Done 2026-12-01 · 464ff73 · "Write by hand" pad under the note (window and sheet): pens and the mouse write, fingers scroll; toolbar tools, theme colors and its own Undo. Saved like typed notes (second NoteSaver journal, then `saveInk`); listed in Notes. e2e: write, immediate reload, list, erase, undo, erase-and-reload. Checked on the Tab S6 Lite with an injected stylus in the bottom sheet._
   - [ ] **T2.3.3 Full-rate stylus input + latency** 👤: check coalesced sample rate in the WebView while writing; compare latency with Samsung Notes (needs the user writing on the tablet).
-- [ ] **2.4 Study folders**
+- [x] **2.4 Study folders**
   - Spec: §9.1–9.2.
   - [x] **T2.4.1 Folder data model** 🧪: Dexie version 2 adds `folders`, `folderItems`, `notebooks`, `notebookPages`, `storedFiles`; repositories; migration test.
     - _Done 2026-12-01 · edae3ea · New tables only (v1 rows need no upgrade). `FolderItem` is the single source of folder membership and order (`Book.folderIds` stays unused). Deleting a folder tombstones it and its items, never the books. Stored files are deduplicated by hash. Folder colors are palette slots. Upgraded the tablet's real database in place: v1 data intact._
   - [x] **T2.4.2 Folder home**: folder cards on the start screen (name, color, item count, last opened); create, rename, recolor, delete; inside a folder, the Files tab lists its books, which open in the reader; add books already in the library.
     - _Done 2026-12-01 · 59d368b · Cards above Recent books, "+ New folder" (name + theme color) opens the new folder. Folder view: books (open, remove), "Add books from library" (several at once), Edit, Delete (asks; books stay). The open folder survives opening a book, so "Library" returns to it. Tabs come with their content (T2.4.4/T2.4.5). e2e covers the whole flow._
-  - [ ] **T2.4.3 Adding files**: "+" opens the system picker for several files; for each PDF ask keep in place / copy / move (user decision 2026-11-27); images and other files stored by hash; other files open in an external app. Split:
+  - [x] **T2.4.3 Adding files**: "+" opens the system picker for several files; for each PDF ask keep in place / copy / move (user decision 2026-11-27); images and other files stored by hash; other files open in an external app. Split:
     - [x] **T2.4.3a Add PDFs (keep in place)** 🧪: `Platform.openFiles` (several at once; web: File System Access `multiple` or `<input multiple>`; Android: `ACTION_OPEN_DOCUMENT` + `EXTRA_ALLOW_MULTIPLE`), `registerBook` (library book without opening it), "Add PDFs…" in a folder with progress.
       - _Done 2026-12-01 · ca49702 · Checked on the Tab S6 Lite: the system picker multi-selects, both test books land in the folder, one opens from it through its kept access. Books already in the library are reused (fingerprint). Unreadable files are counted in one calm message; the rest still come in. New books read "Not opened yet"._
     - [x] **T2.4.3b Copy / Move PDFs** (Android): ask per add (keep in place = default / copy to app storage / move to `Documents/Reader/<folder>/`, verify, then delete the original, the one approved exception).
@@ -491,7 +491,7 @@ v2 tasks are coarser on purpose. Refine each phase into `T2.x.y` tasks (same for
   - Dexie schema version 2 adds `folders`, `folderItems`, `notebooks`, `notebookPages`, `storedFiles`, with a migration test.
   - Folder home, items, multi-import, "Share → Add to folder", Annotations view.
   - **Adding a book asks** (user decision 2026-11-27): *Keep in place* (link, the default; books are read in place), *Copy to app storage*, or *Move*: copy into a visible device folder (e.g. `Documents/Reader/<folder>/`, reachable from the Files app), verify, then delete the original. Supersedes §9.2 "files are copied". The Move delete is the one explicit exception to "never modify the user's PDFs", by the user's approval.
-- [ ] **2.5 Notebooks + split screen**
+- [x] **2.5 Notebooks + split screen**
   - Spec: §9.1, §9.3–9.4.
   - `NotebookView` implements `DocumentView` and reuses the ink engine.
   - Equation drag-in, snip tool, per-folder layout restore.
@@ -533,7 +533,7 @@ v2 tasks are coarser on purpose. Refine each phase into `T2.x.y` tasks (same for
     - **After updating:** the window opens once on "Updated to X" with every version since the one updated from (native stores the previous versionName).
     - Esc closes the window (or steps back from the log), even when focus left it.
     - Done 2026-12-01 (commit b62ed54). Device acceptance (update across 2 releases on the tablet) is the user's test of 0.2.2 → next.
-- [ ] **2.8 Calm feedback and motion** (user requests 2026-12-01)
+- [x] **2.8 Calm feedback and motion** (user requests 2026-12-01)
   - [x] **T2.8.1 Status messages in the middle of the screen.** Messages like "the file was moved", "couldn't open", "loading" show centered over the screen, in the theme's text color (normal) or a red tone (errors; a new `--color-danger` token per theme), never as a line that pushes the start screen around. **No "Opening…" text:** opening a book just opens; a quiet indicator appears only if it takes longer than ~400 ms. Messages fade out on their own (errors stay until tapped). One component (`reader-ui/src/feedback/`) replaces the start screen's status line and the scattered toasts. Acceptance: open a book, a moved file and a failing URL in all 4 themes; nothing jumps or flashes.
     - Done 2026-12-01 (commit b59c7bd). Surprise: keeping the old book on screen while a new one opens meant its session closed before its view unmounted; it now closes in an effect after the swap (replace-book e2e).
   - [x] **T2.8.2 Transition animations, plan + build.** The plan (user asked for one first, record it in decisions.md and confirm before building):
@@ -553,4 +553,5 @@ v2 tasks are coarser on purpose. Refine each phase into `T2.x.y` tasks (same for
   - [x] **T2.8.6 Snip a part of the page** (user request 2026-12-01, "to export to an agent"): drag a rectangle on a page; the region is rendered sharp (higher than screen resolution) and can be copied as an image, shared (Android share sheet) or saved as PNG. The same snip later drops into notebooks (§9.3).
     - _Done 2026-12-02 · bc5692c · T2.8.5 + T2.8.6 together (one select gesture): Copy text and Snip tools in the ink toolbar (pen and mouse; fingers still scroll). Text in reading order, hyphenation rejoined. Snips at 4 px/pt, page colors, PNG; Copy / Share / Save. Android: native share sheet and image clipboard (the WebView has neither). **Tablet check pending:** copy a paragraph with the S Pen and paste it; snip a formula and share it to an AI app._
 
-- [ ] **2.x** Folders, notebooks and split screen in the Chrome extension (§9.5).
+- [x] **2.x** Folders, notebooks and split screen in the Chrome extension (§9.5).
+  - _Done 2026-12-04 · HASH · Nothing to build: the extension shares the start screen, folders, notebooks, split screen and the web platform's file storage. `e2e/extension/folders.spec.ts` checks a folder with a book and a notebook, typed text, Split, and a folder image stored and opened under the MV3 CSP._
