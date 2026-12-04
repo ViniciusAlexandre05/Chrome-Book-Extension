@@ -8,7 +8,15 @@ import type { Settings } from './types.ts';
  * defaults and the validation rules, so the screen can't drift from the settings model.
  */
 export type SettingSection =
-  'Theme' | 'Page layout' | 'Page image' | 'Equations' | 'Ink' | 'Markers' | 'Interface' | 'Memory';
+  | 'Theme'
+  | 'Page layout'
+  | 'Page image'
+  | 'Equations'
+  | 'Ink'
+  | 'Markers'
+  | 'Interface'
+  | 'Gestures'
+  | 'Memory';
 
 export const SETTING_SECTIONS: readonly SettingSection[] = [
   'Theme',
@@ -18,6 +26,7 @@ export const SETTING_SECTIONS: readonly SettingSection[] = [
   'Ink',
   'Markers',
   'Interface',
+  'Gestures',
   'Memory',
 ];
 
@@ -61,6 +70,14 @@ const PRESETS: [string, string][] = THEME_PRESET_IDS.map((id) => [
   id,
   id.charAt(0).toUpperCase() + id.slice(1),
 ]);
+
+const GESTURE_CHOICES: [string, string][] = [
+  ['none', 'Nothing'],
+  ['undo', 'Undo ink'],
+  ['redo', 'Redo ink'],
+  ['return', 'Return (↩)'],
+  ['toggle-focus-mode', 'Focus mode on or off'],
+];
 
 export const SETTINGS_CATALOG: readonly SettingField[] = [
   // ---- Theme ----
@@ -431,6 +448,22 @@ export const SETTINGS_CATALOG: readonly SettingField[] = [
     requires: 'orientation',
   },
 
+  // ---- Gestures (tablet, T2.2.11) ----
+  {
+    path: 'input.gestures.twoFingerTap',
+    section: 'Gestures',
+    label: 'Two-finger tap',
+    control: choice(...GESTURE_CHOICES),
+    scopes: 'global',
+  },
+  {
+    path: 'input.gestures.threeFingerTap',
+    section: 'Gestures',
+    label: 'Three-finger tap',
+    control: choice(...GESTURE_CHOICES),
+    scopes: 'global',
+  },
+
   // ---- Memory ----
   {
     path: 'memory.renderCacheMB',
@@ -451,8 +484,6 @@ export const NOT_ON_SETTINGS_SCREEN: Readonly<Record<string, string>> = {
   'ink.penPresets': 'set from the ink toolbar',
   'ink.highlighterPresets': 'set from the ink toolbar',
   'input.shortcuts': 'the keyboard shortcuts list (?)',
-  'input.gestures.twoFingerTap': 'tablet gestures are not wired yet',
-  'input.gestures.threeFingerTap': 'tablet gestures are not wired yet',
 };
 
 /** The value at a dotted path (`page.gap`) of a settings object. */

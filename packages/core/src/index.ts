@@ -36,3 +36,4 @@ export * from './bundle/merge.ts';
 export * from './input/shortcuts.ts';
 export * from './comfort/break-timer.ts';
 export * from './settings/catalog.ts';
+export * from './input/tap-gesture.ts';

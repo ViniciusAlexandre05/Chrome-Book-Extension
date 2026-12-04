@@ -8,6 +8,7 @@ import {
   NO_NUMBERING,
   pageNumberText,
   BreakTimer,
+  TapRecognizer,
   type PageNumbering,
   pageFilterSpec,
   type PageImageAdjust,
@@ -1115,6 +1116,53 @@ export function BookView({
       for (const v of panes.all()) v.setZoomMode({ kind: 'fit-page' });
     pagingSeen.current = paging;
   }, [paging]);
+
+  // Tablet tap gestures (T2.2.11, `input.gestures`): two or three fingers tapping the pages.
+  const gestureRef = useRef<(fingers: number) => void>(() => {});
+  gestureRef.current = (fingers) => {
+    const g = settings.input.gestures;
+    const action = fingers === 2 ? g.twoFingerTap : fingers === 3 ? g.threeFingerTap : 'none';
+    if (action === 'undo') ink.undo();
+    else if (action === 'redo') ink.redo();
+    else if (action === 'return') navigate(returnToggle);
+    else if (action === 'toggle-focus-mode')
+      settingsStore.update('global', { ui: { focusMode: !settings.ui.focusMode } });
+  };
+  useEffect(() => {
+    const root = viewRef.current;
+    if (!root) return;
+    const taps = new TapRecognizer();
+    const onPages = (e: PointerEvent) =>
+      e.pointerType === 'touch' &&
+      e.target instanceof Element &&
+      !!e.target.closest('.page-scroller');
+    const point = (e: PointerEvent) => ({
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      t: e.timeStamp,
+    });
+    const down = (e: PointerEvent) => onPages(e) && taps.pointerDown(point(e));
+    const move = (e: PointerEvent) => e.pointerType === 'touch' && taps.pointerMove(point(e));
+    const up = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch') return;
+      const n = taps.pointerUp(point(e));
+      if (n >= 2) gestureRef.current(n);
+    };
+    const cancel = (e: PointerEvent) => e.pointerType === 'touch' && taps.cancel(e.pointerId);
+    // Capture and passive: watched on the way down, never blocking scrolling or pinch (§4).
+    const opts = { capture: true, passive: true } as const;
+    root.addEventListener('pointerdown', down, opts);
+    root.addEventListener('pointermove', move, opts);
+    root.addEventListener('pointerup', up, opts);
+    root.addEventListener('pointercancel', cancel, opts);
+    return () => {
+      root.removeEventListener('pointerdown', down, opts);
+      root.removeEventListener('pointermove', move, opts);
+      root.removeEventListener('pointerup', up, opts);
+      root.removeEventListener('pointercancel', cancel, opts);
+    };
+  }, []);
 
   // Focus mode (T1.7.3): the bars slide away when idle; imperative (no render per mouse move).
   const viewRef = useRef<HTMLElement>(null);
