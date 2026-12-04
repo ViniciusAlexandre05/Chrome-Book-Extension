@@ -1,4 +1,4 @@
-import type { Crop, PageSize, SpreadMode, ViewPosition, ZoomMode } from '@reader/core';
+import type { Crop, PageSize, PagingMode, SpreadMode, ViewPosition, ZoomMode } from '@reader/core';
 import type { PageLink, PageScroller } from './page-scroller';
 
 /**
@@ -35,6 +35,7 @@ export class PaneSet {
   private filter: string | null = null;
   private crop: ((page: number) => Crop) | null = null;
   private spread: SpreadMode = 'none';
+  private paging: PagingMode = 'continuous';
   private links: ((page: number) => readonly PageLink[]) | null = null;
   private sizes: readonly PageSize[] | null = null;
   private readonly make: PaneFactory;
@@ -62,6 +63,7 @@ export class PaneSet {
       if (this.filter !== null) view.setFilter(this.filter);
       if (this.crop) view.setCrop(this.crop);
       if (this.spread !== 'none') view.setSpread(this.spread);
+      if (this.paging !== 'continuous') view.setPaging(this.paging);
       if (this.links) view.setLinks(this.links);
       if (this.sizes) view.setSizes(this.sizes);
       next.push(view);
@@ -102,6 +104,11 @@ export class PaneSet {
   setFilter(filter: string): void {
     this.filter = filter;
     for (const v of this.views) v.setFilter(filter);
+  }
+
+  setPaging(paging: PagingMode): void {
+    this.paging = paging;
+    for (const v of this.views) v.setPaging(paging);
   }
 
   setSpread(spread: SpreadMode): void {

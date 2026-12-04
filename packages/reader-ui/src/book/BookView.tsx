@@ -1102,6 +1102,19 @@ export function BookView({
   // Two-page spreads (T1.7.2b): every pane, now and opened later.
   const spread = settings.page.spread;
   useEffect(() => panesRef.current?.setSpread(spread), [spread]);
+  // One page at a time, or sideways page-turn (T1.7.2c).
+  const paging = settings.page.layout;
+  const pagingSeen = useRef(paging);
+  useEffect(() => {
+    const panes = panesRef.current;
+    if (!panes) return;
+    panes.setPaging(paging);
+    // Switching to a paged mode shows whole pages (zoom in again at will); opening a book keeps
+    // its zoom.
+    if (paging !== 'continuous' && pagingSeen.current !== paging)
+      for (const v of panes.all()) v.setZoomMode({ kind: 'fit-page' });
+    pagingSeen.current = paging;
+  }, [paging]);
 
   // Focus mode (T1.7.3): the bars slide away when idle; imperative (no render per mouse move).
   const viewRef = useRef<HTMLElement>(null);

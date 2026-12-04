@@ -56,6 +56,13 @@ export const SHORTCUT_DEFS = [
     fixed: true,
   },
   {
+    id: 'page-turn',
+    keys: ['ArrowRight', 'ArrowLeft'],
+    description: 'Next / previous page (when pages turn sideways)',
+    native: true,
+    fixed: true,
+  },
+  {
     id: 'scroll-line',
     keys: ['ArrowDown', 'ArrowUp'],
     description: 'Scroll a little',

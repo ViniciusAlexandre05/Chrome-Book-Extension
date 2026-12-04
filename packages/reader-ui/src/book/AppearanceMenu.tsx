@@ -44,6 +44,12 @@ const LINK_HINTS: { value: EquationSettings['linkHint']; label: string }[] = [
   { value: 'off', label: 'Off' },
 ];
 
+const PAGINGS: { value: PageSettings['layout']; label: string }[] = [
+  { value: 'continuous', label: 'Continuous scroll' },
+  { value: 'single', label: 'One page at a time' },
+  { value: 'horizontal', label: 'Turn pages sideways' },
+];
+
 const SPREADS: { value: PageSettings['spread']; label: string }[] = [
   { value: 'none', label: 'One page' },
   { value: 'spread', label: 'Two pages side by side' },
@@ -230,6 +236,21 @@ export function AppearanceMenu({
               </label>
 
               {/* Two-page spreads (T1.7.2b), per book: a textbook's left/right pages read as printed. */}
+              <fieldset className="appearance__choices">
+                <legend>Moving through pages (this book)</legend>
+                {PAGINGS.map((o) => (
+                  <label key={o.value}>
+                    <input
+                      type="radio"
+                      name={`${id}-paging`}
+                      checked={settings.page.layout === o.value}
+                      onChange={() => store.update('book', { page: { layout: o.value } })}
+                    />
+                    {o.label}
+                  </label>
+                ))}
+              </fieldset>
+
               <fieldset className="appearance__choices">
                 <legend>Pages (this book)</legend>
                 {SPREADS.map((o) => (

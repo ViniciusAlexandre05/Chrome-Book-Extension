@@ -713,3 +713,11 @@ Decisions made during implementation. Newest at the bottom. Format: date · task
 - **`PageScroller`**: `slotX` = content center + the page's `xs`, so one change places pages for rendering, links, ink, text selection and snips alike. Fit-width fits two pages and the gap. Fit-page fits that width, or the first page's height if that's smaller. Hit-testing picks the right-hand page when the pointer is past the fold, so a stroke lands on the page under it.
 - **Whole rows mounted:** the overscan (visible ± 1 page, §4) is grown to whole rows (`wholeRows`, core, tested). Before this, a row just below the screen could get only its left page mounted (found by the e2e).
 - Bench after the change: scroll-1000 16.7 ms, scroll-split-2 16.7 ms, scroll-folder-split 16.8 ms p95, no long tasks.
+
+## T1.7.2c One page at a time and page-turn (2026-12-03)
+- **Appearance › Moving through pages (this book)**: *Continuous scroll*, *One page at a time* or *Turn pages sideways* (`page.layout`: continuous / single / horizontal). Switching to a paged mode fits the page to the screen; you can zoom in again, and a page taller than the screen scrolls inside before the next one.
+- **Both paged modes** use CSS scroll snapping on rows (`scroll-snap-type: y mandatory`, `scroll-snap-stop: always`), so the wheel and flings stay native compositor scrolling (§4) and stop at each page or spread. PageDown, PageUp and Space turn exactly one row (`turnTarget`, core, tested): native PageDown plus snapping sometimes landed on the same page.
+- **Page-turn** adds ← / → and a sideways finger swipe (over 60 px and mostly horizontal; not while a zoomed page is wider than the screen, where the finger pans it). The new page slides in 32 px from the side it came from, with a fade (translate and opacity, `--duration-enter`: instant in Fast mode and with reduce motion). Under the hood the rows still stack vertically. That keeps one layout, one render path and the same place-keeping for every mode.
+- **No tap-at-the-edge turn:** a tap near a page edge lands on equation links, ink and text selection. Keys and swipes cover it.
+- The next row is already mounted and rendered (visible ± 1, grown to whole rows).
+- ← / → are listed in the shortcuts overlay as fixed keys for page-turn mode.

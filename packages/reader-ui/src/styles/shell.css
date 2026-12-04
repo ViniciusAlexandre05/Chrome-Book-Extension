@@ -3664,3 +3664,37 @@ button {
   pointer-events: none;
   transition: opacity var(--duration-enter) var(--easing);
 }
+
+/* One page at a time and page-turn (T1.7.2c): rows snap, so keys, flings and the wheel stop at
+   each page or spread (native scrolling, §4). A page taller than the screen scrolls inside. */
+.page-scroller[data-paging] {
+  scroll-snap-type: y mandatory;
+}
+
+.page-scroller[data-paging] .page-scroller__page {
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+/* Page-turn: the new page slides in from the side it came from. */
+.page-scroller__content[data-turn='next'] {
+  animation: page-turn-next var(--duration-enter) var(--easing);
+}
+
+.page-scroller__content[data-turn='prev'] {
+  animation: page-turn-prev var(--duration-enter) var(--easing);
+}
+
+@keyframes page-turn-next {
+  from {
+    translate: 32px 0;
+    opacity: 0.6;
+  }
+}
+
+@keyframes page-turn-prev {
+  from {
+    translate: -32px 0;
+    opacity: 0.6;
+  }
+}

@@ -9,6 +9,8 @@ import {
   fitPageZoom,
   fitWidthZoom,
   type SpreadMode,
+  type PagingMode,
+  turnTarget,
   pixelExactCss,
   planRenders,
   positionAt,
@@ -54,6 +56,8 @@ export interface ScrollerOptions {
   gap?: number;
   /** Two-page spreads (T1.7.2b, `page.spread`). Default: one page per row. */
   spread?: SpreadMode;
+  /** How pages move (T1.7.2c, `page.layout`). Default: continuous scrolling. */
+  paging?: PagingMode;
   padding?: number;
   /** Where to start; defaults to the top of the first page. */
   initialPosition?: Pick<ViewPosition, 'page' | 'pageOffset'> | null;
@@ -127,6 +131,9 @@ interface Anchor {
   y: number;
 }
 
+/** A sideways finger move this long (CSS px) turns the page in page-turn mode. */
+const SWIPE_PX = 60;
+
 const POSITION_DEBOUNCE_MS = 300;
 /** Full-quality pass after this much scroll/zoom idle (§4 two-stage rendering). */
 const IDLE_MS = 120;
@@ -152,6 +159,9 @@ export class PageScroller implements InkMapper, WetInk, SelectMapper {
   private readonly scheduler: RenderScheduler;
   private readonly gap: number;
   private spread: SpreadMode;
+  private paging: PagingMode = 'continuous';
+  /** A one-finger press that may be a sideways swipe (page-turn mode). */
+  private swipe: { id: number; x: number; y: number } | null = null;
   private readonly padding: number;
   private readonly opts: ScrollerOptions;
   private sizes: readonly PageSize[];
@@ -227,6 +237,7 @@ export class PageScroller implements InkMapper, WetInk, SelectMapper {
     this.scheduler = options.scheduler;
     this.gap = options.gap ?? 12;
     this.spread = options.spread ?? 'none';
+    if (options.paging) this.applyPaging(options.paging);
     this.padding = options.padding ?? 16;
     this.sizes = options.sizes;
     this.cropOf = options.crop ?? (() => NO_CROP);
@@ -260,6 +271,7 @@ export class PageScroller implements InkMapper, WetInk, SelectMapper {
     container.addEventListener('pointermove', this.onPointerMove);
     container.addEventListener('pointerup', this.onPointerUp);
     container.addEventListener('pointercancel', this.onPointerUp);
+    container.addEventListener('keydown', this.onKeyDown);
     this.resizeObserver = new ResizeObserver(() => this.onResize());
     this.resizeObserver.observe(container);
     const ink = options.ink;
@@ -329,6 +341,56 @@ export class PageScroller implements InkMapper, WetInk, SelectMapper {
     this.linksOf = links;
     for (const slot of this.slots.values()) this.buildLinks(slot);
   }
+
+  /**
+   * Continuous scrolling, one page (or spread) at a time, or sideways page-turn (T1.7.2c). The
+   * paged modes snap rows with CSS scroll snapping, so keys, flings and the wheel stay native
+   * (compositor scrolling, §4) and stop at each page; page-turn adds sideways swipes and ←/→.
+   */
+  setPaging(mode: PagingMode): void {
+    if (mode === this.paging) return;
+    const place = this.position();
+    this.applyPaging(mode);
+    if (mode !== 'continuous') this.scrollToPosition({ page: place.page, pageOffset: 0 });
+  }
+
+  private applyPaging(mode: PagingMode): void {
+    this.paging = mode;
+    if (mode === 'continuous') delete this.container.dataset.paging;
+    else this.container.dataset.paging = mode;
+  }
+
+  /** Next or previous page (or spread); false at either end of the book. */
+  turn(dir: 1 | -1): boolean {
+    const from = positionAt(this.layout, this.container.scrollTop + 1).page;
+    const to = turnTarget(this.layout, from, dir);
+    if (to === null) return false;
+    this.scrollToPosition({ page: to, pageOffset: 0 });
+    if (this.paging === 'horizontal') {
+      // A short slide in from the side it came from (translate + opacity, --duration-enter: 0
+      // in Fast mode and with reduce motion).
+      const c = this.content;
+      c.dataset.turn = dir === 1 ? 'next' : 'prev';
+      // Cleared after the slide; also by a timer, in case animations are off (no animationend).
+      setTimeout(() => delete c.dataset.turn, 400);
+    }
+    return true;
+  }
+
+  private readonly onKeyDown = (e: KeyboardEvent): void => {
+    if (this.paging === 'continuous' || e.altKey || e.ctrlKey || e.metaKey) return;
+    // A page (or spread) per press: native PageDown plus snapping can land on the same page.
+    const sideways = this.paging === 'horizontal';
+    const dir =
+      e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey) || (sideways && e.key === 'ArrowRight')
+        ? 1
+        : e.key === 'PageUp' || (e.key === ' ' && e.shiftKey) || (sideways && e.key === 'ArrowLeft')
+          ? -1
+          : 0;
+    if (dir === 0) return;
+    e.preventDefault();
+    this.turn(dir);
+  };
 
   /** One page per row, or two-page spreads (T1.7.2b): relayout, keeping the place. */
   setSpread(spread: SpreadMode): void {
@@ -442,6 +504,7 @@ export class PageScroller implements InkMapper, WetInk, SelectMapper {
     this.container.removeEventListener('pointermove', this.onPointerMove);
     this.container.removeEventListener('pointerup', this.onPointerUp);
     this.container.removeEventListener('pointercancel', this.onPointerUp);
+    this.container.removeEventListener('keydown', this.onKeyDown);
     this.resizeObserver.disconnect();
     this.unsubscribeReady();
     this.inkInput?.destroy();
@@ -589,6 +652,7 @@ export class PageScroller implements InkMapper, WetInk, SelectMapper {
   private readonly onPointerDown = (e: PointerEvent): void => {
     if (e.pointerType !== 'touch') return;
     this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    this.swipe = this.touches.size === 1 ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null;
     if (this.touches.size === 2) {
       this.pinchDistance = this.touchDistance();
       this.startPinch();
@@ -648,6 +712,23 @@ export class PageScroller implements InkMapper, WetInk, SelectMapper {
 
   private readonly onPointerUp = (e: PointerEvent): void => {
     this.touches.delete(e.pointerId);
+    const sw = this.swipe;
+    if (sw && sw.id === e.pointerId) {
+      this.swipe = null;
+      const dx = e.clientX - sw.x;
+      const dy = e.clientY - sw.y;
+      // A sideways swipe turns the page, unless the page is zoomed wider than the screen
+      // (then the finger pans it).
+      const wide = this.container.scrollWidth > this.container.clientWidth + 1;
+      if (
+        this.paging === 'horizontal' &&
+        e.type === 'pointerup' &&
+        !wide &&
+        Math.abs(dx) > SWIPE_PX &&
+        Math.abs(dx) > 1.5 * Math.abs(dy)
+      )
+        this.turn(dx < 0 ? 1 : -1);
+    }
     if (this.touches.size < 2) {
       this.pinchDistance = 0;
       if (this.pinch) this.endPinch();

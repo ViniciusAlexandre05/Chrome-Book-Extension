@@ -12,7 +12,7 @@ const box = async (page: Page, i: number) => {
 
 async function choose(page: Page, label: string) {
   await page.getByRole('button', { name: 'Appearance' }).click();
-  await page.getByRole('dialog', { name: 'Appearance' }).getByLabel(label).check();
+  await page.getByRole('dialog', { name: 'Appearance' }).getByLabel(label, { exact: true }).check();
   await page.keyboard.press('Escape');
 }
 

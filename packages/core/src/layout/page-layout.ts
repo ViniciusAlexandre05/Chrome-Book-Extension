@@ -245,3 +245,20 @@ export function fitPageZoom(
   if (!first || availableHeight <= 0) return byWidth;
   return Math.min(byWidth, availableHeight / first[1]);
 }
+
+/** How pages move (T1.7.2c, `page.layout`). */
+export type PagingMode = 'continuous' | 'horizontal' | 'single';
+
+/**
+ * The page a turn goes to from `page` (page-turn and one-page modes): the first page of the
+ * next or previous row (a spread turns as one). Null at either end of the book.
+ */
+export function turnTarget(layout: PageLayout, page: number, dir: 1 | -1): number | null {
+  if (layout.count === 0) return null;
+  const row = rowOf(layout, Math.min(layout.count - 1, Math.max(0, page)));
+  if (dir === 1) {
+    const next = row + rowSize(layout, row);
+    return next < layout.count ? next : null;
+  }
+  return row > 0 ? rowOf(layout, row - 1) : null;
+}

@@ -8,6 +8,7 @@ import {
   rowOf,
   scrollTopFor,
   visibleRange,
+  turnTarget,
   wholeRows,
 } from './page-layout.ts';
 
@@ -92,5 +93,21 @@ describe('fitWidthZoom with spreads', () => {
   it('two pages and the gap fit the width', () => {
     expect(fitWidthZoom(book(4), 1210, { across: 2, gap: 10 })).toBe(1);
     expect(fitWidthZoom(book(4), 600)).toBe(1);
+  });
+});
+
+describe('turnTarget', () => {
+  it('turns a row at a time, a spread as one', () => {
+    const l = computeLayout(book(6), { ...opts, spread: 'spread-cover' }); // [0] [1 2] [3 4] [5]
+    expect(turnTarget(l, 0, 1)).toBe(1);
+    expect(turnTarget(l, 2, 1)).toBe(3);
+    expect(turnTarget(l, 4, -1)).toBe(1);
+    expect(turnTarget(l, 1, -1)).toBe(0);
+  });
+  it('stops at the ends', () => {
+    const l = computeLayout(book(3), opts);
+    expect(turnTarget(l, 2, 1)).toBeNull();
+    expect(turnTarget(l, 0, -1)).toBeNull();
+    expect(turnTarget(computeLayout([], opts), 0, 1)).toBeNull();
   });
 });
