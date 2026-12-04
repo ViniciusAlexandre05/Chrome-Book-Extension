@@ -5,6 +5,34 @@ Android app releases (installed from GitHub Releases). The first version with in
 **Updates** button. Each `## <version>` section becomes that release's update log: from 0.2.2 on
 it needs `### Significant` and/or `### Minor` lists (the release script checks).
 
+## 0.3.0
+
+### Significant
+- **Notebooks in folders**: blank pages to write on with the pen, plus **typed text** boxes you
+  can place, move and delete anywhere on a page.
+- **Book + notebook side by side**: in a folder, open a book and a notebook split across the
+  screen. Drag the divider (double-tap it to reset); it remembers the last layout.
+- **Drag equations into a notebook**: from the equation window, drag a crop onto the notebook
+  page beside the book. The snip tool's **Add to notebook** does the same for any area.
+- **Files in folders**: add photos and other files to a folder, and write on photos with the pen.
+- **Share → Add to folder…**, folder tabs, and a folder **Annotations** view listing its notes,
+  markers and ink.
+- **Export data / Import data** on the start screen: one file with all your notes, ink,
+  markers, folders and notebooks, to move them between the computer and the tablet. Importing
+  merges; nothing is deleted.
+- **Two pages side by side** (Appearance › Pages), and **one page at a time** or **sideways
+  page-turn** (Appearance › Moving through pages), per book.
+- **All settings…**: one screen with every option, for this book or for all books.
+- **Finger taps**: two-finger tap undoes ink, three-finger tap returns (↩) after a jump.
+  Change them in Settings › Gestures.
+- **Focus mode** hides the toolbars while you read; a tap brings them back. Optional 20-20-20
+  eye-break reminder (Appearance › Comfort).
+
+### Minor
+- Copy text and snip tools in the toolbar.
+- The Return button is just an arrow; pressing it darkens instead of flashing blue.
+- Keyboard shortcuts list (?) with remapping, for when a keyboard is attached.
+
 ## 0.2.3
 
 ### Significant
